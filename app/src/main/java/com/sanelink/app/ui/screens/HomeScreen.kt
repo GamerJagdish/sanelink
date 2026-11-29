@@ -48,7 +48,7 @@ import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.ExpressiveFloatingButton
 import com.sanelink.app.ui.components.ExpressiveSandboxCard
-import com.sanelink.app.ui.components.ImpactNumbers
+import com.sanelink.app.ui.components.TotalsPair
 import com.sanelink.app.ui.components.ProtectionHero
 import com.sanelink.app.ui.components.LocalHazeState
 import dev.chrisbanes.haze.hazeSource
@@ -97,7 +97,7 @@ fun HomeScreen(
                 onOpenSetup = onOpenAutoSanitize
             )
 
-            ImpactNumbers(stats = stats)
+            TotalsPair(stats = stats)
 
             // Test & Clean Sandbox
             ExpressiveSandboxCard(
