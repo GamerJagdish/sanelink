@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.components
 
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -272,8 +275,8 @@ fun RecentLinkListItem(
 
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.fastEffects),
-                exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffects)
+                enter = motion.expandIn(rememberReducedMotion()),
+                exit = motion.collapseOut(rememberReducedMotion())
             ) {
                 Column(
                     modifier = Modifier.padding(top = 14.dp),

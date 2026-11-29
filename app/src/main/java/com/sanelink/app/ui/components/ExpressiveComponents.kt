@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.components
 
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -573,12 +576,8 @@ fun ExpressiveSandboxCard(
 
             AnimatedVisibility(
                 visible = result != null && result.wasModified,
-                enter = expandVertically(
-                    animationSpec = motionScheme.defaultSpatialSpec()
-                ) + fadeIn(animationSpec = motionScheme.fastEffects),
-                exit = shrinkVertically(
-                    animationSpec = motionScheme.defaultSpatialSpec()
-                ) + fadeOut(animationSpec = motionScheme.fastEffects)
+                enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
             ) {
                 Column(modifier = Modifier.padding(top = 16.dp)) {
                     // Removed parameters badges
@@ -945,10 +944,11 @@ fun ExpressiveSearchBar(
             )
         },
         trailingIcon = {
+            val clearMotion = LocalMotionScheme.current
             AnimatedVisibility(
                 visible = query.isNotEmpty(),
-                enter = fadeIn(),
-                exit = fadeOut()
+                enter = fadeIn(clearMotion.fastEffects) + scaleIn(clearMotion.fastSpatial, initialScale = 0.6f),
+                exit = fadeOut(clearMotion.fastEffects) + scaleOut(clearMotion.fastPage, targetScale = 0.6f)
             ) {
                 IconButton(onClick = onClear) {
                     Icon(

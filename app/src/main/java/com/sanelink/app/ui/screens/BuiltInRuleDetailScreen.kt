@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.theme.pageTransition
 import com.sanelink.app.util.formatProviderName
 import com.sanelink.app.ui.components.PatchedBadge
 import com.sanelink.app.ui.components.SectionLabel
@@ -299,19 +300,8 @@ fun BuiltInRuleDetailScreen(
     ) { innerPadding ->
         AnimatedContent(
             targetState = isPatchMode,
-            transitionSpec = {
-                val direction = if (targetState) 1 else -1
-                (slideInHorizontally(
-                    animationSpec = motionScheme.defaultSpatialSpec(),
-                    initialOffsetX = { fullWidth -> direction * (fullWidth / 4) }
-                ) + fadeIn(animationSpec = motionScheme.fastEffects))
-                    .togetherWith(
-                        slideOutHorizontally(
-                            animationSpec = motionScheme.defaultSpatialSpec(),
-                            targetOffsetX = { fullWidth -> -direction * (fullWidth / 4) }
-                        ) + fadeOut(animationSpec = motionScheme.fastEffects)
-                    )
-            },
+            // Patch mode is a level deeper than the rule: forward and backward
+            transitionSpec = { motionScheme.pageTransition(forward = targetState, reducedMotion = reducedMotion) },
             label = "ruleDetailModeTransition",
             modifier = Modifier
                 .fillMaxSize()

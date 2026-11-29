@@ -147,7 +147,7 @@ fun RulesScreen(
 
     val motionScheme = LocalMotionScheme.current
     val itemPlacementSpec = remember(motionScheme) {
-        motionScheme.defaultSpatialSpec<IntOffset>()
+        motionScheme.defaultPageSpec<IntOffset>()
     }
     val itemFadeSpec = motionScheme.fastEffects
 

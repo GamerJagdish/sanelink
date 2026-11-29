@@ -237,3 +237,18 @@ private class DelayedVectorizedSpec<V : AnimationVector>(
 /** [ContentTransform] with its size animation replaced (the `using` infix only exists inside transition scopes). */
 private fun ContentTransform.sized(sizeTransform: SizeTransform?): ContentTransform =
     ContentTransform(targetContentEnter, initialContentExit, targetContentZIndex, sizeTransform)
+
+/**
+ * [value], or the last non-null one while it is null. Content that animates away (an exit
+ * transition) keeps showing what it showed instead of emptying out mid-animation.
+ */
+@Composable
+fun <T : Any> rememberExitingValue(value: T?): T? {
+    val holder = remember { ExitingValueHolder<T>() }
+    if (value != null) holder.value = value
+    return value ?: holder.value
+}
+
+private class ExitingValueHolder<T : Any> {
+    var value: T? = null
+}

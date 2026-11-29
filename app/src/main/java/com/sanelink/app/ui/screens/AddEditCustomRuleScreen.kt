@@ -1,5 +1,10 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.theme.rememberExitingValue
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
 import com.sanelink.app.util.formatProviderName
 import com.sanelink.app.ui.components.SectionLabel
 import com.sanelink.app.core.sanitizer.CustomRuleValidator
@@ -275,16 +280,14 @@ fun AddEditCustomRuleScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // Smart built-in duplicate suggestion banner
+            // Keeps showing the last match while it collapses
+            val shownMatch = rememberExitingValue(matchingProvider)
             AnimatedVisibility(
                 visible = matchingProvider != null,
-                enter = fadeIn(motionScheme.fastEffects) + expandVertically(
-                    motionScheme.defaultSpatialSpec()
-                ),
-                exit = fadeOut(motionScheme.fastEffects) + shrinkVertically(
-                    motionScheme.defaultSpatialSpec()
-                )
+                enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
             ) {
-                matchingProvider?.let { matchedId ->
+                shownMatch?.let { matchedId ->
                     BuiltInMatchBanner(
                         providerName = formatProviderName(matchedId),
                         onPatch = {
@@ -304,9 +307,10 @@ fun AddEditCustomRuleScreen(
                 }
             }
 
+            val modeReducedMotion = rememberReducedMotion()
             AnimatedContent(
                 targetState = mode,
-                transitionSpec = { fadeIn(motionScheme.fastEffects).togetherWith(fadeOut(motionScheme.fastEffects)) },
+                transitionSpec = { motionScheme.fadeThrough(modeReducedMotion) },
                 label = "customRuleMode"
             ) { currentMode ->
                 Column {
@@ -426,7 +430,11 @@ fun AddEditCustomRuleScreen(
                         onClick = { keepBuiltIn = !keepBuiltIn }
                     )
 
-                    AnimatedVisibility(visible = currentMode == MODE_SIMPLE && domain != null && isNoOpSimpleRule) {
+                    AnimatedVisibility(
+                        visible = currentMode == MODE_SIMPLE && domain != null && isNoOpSimpleRule,
+                        enter = motionScheme.expandIn(rememberReducedMotion()),
+                        exit = motionScheme.collapseOut(rememberReducedMotion())
+                    ) {
                         Text(
                             text = "This rule doesn't change anything yet. Add a parameter to remove or a site to open on.",
                             style = MaterialTheme.typography.bodySmall,
@@ -577,7 +585,12 @@ private fun ParameterChipInput(params: MutableList<String>) {
         }
     }
 
-    AnimatedVisibility(visible = params.isNotEmpty()) {
+    val chipsMotion = LocalMotionScheme.current
+    AnimatedVisibility(
+        visible = params.isNotEmpty(),
+        enter = chipsMotion.expandIn(rememberReducedMotion()),
+        exit = chipsMotion.collapseOut(rememberReducedMotion())
+    ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

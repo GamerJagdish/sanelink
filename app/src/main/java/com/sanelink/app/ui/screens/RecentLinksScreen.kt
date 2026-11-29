@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.theme.LocalMotionScheme
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -64,6 +65,7 @@ import java.util.Calendar
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecentLinksScreen(onBack: () -> Unit) {
+    val motion = LocalMotionScheme.current
     val context = LocalContext.current
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
@@ -108,7 +110,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .animateItem()
+                                .animateItem(fadeInSpec = motion.defaultEffects, placementSpec = motion.defaultPageSpec(), fadeOutSpec = motion.fastEffects)
                                 .padding(start = 12.dp, bottom = 6.dp, top = if (g == 0) 0.dp else 18.dp)
                         )
                     }
@@ -123,7 +125,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                             onCopyClean = { copyFromRecent(context, link.clean, isOriginal = false) },
                             onCopyOriginal = { copyFromRecent(context, link.original, isOriginal = true) },
                             onDelete = { scope.launch { app.preferences.deleteRecentLink(link.id) } },
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier.animateItem(fadeInSpec = motion.defaultEffects, placementSpec = motion.defaultPageSpec(), fadeOutSpec = motion.fastEffects)
                         )
                     }
                 }
@@ -131,7 +133,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .animateItem()
+                            .animateItem(fadeInSpec = motion.defaultEffects, placementSpec = motion.defaultPageSpec(), fadeOutSpec = motion.fastEffects)
                             .padding(top = 20.dp),
                         contentAlignment = Alignment.Center
                     ) {

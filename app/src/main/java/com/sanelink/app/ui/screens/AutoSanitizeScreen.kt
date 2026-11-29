@@ -1,5 +1,10 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.theme.rememberExitingValue
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.TextButton
@@ -195,6 +200,7 @@ fun AutoSanitizeSettingsEntry(
     val autoEnabled by app.preferences.autoSanitizeEnabled.collectAsState(initial = true)
     val state = deriveState(autoEnabled, serviceEnabled, status, shizuku)
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
 
     ExpressiveSegmentedListItem(
         modifier = modifier,
@@ -216,7 +222,7 @@ fun AutoSanitizeSettingsEntry(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnimatedContent(
                     targetState = state,
-                    transitionSpec = { fadeIn(motionScheme.fastEffects).togetherWith(fadeOut(motionScheme.fastEffects)) },
+                    transitionSpec = { motionScheme.fadeThrough(reducedMotion) },
                     label = "autoEntrySummary"
                 ) { s ->
                     Text(
@@ -368,6 +374,7 @@ private fun SectionColumn(
 @Composable
 private fun StatusHeroCard(state: AutoSanitizeState, method: DetectionMethod, verified: Boolean) {
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val active = state == AutoSanitizeState.FULL || state == AutoSanitizeState.PARTIAL
     val container by animateColorAsState(
@@ -427,10 +434,7 @@ private fun StatusHeroCard(state: AutoSanitizeState, method: DetectionMethod, ve
             }
             AnimatedContent(
                 targetState = state,
-                transitionSpec = {
-                    (fadeIn(motionScheme.fastEffects) + scaleIn(motionScheme.fastSpatial, initialScale = 0.96f))
-                        .togetherWith(fadeOut(motionScheme.fastEffects))
-                },
+                transitionSpec = { motionScheme.fadeThrough(reducedMotion) },
                 label = "heroText"
             ) { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -459,19 +463,21 @@ private fun StatusHeroCard(state: AutoSanitizeState, method: DetectionMethod, ve
                     )
                 }
             }
+            // Keeps its last text while collapsing
+            val shownMethod = rememberExitingValue(method.takeIf { it != DetectionMethod.NONE })
             AnimatedVisibility(
                 visible = method != DetectionMethod.NONE,
-                enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.fastEffects),
-                exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffects)
+                enter = motionScheme.expandIn(reducedMotion),
+                exit = motionScheme.collapseOut(reducedMotion)
             ) {
                 Surface(shape = RoundedCornerShape(14.dp), color = content.copy(alpha = 0.10f)) {
                     Text(
-                        text = when (method) {
+                        text = when (shownMethod) {
                             DetectionMethod.DIRECT -> "Detection: direct (Android 9 and below)"
                             DetectionMethod.SHIZUKU -> if (verified) "Detection: Shizuku · verified" else "Detection: Shizuku"
                             DetectionMethod.ADB -> if (verified) "Detection: log access · verified" else "Detection: log access"
                             DetectionMethod.COPY_BUTTONS -> "Detection: Copy buttons only"
-                            DetectionMethod.NONE -> ""
+                            DetectionMethod.NONE, null -> ""
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -640,6 +646,7 @@ private fun ShizukuRow(shizuku: ShizukuManager.State, serviceEnabled: Boolean, i
 private fun AdbRow(status: ClipboardMonitor.Status, shizukuActive: Boolean, index: Int, count: Int) {
     val context = LocalContext.current
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     var expanded by rememberSaveable { mutableStateOf(false) }
     val adbCommand = remember(context) {
         "adb shell pm grant ${context.packageName} android.permission.READ_LOGS"
@@ -664,8 +671,8 @@ private fun AdbRow(status: ClipboardMonitor.Status, shizukuActive: Boolean, inde
                 // Android 13+ prompt was declined: offer to show it again (needs SaneLink on screen)
                 AnimatedVisibility(
                     visible = status.logAccessGranted && status.logAccessDenied && !shizukuActive,
-                    enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.fastEffects),
-                    exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffects)
+                    enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
                 ) {
                     Column(modifier = Modifier.padding(top = 12.dp)) {
                         TactileActionButton(
@@ -678,8 +685,8 @@ private fun AdbRow(status: ClipboardMonitor.Status, shizukuActive: Boolean, inde
                 }
                 AnimatedVisibility(
                     visible = expanded,
-                    enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.fastEffects),
-                    exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffects)
+                    enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
                 ) {
                     Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         RowBody("Turn on USB debugging, connect your computer and run:")
@@ -767,6 +774,7 @@ private fun SmallTag(text: String) {
 @Composable
 internal fun StatusPill(state: AutoSanitizeState) {
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val (label, target) = when (state) {
         AutoSanitizeState.FULL -> "Active" to scheme.primaryContainer
@@ -808,6 +816,7 @@ internal fun StatusPill(state: AutoSanitizeState) {
 @Composable
 private fun CheckBadge(done: Boolean, icon: Int) {
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
         if (done) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.65f),
@@ -891,6 +900,7 @@ private fun TactileActionButton(
     onClick: () -> Unit
 ) {
     val motionScheme = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     ExpressiveTactileButton(
         onClick = onClick,
         filled = filled,

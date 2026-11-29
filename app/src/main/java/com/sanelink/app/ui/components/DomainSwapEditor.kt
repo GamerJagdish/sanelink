@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.components
 
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -157,8 +160,8 @@ fun DomainSwapEditor(
 
             AnimatedVisibility(
                 visible = suggestions.isNotEmpty(),
-                enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.fastEffects),
-                exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffects)
+                enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
             ) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -174,8 +177,8 @@ fun DomainSwapEditor(
             // Plain-language preview: example.com/path → new.com/path
             AnimatedVisibility(
                 visible = parsed.isValid,
-                enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.fastEffects),
-                exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffects)
+                enter = motionScheme.expandIn(rememberReducedMotion()),
+                exit = motionScheme.collapseOut(rememberReducedMotion())
             ) {
                 Text(
                     text = "${parsed.from}/… → ${parsed.to}/…\nThe rest of the link stays the same. Trackers are removed first.",
