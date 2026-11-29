@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
 import com.sanelink.app.ui.screens.RecentLinksScreen
+import com.sanelink.app.ui.theme.pageTransition
 import com.sanelink.app.ui.theme.tabSwitchTransition
 import com.sanelink.app.ui.theme.titleSwapTransition
 import com.sanelink.app.ui.screens.PatchPrefillSaver
@@ -278,57 +279,11 @@ class MainActivity : ComponentActivity() {
                 val motionScheme = LocalMotionScheme.current
                 val isReducedMotion = rememberReducedMotion()
 
-                // Material 3 Expressive forward/backward shared axis container transition
                 AnimatedContent(
                     targetState = activeScreen,
                     transitionSpec = {
-                        val isNavigatingBack = targetState == ActiveScreen.MAIN
-                        if (isReducedMotion) {
-                            fadeIn(animationSpec = motionScheme.fastEffects)
-                                .togetherWith(fadeOut(animationSpec = motionScheme.fastEffects))
-                        } else if (!isNavigatingBack) {
-                            // Forward hierarchical navigation into sub-screen (M3 Shared Axis scale + slide)
-                            (slideInHorizontally(
-                                animationSpec = motionScheme.defaultSpatialSpec(),
-                                initialOffsetX = { fullWidth -> fullWidth / 4 }
-                            ) + scaleIn(
-                                animationSpec = motionScheme.defaultSpatialSpec(),
-                                initialScale = 0.92f
-                            ) + fadeIn(
-                                animationSpec = motionScheme.fastEffects
-                            )).togetherWith(
-                                slideOutHorizontally(
-                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                    targetOffsetX = { fullWidth -> -fullWidth / 6 }
-                                ) + scaleOut(
-                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                    targetScale = 0.95f
-                                ) + fadeOut(
-                                    animationSpec = motionScheme.fastEffects
-                                )
-                            )
-                        } else {
-                            // Backward navigation returning to main screen
-                            (slideInHorizontally(
-                                animationSpec = motionScheme.defaultSpatialSpec(),
-                                initialOffsetX = { fullWidth -> -fullWidth / 6 }
-                            ) + scaleIn(
-                                animationSpec = motionScheme.defaultSpatialSpec(),
-                                initialScale = 0.95f
-                            ) + fadeIn(
-                                animationSpec = motionScheme.fastEffects
-                            )).togetherWith(
-                                slideOutHorizontally(
-                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                    targetOffsetX = { fullWidth -> fullWidth / 4 }
-                                ) + scaleOut(
-                                    animationSpec = motionScheme.defaultSpatialSpec(),
-                                    targetScale = 0.92f
-                                ) + fadeOut(
-                                    animationSpec = motionScheme.fastEffects
-                                )
-                            )
-                        }
+                        // Forward and backward: sub-pages are one level below the main screens
+                        motionScheme.pageTransition(forward = targetState != ActiveScreen.MAIN, reducedMotion = isReducedMotion)
                     },
                     label = "screenTransition"
                 ) { currentScreen ->
