@@ -186,23 +186,27 @@ internal fun isAccessibilityServiceEnabled(context: Context): Boolean {
     return enabledString.split(":").any { it.equals(expected, ignoreCase = true) }
 }
 
-/** The live auto-sanitize state: the dashboard toggle, the accessibility service and detection. */
+/**
+ * The live auto-sanitize state: the dashboard toggle, the accessibility service and detection.
+ * Null until the toggle's stored value has loaded.
+ */
 @Composable
-internal fun rememberAutoSanitizeState(): AutoSanitizeState {
+internal fun rememberAutoSanitizeState(): AutoSanitizeState? {
     val serviceEnabled = rememberAccessibilityServiceEnabled()
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
-    val autoEnabled by SaneLinkApp.instance.preferences.autoSanitizeEnabled.collectAsState(initial = true)
-    return deriveState(autoEnabled, serviceEnabled, status, shizuku)
+    val autoEnabled by SaneLinkApp.instance.preferences.autoSanitizeEnabled.collectAsState(initial = null)
+    return autoEnabled?.let { deriveState(it, serviceEnabled, status, shizuku) }
 }
 
-/** [rememberAutoSanitizeState] as the dashboard hero shows it. */
+/** [rememberAutoSanitizeState] as the dashboard hero shows it; null until it is known. */
 @Composable
-fun rememberProtectionStatus(): ProtectionStatus = when (rememberAutoSanitizeState()) {
+fun rememberProtectionStatus(): ProtectionStatus? = when (rememberAutoSanitizeState()) {
     AutoSanitizeState.FULL -> ProtectionStatus.FULL
     AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
     AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP
     AutoSanitizeState.PAUSED -> ProtectionStatus.PAUSED
+    null -> null
 }
 
 // ---- Settings entry -----------------------------------------------------------------------
@@ -213,7 +217,8 @@ fun AutoSanitizeSettingsEntry(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state = rememberAutoSanitizeState()
+    // Before the toggle loads, assume on (its default)
+    val state = rememberAutoSanitizeState() ?: AutoSanitizeState.FULL
     val motionScheme = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
 

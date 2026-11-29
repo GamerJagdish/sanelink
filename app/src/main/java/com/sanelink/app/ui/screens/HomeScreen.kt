@@ -1,62 +1,112 @@
 package com.sanelink.app.ui.screens
 
-import android.content.ComponentName
-import android.content.Intent
-import com.sanelink.app.ShareActivity
-import com.sanelink.app.ui.components.PageOriginKeys
-import com.sanelink.app.ui.components.pageOrigin
-import com.sanelink.app.ui.components.ExpressiveLeadingBadge
-import com.sanelink.app.ui.components.ExpressiveSegmentedListItem
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.key
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Row
-import com.sanelink.app.ui.components.RecentLinkPreviewItem
-import com.sanelink.app.core.history.RecentLink
-import com.sanelink.app.ui.components.copyFromRecent
-import com.sanelink.app.core.history.RecentLinks
-import com.sanelink.app.service.ClipboardCleaner
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
+import com.sanelink.app.ui.components.ProtectionStatus
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
+import com.sanelink.app.ShareActivity
+import com.sanelink.app.core.history.RecentLink
+import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.ExpressiveFloatingButton
+import com.sanelink.app.ui.components.LocalHazeState
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.ProtectionHero
+import com.sanelink.app.ui.components.RecentLinkPreviewItem
 import com.sanelink.app.ui.components.TestAndCleanCard
 import com.sanelink.app.ui.components.TotalsPair
-import com.sanelink.app.ui.components.ProtectionHero
-import com.sanelink.app.ui.components.LocalHazeState
+import com.sanelink.app.ui.components.copyFromRecent
+import com.sanelink.app.ui.components.pageOrigin
+import com.sanelink.app.ui.theme.DisplayFont
+import com.sanelink.app.ui.theme.LocalMotionScheme
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.performClickHapticIfEnabled
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
+/** Top corners of the Recent sheet. */
+private val SheetCorner = 40.dp
+
+/**
+ * The dashboard, top to bottom: the protection hero, its proof (the totals pair), the
+ * Test & clean tool, and the Recent sheet, a full-width raised plane that runs to the bottom
+ * of the screen. Gaps grow down the page (status + proof, then the tool, then the log).
+ */
 @Composable
 fun HomeScreen(
     onOpenRecentLinks: () -> Unit,
@@ -65,11 +115,15 @@ fun HomeScreen(
 ) {
     val app = SaneLinkApp.instance
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val hazeState = LocalHazeState.current
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
 
     val protection = rememberProtectionStatus()
-    val stats by app.preferences.stats.collectAsState(initial = SanitizationStats())
+    // Null until loaded, so the first real values don't animate in as if they had changed
+    val stats by app.preferences.stats.collectAsState(initial = null)
     val recentLinks by app.preferences.recentLinks.collectAsState(initial = emptyList())
     val historyLimit by app.preferences.historyLimit.collectAsState(initial = RecentLinks.DEFAULT_LIMIT)
 
@@ -81,73 +135,109 @@ fun HomeScreen(
         if (sandboxInput.isNotBlank()) sanitizer.sanitize(sandboxInput) else null
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val scroll = rememberScrollState()
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val viewport = maxHeight
+        val gutter = if (maxWidth < 340.dp) 16.dp else 20.dp
+        val sheetColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        val showSheet = historyLimit != RecentLinks.OFF
+        // Where the sheet and the tester sit in the scrolling column (layout phase only)
+        var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
+        var testTop by remember { mutableFloatStateOf(0f) }
+
+        // No padding on this column: the sheet painting below lines up with its children
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .verticalScroll(scroll)
+                .heightIn(min = viewport)
+                .drawBehind {
+                    // When the page is shorter than the screen, the sheet still reaches the bottom
+                    if (showSheet && !sheetTop.isNaN()) {
+                        val y = sheetTop + SheetCorner.toPx()
+                        if (size.height > y) {
+                            drawRect(sheetColor, topLeft = Offset(0f, y), size = Size(size.width, size.height - y))
+                        }
+                    }
+                }
         ) {
-            // Hero: whether links are being cleaned right now
-            ProtectionHero(
-                status = protection,
-                onToggle = { enabled ->
-                    scope.launch { app.preferences.setAutoSanitize(enabled) }
-                },
-                onOpenSetup = onOpenAutoSanitize
-            )
-
-            TotalsPair(stats = stats)
-
-            // Test & Clean Sandbox
+            Spacer(Modifier.height(12.dp))
+            // Rebuilt once the status is known, so it appears in that state instead of morphing
+            key(protection != null) {
+                ProtectionHero(
+                    status = protection ?: ProtectionStatus.FULL,
+                    onToggle = { enabled ->
+                        scope.launch { app.preferences.setAutoSanitize(enabled) }
+                    },
+                    onOpenSetup = onOpenAutoSanitize,
+                    modifier = Modifier.padding(horizontal = gutter)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            key(stats != null) {
+                TotalsPair(stats = stats ?: SanitizationStats(), modifier = Modifier.padding(horizontal = gutter))
+            }
+            Spacer(Modifier.height(16.dp))
             TestAndCleanCard(
                 inputText = sandboxInput,
                 onInputChanged = { sandboxInput = it },
                 result = sandboxResult,
                 onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
-                onShare = { shareLink(context, it) }
+                onShare = { shareLink(context, it) },
+                modifier = Modifier
+                    .padding(horizontal = gutter)
+                    .onPlaced { testTop = it.positionInParent().y }
             )
-
-            // Latest cleaned links (hidden when the log is turned off)
-            if (historyLimit != RecentLinks.OFF) {
-                RecentLinksPreviewCard(
+            if (showSheet) {
+                Spacer(Modifier.height(28.dp))
+                RecentSheet(
                     links = recentLinks.take(3),
                     total = recentLinks.size,
-                    onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
-                    onSeeAll = onOpenRecentLinks
+                    gutter = gutter,
+                    sheetColor = sheetColor,
+                    onCopyClean = { copyFromRecent(context, it.clean, isOriginal = false) },
+                    onSeeAll = onOpenRecentLinks,
+                    onPlacedTop = { sheetTop = it }
                 )
+            } else {
+                // Content scrolls clear of the floating button and nav bar
+                Spacer(Modifier.height(200.dp))
             }
-
-            // Bottom blank area so content scrolls cleanly past floating button and navbar
-            Spacer(modifier = Modifier.height(200.dp))
         }
 
-        // Material 3 Expressive Floating "Paste Link" button with spring physics and frosted blur
         ExpressiveFloatingButton(
             text = "Paste Link",
             icon = painterResource(R.drawable.ic_content_copy),
             onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 val clip = cm?.primaryClip
-                if (clip != null && clip.itemCount > 0) {
-                    val text = clip.getItemAt(0).coerceToText(context).toString()
-                    if (text.isNotBlank()) {
-                        sandboxInput = text.trim()
-                        Toast.makeText(context, "Link pasted from clipboard", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
+                val text = if (clip != null && clip.itemCount > 0) {
+                    clip.getItemAt(0).coerceToText(context).toString()
+                } else ""
+                if (text.isBlank()) {
                     Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                    return@ExpressiveFloatingButton
+                }
+                // The verdict is the feedback: bring the tester into view instead of toasting
+                sandboxInput = text.trim()
+                scope.launch { context.performClickHapticIfEnabled() }
+                scope.launch {
+                    val gutterPx = with(density) { gutter.toPx() }
+                    val viewportPx = with(density) { viewport.toPx() }
+                    val target = (testTop - gutterPx).roundToInt().coerceAtLeast(0)
+                    if (testTop - scroll.value !in 0f..viewportPx * 0.35f) {
+                        // Wait for the result to grow the page so the scroll can reach the tester
+                        withTimeoutOrNull(600) { snapshotFlow { scroll.maxValue }.first { it >= target } }
+                        val to = target.coerceAtMost(scroll.maxValue)
+                        if (reducedMotion) scroll.scrollTo(to) else scroll.animateScrollTo(to, motion.defaultPageSpec())
+                    }
                 }
             },
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = gutter)
                 .navigationBarsPadding()
                 .padding(bottom = 88.dp)
                 .height(52.dp)
@@ -156,75 +246,185 @@ fun HomeScreen(
 }
 
 /**
- * "Recent links" section on the dashboard: a group header with "See all", then the latest
- * links as a segmented list, the same list style as Settings.
+ * Recent links as a raised sheet (like the M3 Expressive payments example): a big title,
+ * "See all", and the latest links as borderless rows on the brightest surface, each set like
+ * a payment with its tracker count as the amount. The page grows out of the header and rows.
  */
 @Composable
-private fun RecentLinksPreviewCard(
+private fun RecentSheet(
     links: List<RecentLink>,
     total: Int,
-    onCopyClean: (String) -> Unit,
-    onSeeAll: () -> Unit
+    gutter: Dp,
+    sheetColor: Color,
+    onCopyClean: (RecentLink) -> Unit,
+    onSeeAll: () -> Unit,
+    onPlacedTop: (Float) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.heightIn(min = 40.dp)
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var copiedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(copiedId) {
+        if (copiedId != null) {
+            delay(1400)
+            copiedId = null
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .onPlaced { onPlacedTop(it.positionInParent().y) }
+            .background(sheetColor, RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner))
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                // Before the padding, so the grown page starts at the sheet's painted edge
+                .pageOrigin(PageOriginKeys.HOME_RECENT_LINKS, cornerRadius = SheetCorner, color = sheetColor)
+                .padding(start = gutter, end = gutter, top = 24.dp, bottom = 8.dp)
         ) {
-            Text(
-                text = "Recent links",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            )
-            if (total > 0) {
-                TextButton(onClick = onSeeAll) {
-                    Text(if (total > links.size) "See all $total" else "See all", fontWeight = FontWeight.SemiBold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(start = 4.dp, bottom = 14.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Recent",
+                        style = TextStyle(
+                            fontFamily = DisplayFont,
+                            fontWeight = FontWeight(900),
+                            fontSize = 30.sp,
+                            lineHeight = 34.sp,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Low floor: at large font scales it still fits beside See all
+                        autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 30.sp),
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    if (total > 0) {
+                        Text(
+                            text = "Tap one to copy it clean",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (total > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    SeeAllPill(onClick = onSeeAll)
+                }
+            }
+
+            if (links.isEmpty()) {
+                EmptyRecent()
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    links.forEachIndexed { i, link ->
+                        key(link.id) {
+                            RecentLinkPreviewItem(
+                                link = link,
+                                index = i,
+                                count = links.size,
+                                copied = copiedId == link.id,
+                                onCopyClean = {
+                                    copiedId = link.id
+                                    onCopyClean(link)
+                                    scope.launch { context.performClickHapticIfEnabled() }
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            // "See all" grows the page out of this group
-            modifier = Modifier.pageOrigin(
-                PageOriginKeys.HOME_RECENT_LINKS,
-                cornerRadius = 24.dp,
-                color = MaterialTheme.colorScheme.surfaceContainer
-            )
+        // Clears the floating Paste Link button and the nav bar at the end of the scroll
+        Spacer(Modifier.height(168.dp))
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/** "See all": a filled pill in the links color. Never with a count. */
+@Composable
+private fun SeeAllPill(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotionScheme.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, motion.fastSpatial, label = "seeAllScale")
+    val corner by animateDpAsState(if (pressed) 12.dp else 20.dp, motion.fastSpatialSpec(), label = "seeAllCorner")
+    Surface(
+        onClick = onClick,
+        color = scheme.secondary,
+        contentColor = scheme.onSecondary,
+        shape = RoundedCornerShape(corner),
+        interactionSource = interaction,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp)
         ) {
-            if (links.isEmpty()) {
-                ExpressiveSegmentedListItem(
-                    leading = { ExpressiveLeadingBadge(icon = painterResource(R.drawable.ic_history)) },
-                    headline = {
-                        Text(
-                            text = "Nothing cleaned yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    supporting = {
-                        Text(
-                            text = "Links SaneLink cleans will show up here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+            Text("See all", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/** Nothing cleaned yet: one bright row with a shaped history badge. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmptyRecent() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = scheme.surfaceBright,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(20.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(MaterialShapes.Ghostish.toShape())
+                    .background(scheme.secondaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_history),
+                    contentDescription = null,
+                    tint = scheme.onSecondaryContainer,
+                    modifier = Modifier.size(24.dp)
                 )
-            } else {
-                links.forEachIndexed { i, link ->
-                    key(link.id) {
-                        RecentLinkPreviewItem(
-                            link = link,
-                            index = i,
-                            count = links.size,
-                            onCopyClean = { onCopyClean(link.clean) }
-                        )
-                    }
-                }
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    text = "Nothing cleaned yet",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface
+                )
+                Text(
+                    text = "Links SaneLink cleans will show up here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
             }
         }
     }

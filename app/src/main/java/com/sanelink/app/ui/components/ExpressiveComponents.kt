@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import com.sanelink.app.ui.theme.rememberReducedMotion
 import com.sanelink.app.ui.theme.collapseOut
 import com.sanelink.app.ui.theme.expandIn
@@ -848,8 +850,12 @@ fun ExpressiveSegmentedListItem(
     count: Int = 1,
     onClick: (() -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+    outerRadius: Dp = 24.dp,
+    innerRadius: Dp = 4.dp
 ) {
+    val restingInnerRadius = innerRadius
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val motionScheme = LocalMotionScheme.current
@@ -862,13 +868,13 @@ fun ExpressiveSegmentedListItem(
     )
 
     // Dynamic M3 Expressive shape morphing: inner connected corners flex on touch
-    val innerRadius by animateDpAsState(
-        targetValue = if (isPressed && onClick != null) 10.dp else 4.dp,
+    val animatedInnerRadius by animateDpAsState(
+        targetValue = if (isPressed && onClick != null) restingInnerRadius + 6.dp else restingInnerRadius,
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "segmentedItemInnerRadius"
     )
 
-    val shape = expressiveSegmentShape(index, count, innerRadius)
+    val shape = expressiveSegmentShape(index, count, animatedInnerRadius, outerRadius)
 
     val itemContent = @Composable {
         Row(
@@ -908,7 +914,7 @@ fun ExpressiveSegmentedListItem(
             enabled = enabled,
             shape = shape,
             color = containerColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            border = border,
             interactionSource = interactionSource,
             modifier = modifier
                 .fillMaxWidth()
@@ -923,7 +929,7 @@ fun ExpressiveSegmentedListItem(
         Surface(
             shape = shape,
             color = containerColor,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            border = border,
             modifier = modifier.fillMaxWidth()
         ) {
             itemContent()

@@ -1,5 +1,20 @@
 package com.sanelink.app.ui.components
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.googleSansFlex
+import com.sanelink.app.ui.theme.DisplayNumberFont
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.sanelink.app.ui.theme.rememberReducedMotion
 import com.sanelink.app.ui.theme.collapseOut
 import com.sanelink.app.ui.theme.expandIn
@@ -98,69 +113,144 @@ fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): Strin
         ).toString()
     }
 
+/** Monogram shapes: none of the hero's status shapes or the totals' tracker/link shapes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val MonogramShapes = listOf(
+    MaterialShapes.Cookie4Sided,
+    MaterialShapes.Cookie6Sided,
+    MaterialShapes.Cookie7Sided,
+    MaterialShapes.Clover8Leaf,
+    MaterialShapes.Pentagon,
+    MaterialShapes.Gem,
+    MaterialShapes.PuffyDiamond,
+    MaterialShapes.Arch
+)
+
+private val MonogramFont = googleSansFlex(weight = 900, width = 110f, roundness = 100f, opticalSize = 24f)
+
 /**
- * Letter avatar for a site. The tone (primary, secondary or tertiary container) comes from
- * the domain, so the same site always looks the same and a list doesn't turn monotone.
+ * Letter avatar for a site, in a library shape and a tone (primary, secondary or tertiary
+ * container) both picked from the domain: the same site always looks the same, on the
+ * dashboard and on the Recent links page, and a list never turns monotone.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun DomainMonogram(domain: String, modifier: Modifier = Modifier) {
+fun DomainMonogram(domain: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val scheme = MaterialTheme.colorScheme
-    val (container, content) = when (Math.floorMod(domain.hashCode(), 3)) {
+    val hash = domain.hashCode()
+    // Shape and tone come from independent bits of the hash: 24 looks
+    val polygon = MonogramShapes[Math.floorMod(hash, MonogramShapes.size)]
+    val (container, content) = when (Math.floorMod(Math.floorDiv(hash, MonogramShapes.size), 3)) {
         0 -> scheme.primaryContainer to scheme.onPrimaryContainer
         1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
         else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
     }
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(CircleShape)
+            .size(size)
+            .clip(polygon.toShape())
             .background(container),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = domain.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = TextStyle(fontFamily = MonogramFont, fontWeight = FontWeight(900), fontSize = (size.value * 0.42f).sp),
             color = content
         )
     }
 }
 
-/** Two-line list item for the dashboard preview. Tapping it copies the clean link. */
+/**
+ * Dashboard row, set like a payment: the site's monogram, the site and where and when it was
+ * cleaned, and the trackers removed as a tracker-colored amount ("−2"). Tapping copies the
+ * clean link; the amount turns into a check for a moment.
+ */
 @Composable
-fun RecentLinkPreviewItem(link: RecentLink, index: Int, count: Int, onCopyClean: () -> Unit) {
+fun RecentLinkPreviewItem(link: RecentLink, index: Int, count: Int, copied: Boolean, onCopyClean: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
     val domain = remember(link.id) { recentLinkDomain(link) }
+    val removed = link.removed.size
+    val time = relativeTime(link.timestamp)
+    // Narrow screens: just the time, so the site keeps its room
+    val showSource = LocalConfiguration.current.screenWidthDp >= 360
     ExpressiveSegmentedListItem(
         index = index,
         count = count,
         onClick = onCopyClean,
-        leading = { DomainMonogram(domain) },
+        containerColor = scheme.surfaceBright,
+        border = null,
+        outerRadius = 28.dp,
+        innerRadius = 6.dp,
+        // One spoken summary for the row. The clearing drops the Surface's own click action,
+        // so the action (with what it does) is set again here.
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = buildString {
+                append(domain).append(", ")
+                append(if (removed == 0) "cleaned" else if (removed == 1) "1 tracker removed" else "$removed trackers removed")
+                append(", ").append(time)
+            }
+            role = Role.Button
+            onClick(label = "Copy clean link") {
+                onCopyClean()
+                true
+            }
+        },
+        leading = { DomainMonogram(domain, size = 48.dp) },
         headline = {
             Text(
                 text = domain,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = scheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         },
         supporting = {
             Text(
-                text = "${removedLabel(link)} · ${relativeTime(link.timestamp)}",
+                text = if (showSource) "${link.source.label} · $time" else time,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         },
         trailing = {
-            Icon(
-                painter = painterResource(R.drawable.ic_content_copy),
-                contentDescription = "Copy clean link",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(modifier = Modifier.widthIn(min = 40.dp), contentAlignment = Alignment.CenterEnd) {
+                AnimatedContent(
+                    targetState = copied,
+                    transitionSpec = { motion.fadeThrough(reducedMotion) },
+                    label = "recentAmount"
+                ) { isCopied ->
+                    when {
+                        isCopied -> Icon(
+                            painter = painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        removed > 0 -> Text(
+                            text = "\u2212$removed",
+                            style = TextStyle(
+                                fontFamily = DisplayNumberFont,
+                                fontWeight = FontWeight(900),
+                                fontSize = 24.sp,
+                                letterSpacing = (-0.5).sp
+                            ),
+                            color = scheme.tertiary,
+                            maxLines = 1
+                        )
+                        else -> Icon(
+                            painter = painterResource(R.drawable.ic_check),
+                            contentDescription = null,
+                            tint = scheme.secondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
         }
     )
 }
