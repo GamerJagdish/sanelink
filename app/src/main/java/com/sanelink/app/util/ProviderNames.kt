@@ -13,3 +13,15 @@ fun formatProviderName(key: String): String {
             }
     }
 }
+
+/**
+ * The site a provider id stands for, used to pick its monogram or icon: "instagram" becomes
+ * "instagram.com", "amazon search" becomes "amazon.com", "accounts.firefox.com" stays as is.
+ */
+fun providerMonogramKey(id: String): String {
+    val base = id.lowercase()
+        .substringBefore(' ')
+        .substringBefore('_')
+        .removePrefix("www.")
+    return if ('.' in base) base else "$base.com"
+}

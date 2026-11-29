@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.components
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
@@ -131,8 +134,9 @@ internal fun monogramNotch(domain: String): Float =
 /**
  * Letter avatar for a site, in a library shape and a tone (primary, secondary or tertiary
  * container) both picked from the domain: the same site always looks the same, on the
- * dashboard and on the Recent links page, and a list never turns monotone. [turn] and [pop]
- * move the shape only (read while drawing); the letter stays upright.
+ * dashboard, on the Recent links page and on its rule, and a list never turns monotone. [turn]
+ * and [pop] move the shape only; the letter stays upright. [muted] (0 to 1) fades the tone to
+ * grey for something switched off. All three are read while drawing.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -141,7 +145,8 @@ fun DomainMonogram(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     turn: () -> Float = { 0f },
-    pop: () -> Float = { 1f }
+    pop: () -> Float = { 1f },
+    muted: () -> Float = { 0f }
 ) {
     val scheme = MaterialTheme.colorScheme
     val hash = domain.hashCode()
@@ -152,6 +157,9 @@ fun DomainMonogram(
         1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
         else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
     }
+    val shape = polygon.toShape()
+    val mutedContainer = scheme.surfaceContainerHighest
+    val mutedContent = scheme.onSurfaceVariant
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -160,14 +168,15 @@ fun DomainMonogram(
                     rotationZ = turn()
                     scaleX = pop()
                     scaleY = pop()
+                    this.shape = shape
+                    clip = true
                 }
-                .clip(polygon.toShape())
-                .background(container)
+                .drawBehind { drawRect(lerp(container, mutedContainer, muted())) }
         )
-        Text(
+        BasicText(
             text = domain.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#",
             style = TextStyle(fontFamily = MonogramFont, fontWeight = FontWeight(900), fontSize = (size.value * 0.42f).sp),
-            color = content
+            color = { lerp(content, mutedContent, muted()) }
         )
     }
 }
