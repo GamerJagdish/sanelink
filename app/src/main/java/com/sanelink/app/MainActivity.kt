@@ -1,5 +1,11 @@
 package com.sanelink.app
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import com.sanelink.app.ui.components.LocalBottomBarHeight
+import com.sanelink.app.ui.components.BottomBarCorner
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
@@ -50,6 +56,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -394,7 +402,12 @@ class MainActivity : ComponentActivity() {
                                     }
                             }
 
-                            CompositionLocalProvider(LocalHazeState provides hazeState) {
+                            var bottomBarHeightPx by remember { mutableIntStateOf(0) }
+                            val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
+                            CompositionLocalProvider(
+                                LocalHazeState provides hazeState,
+                                LocalBottomBarHeight provides bottomBarHeight
+                            ) {
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     // Lateral: the main screens are peers, so they slide in unison under the
                                     // finger. Rules nests its own Built-in | Custom pager; a swipe past either
@@ -442,16 +455,16 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                // Floating Expressive Frosted Blur Navigation Bar
-                                val navBarShape = ExpressiveShapeTokens.ShapeExtraLargeIncreased
+                                // Docked frosted navigation bar: full width at the bottom, its top corners
+                                // curved like the dashboard's Recent sheet, the screens blurred beneath it
+                                val navBarShape = RoundedCornerShape(topStart = BottomBarCorner, topEnd = BottomBarCorner)
                                 val blurStyle = HazeBlurStyle.Material3()
 
                                 Surface(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .padding(horizontal = 20.dp)
-                                        .navigationBarsPadding()
-                                        .padding(bottom = 12.dp)
+                                        .fillMaxWidth()
+                                        .onSizeChanged { bottomBarHeightPx = it.height }
                                         .clip(navBarShape)
                                         .hazeBlur(
                                             input = HazeInput.Sources(hazeState),
@@ -459,14 +472,16 @@ class MainActivity : ComponentActivity() {
                                             performanceMode = HazePerformanceMode.Performance
                                         ),
                                     shape = navBarShape,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.75f),
+                                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
                                     tonalElevation = 0.dp,
                                     shadowElevation = 0.dp
                                 ) {
+                                Column(Modifier.padding(top = 6.dp)) {
                                 NavigationBar(
                                     containerColor = Color.Transparent,
                                     tonalElevation = 0.dp,
+                                    // The gesture area is added below the items instead
+                                    windowInsets = WindowInsets(0, 0, 0, 0),
                                     modifier = Modifier.height(64.dp)
                                 ) {
                                     val navItems = listOf(
@@ -514,6 +529,8 @@ class MainActivity : ComponentActivity() {
                                             )
                                         )
                                     }
+                                }
+                                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                                 }
                             }
                         }

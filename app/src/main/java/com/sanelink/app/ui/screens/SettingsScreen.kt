@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.pageOrigin
 import com.sanelink.app.ui.components.ExpressiveConnectedButtonGroup
@@ -337,8 +338,8 @@ fun SettingsScreen(
             }
         }
 
-        // Bottom blank area to avoid floating navbar overlap
-        Spacer(modifier = Modifier.height(110.dp))
+        // Ends above the docked nav bar
+        Spacer(modifier = Modifier.height(LocalBottomBarHeight.current + 24.dp))
     }
 
     // About Popup Dialog

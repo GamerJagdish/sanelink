@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.pageOrigin
 import androidx.compose.foundation.text.TextAutoSize
@@ -135,6 +136,9 @@ fun RulesScreen(
         )
     }
     val hazeState = LocalHazeState.current
+    // Lists end above the floating Add Custom Rule button, which sits on the docked nav bar
+    val bottomBar = LocalBottomBarHeight.current
+    val listBottomPadding = bottomBar + 12.dp + 52.dp + 24.dp
 
     val clearUrlsData by app.repository.clearUrlsData.collectAsState()
     val customRules by app.repository.customRules.collectAsState()
@@ -409,7 +413,7 @@ fun RulesScreen(
                                 LazyColumn(
                                     state = builtInListState,
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 220.dp),
+                                    contentPadding = PaddingValues(bottom = listBottomPadding),
                                     modifier = Modifier.fillMaxSize()
                                 ) {
                                     items(
@@ -449,14 +453,14 @@ fun RulesScreen(
                             // Scrolls and ends above the floating "Add Custom Rule" button; on short
                             // screens the big icon is left out so the text clears the button
                             BoxWithConstraints {
-                            // The bottom 180dp sits behind the floating button and the nav bar
-                            val showIcon = maxHeight - 180.dp >= 300.dp
+                            // The bottom sits behind the floating button and the nav bar
+                            val showIcon = maxHeight - listBottomPadding >= 300.dp
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 24.dp)
-                                    .padding(top = if (showIcon) 48.dp else 20.dp, bottom = 180.dp),
+                                    .padding(top = if (showIcon) 48.dp else 20.dp, bottom = listBottomPadding),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 if (showIcon) {
@@ -546,7 +550,7 @@ fun RulesScreen(
                             LazyColumn(
                                 state = customListState,
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                                contentPadding = PaddingValues(bottom = 220.dp),
+                                contentPadding = PaddingValues(bottom = listBottomPadding),
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 items(
@@ -581,8 +585,7 @@ fun RulesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 88.dp)
+                    .padding(bottom = bottomBar + 12.dp)
                     .height(52.dp)
                     .pageOrigin(PageOriginKeys.ADD_CUSTOM_RULE, cornerRadius = 26.dp, color = MaterialTheme.colorScheme.primary)
             )
