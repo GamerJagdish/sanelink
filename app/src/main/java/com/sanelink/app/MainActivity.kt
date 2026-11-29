@@ -13,6 +13,9 @@ import com.sanelink.app.util.OrientationPolicy
 import com.sanelink.app.util.performClickHaptic
 import android.content.res.Configuration
 import android.os.Build
+import android.view.View
+import android.window.SplashScreenView
+import androidx.annotation.RequiresApi
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -80,6 +83,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.LocalHazeState
 import com.sanelink.app.ui.components.PortalSplash
+import com.sanelink.app.ui.components.SplashHandoff
 import com.sanelink.app.ui.screens.AddEditCustomRuleScreen
 import com.sanelink.app.ui.screens.AutoSanitizeScreen
 import com.sanelink.app.ui.screens.BuiltInRuleDetailScreen
@@ -135,7 +139,60 @@ class MainActivity : ComponentActivity() {
         // animation can finish; only an animation that already played counts as done.
         outState.putBoolean(KEY_PORTAL_SPLASH_DONE, !showPortalSplash)
     }
-    private var splashIconBounds by mutableStateOf<Rect?>(null)
+    private var splashHandoff by mutableStateOf<SplashHandoff?>(null)
+    // Set as soon as the system splash reports in, even if the hand-off itself waits a little.
+    private var systemSplashSeen = false
+
+    /**
+     * Hands the screen from the system splash to PortalSplash without the default fade.
+     *
+     * The system splash plays the first half of the portal animation (`avd_splash_logo`) while
+     * the app starts. If the app is ready before that finishes, the hand-off waits for its last
+     * frame, then PortalSplash continues from exactly there, lined up with where the platform
+     * drew the icon.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun handOffSplash(splashView: SplashScreenView) {
+        systemSplashSeen = true
+        if (!showPortalSplash || splashHandoff != null) {
+            dismissSplash(splashView)
+            return
+        }
+        val icon = splashView.iconView?.takeIf { it.width > 0 }
+        val bounds = icon?.let {
+            val loc = IntArray(2)
+            it.getLocationInWindow(loc)
+            Rect(
+                loc[0].toFloat(),
+                loc[1].toFloat(),
+                (loc[0] + it.width).toFloat(),
+                (loc[1] + it.height).toFloat()
+            )
+        }
+        val animStart = splashView.iconAnimationStart
+        val animDuration = splashView.iconAnimationDuration
+        val introPlayed = icon != null && animStart != null && animDuration != null
+        val remainingMs = if (introPlayed) {
+            animStart!!.toEpochMilli() + animDuration!!.toMillis() - System.currentTimeMillis()
+        } else {
+            0L
+        }
+        val handOff = Runnable {
+            splashHandoff = SplashHandoff(bounds, introPlayed, reveal = { dismissSplash(splashView) })
+        }
+        if (remainingMs > 0) splashView.postDelayed(handOff, remainingMs) else handOff.run()
+    }
+
+    /**
+     * remove() tears the animated icon's surface down before the app's next frame is on screen,
+     * which flashes a frame with no logo at all. Hiding the splash first takes it away in step
+     * with that frame; the removal follows once the frame is committed.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun dismissSplash(splashView: SplashScreenView) {
+        splashView.visibility = View.INVISIBLE
+        splashView.viewTreeObserver.registerFrameCommitCallback { splashView.remove() }
+    }
 
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,23 +200,10 @@ class MainActivity : ComponentActivity() {
         applyOrientationPolicy(resources.configuration)
         showPortalSplash = savedInstanceState?.getBoolean(KEY_PORTAL_SPLASH_DONE) != true
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // Hand off from the system splash to PortalSplash without the default fade:
-            // remember where the platform drew the icon so the overlay lines up exactly.
-            splashScreen.setOnExitAnimationListener { splashView ->
-                splashView.iconView?.let { icon ->
-                    if (icon.width > 0) {
-                        val loc = IntArray(2)
-                        icon.getLocationInWindow(loc)
-                        splashIconBounds = Rect(
-                            loc[0].toFloat(),
-                            loc[1].toFloat(),
-                            (loc[0] + icon.width).toFloat(),
-                            (loc[1] + icon.height).toFloat()
-                        )
-                    }
-                }
-                splashView.remove()
-            }
+            splashScreen.setOnExitAnimationListener(::handOffSplash)
+        } else {
+            // No system splash icon before Android 12: PortalSplash plays everything itself.
+            splashHandoff = SplashHandoff(iconBounds = null, introPlayed = false)
         }
         
         // True edge-to-edge with transparent bars and zero OS contrast scrim
@@ -183,7 +227,12 @@ class MainActivity : ComponentActivity() {
             SaneLinkTheme {
                 PortalSplash(
                     visible = showPortalSplash,
-                    splashIconBounds = splashIconBounds,
+                    handoff = splashHandoff,
+                    onSplashMissing = {
+                        if (!systemSplashSeen) {
+                            splashHandoff = SplashHandoff(iconBounds = null, introPlayed = false)
+                        }
+                    },
                     onFinished = { showPortalSplash = false }
                 ) {
                 val scope = rememberCoroutineScope()
