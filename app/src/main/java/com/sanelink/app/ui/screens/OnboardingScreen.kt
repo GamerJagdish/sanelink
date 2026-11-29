@@ -1,5 +1,11 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.theme.fadeThrough
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.onSizeChanged
@@ -192,7 +198,6 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
             beyondViewportPageCount = PAGE_COUNT,
             modifier = Modifier.fillMaxSize()
         ) { page ->
-            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
             val isActive = pagerState.settledPage == page
             Column(
                 modifier = Modifier
@@ -207,6 +212,7 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
                         .weight(1f)
                         .onSizeChanged { heroHeights[page] = it.height.toFloat() }
                         .graphicsLayer {
+                            val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                             // Fades and shrinks away by mid-swipe, so two pages' artwork never overlap
                             val visibility = (1f - abs(pageOffset) * 2.2f).coerceIn(0f, 1f)
                             translationX = pageOffset * size.width * 0.5f
@@ -440,12 +446,11 @@ private fun AddTileButton() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
     var added by rememberSaveable { mutableStateOf(false) }
+    val tileMotion = LocalMotionScheme.current
+    val tileReducedMotion = rememberReducedMotion()
     AnimatedContent(
         targetState = added,
-        transitionSpec = {
-            (scaleIn(spring(Spring.DampingRatioMediumBouncy)) + fadeIn())
-                .togetherWith(scaleOut() + fadeOut())
-        },
+        transitionSpec = { tileMotion.fadeThrough(tileReducedMotion) },
         label = "addTile"
     ) { isAdded ->
         if (isAdded) {
@@ -893,7 +898,7 @@ private fun LazyHero() {
         }
         if (!reducedMotion) {
             for (i in 0..2) {
-                val t by transition.animateFloat(
+                val t = transition.animateFloat(
                     initialValue = 0f,
                     targetValue = 1f,
                     animationSpec = infiniteRepeatable(
@@ -909,10 +914,16 @@ private fun LazyHero() {
                     fontSize = (18 + i * 6).sp,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .offset(x = 72.dp + (t * 26).dp, y = (-40).dp - (t * 70).dp)
+                        .offset {
+                            IntOffset(
+                                (72.dp + (t.value * 26).dp).roundToPx(),
+                                ((-40).dp - (t.value * 70).dp).roundToPx()
+                            )
+                        }
                         .graphicsLayer {
-                            alpha = if (t < 0.2f) t / 0.2f else 1f - (t - 0.2f) / 0.8f
-                            rotationZ = -12f + t * 10f
+                            val v = t.value
+                            alpha = if (v < 0.2f) v / 0.2f else 1f - (v - 0.2f) / 0.8f
+                            rotationZ = -12f + v * 10f
                         }
                 )
             }
@@ -965,17 +976,15 @@ private fun MorphingBlob(pagerState: PagerState, heroHeightPx: () -> Float) {
     val morphs = remember(shapes) { shapes.zipWithNext { a, b -> Morph(a, b) } }
     val colors = listOf(scheme.primaryContainer, scheme.tertiaryContainer, scheme.secondaryContainer, scheme.primaryContainer)
 
-    val spin = if (reducedMotion) {
-        0f
+    val spin: State<Float> = if (reducedMotion) {
+        remember { mutableFloatStateOf(0f) }
     } else {
-        val transition = rememberInfiniteTransition(label = "blobSpin")
-        val angle by transition.animateFloat(
+        rememberInfiniteTransition(label = "blobSpin").animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(durationMillis = 40_000, easing = LinearEasing)),
             label = "blobAngle"
         )
-        angle
     }
     val path = remember { Path() }
 
@@ -994,7 +1003,7 @@ private fun MorphingBlob(pagerState: PagerState, heroHeightPx: () -> Float) {
                     }
                 }
             }
-            .graphicsLayer { rotationZ = spin }
+            .graphicsLayer { rotationZ = spin.value }
             .drawBehind {
                 val position = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                     .coerceIn(0f, (PAGE_COUNT - 1).toFloat())
@@ -1017,6 +1026,10 @@ private fun MorphingBlob(pagerState: PagerState, heroHeightPx: () -> Float) {
     )
 }
 
+
+private val DOT = 8.dp
+private val DOT_STRETCH = 20.dp
+private val DOT_GAP = 6.dp
 // ---------------------------------------------------------------------------------------------
 // Bottom bar
 // ---------------------------------------------------------------------------------------------
@@ -1045,30 +1058,33 @@ private fun OnboardingBottomBar(
     ) {
         val buttonWidth by animateDpAsState(
             targetValue = if (isLastPage) maxWidth else 132.dp,
-            animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
+            animationSpec = motion.defaultPageSpec(),
             label = "nextWidth"
         )
         val dotsAlpha by animateFloatAsState(if (isLastPage) 0f else 1f, motion.fastEffects, label = "dotsAlpha")
 
-        Row(
+        val dotIdle = MaterialTheme.colorScheme.outlineVariant
+        val dotActive = MaterialTheme.colorScheme.primary
+        // The current page's dot stretches into a pill as the pager moves (drawn, not recomposed)
+        Canvas(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .graphicsLayer { alpha = dotsAlpha },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(width = DOT * PAGE_COUNT + DOT_STRETCH + DOT_GAP * (PAGE_COUNT - 1), height = DOT)
+                .graphicsLayer { alpha = dotsAlpha }
         ) {
             val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            val dot = DOT.toPx()
+            var x = 0f
             repeat(PAGE_COUNT) { i ->
                 val closeness = (1f - abs(position - i)).coerceIn(0f, 1f)
-                Box(
-                    modifier = Modifier
-                        .height(8.dp)
-                        .width(8.dp + 20.dp * closeness)
-                        .clip(CircleShape)
-                        .background(
-                            lerp(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.primary, closeness)
-                        )
+                val width = dot + DOT_STRETCH.toPx() * closeness
+                drawRoundRect(
+                    color = lerp(dotIdle, dotActive, closeness),
+                    topLeft = Offset(x, 0f),
+                    size = Size(width, dot),
+                    cornerRadius = CornerRadius(dot / 2f)
                 )
+                x += width + DOT_GAP.toPx()
             }
         }
 
