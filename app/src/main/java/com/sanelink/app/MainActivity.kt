@@ -445,7 +445,10 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                                 builtInListState = builtInListState,
-                                                customListState = customListState
+                                                customListState = customListState,
+                                                openedOriginKey = pageOriginKey.takeIf {
+                                                    activeScreen == ActiveScreen.BUILT_IN_DETAIL || activeScreen == ActiveScreen.CUSTOM_RULE
+                                                }
                                             )
                                             else -> SettingsScreen(
                                                 onOpenAutoSanitize = { openPage(PageOriginKeys.AUTO_SANITIZE) { viewingAutoSanitize = true } },

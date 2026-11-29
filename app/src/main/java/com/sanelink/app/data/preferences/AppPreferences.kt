@@ -35,6 +35,7 @@ class AppPreferences(private val context: Context) {
         val KEY_HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback_enabled")
         val KEY_SHOW_TOAST = booleanPreferencesKey("show_toast_enabled")
         val KEY_DISABLED_PROVIDERS = stringSetPreferencesKey("disabled_provider_ids")
+        val KEY_DISABLED_BEFORE_ALL_OFF = stringSetPreferencesKey("disabled_before_all_off")
         val KEY_CUSTOM_RULES = stringPreferencesKey("custom_rules_json")
         val KEY_USER_PATCHES = stringPreferencesKey("user_patches_json")
         val KEY_TOTAL_CLEANED = longPreferencesKey("total_links_cleaned")
@@ -161,15 +162,22 @@ class AppPreferences(private val context: Context) {
         }
     }
 
-    suspend fun disableAllProviders(allProviderIds: Set<String>) {
+    /**
+     * Turns every built-in rule off, remembering which ones were already off, so turning them
+     * back on with [turnAllProvidersOn] restores exactly that (even after a restart).
+     */
+    suspend fun turnAllProvidersOff(allProviderIds: Set<String>) {
         context.dataStore.edit { prefs ->
+            prefs[KEY_DISABLED_BEFORE_ALL_OFF] = prefs[KEY_DISABLED_PROVIDERS] ?: emptySet()
             prefs[KEY_DISABLED_PROVIDERS] = allProviderIds
         }
     }
 
-    suspend fun enableAllProviders() {
+    /** Undoes [turnAllProvidersOff]: the rules that were off before stay off; with no memory, all go on. */
+    suspend fun turnAllProvidersOn(validProviderIds: Set<String>) {
         context.dataStore.edit { prefs ->
-            prefs[KEY_DISABLED_PROVIDERS] = emptySet()
+            prefs[KEY_DISABLED_PROVIDERS] = prefs[KEY_DISABLED_BEFORE_ALL_OFF]?.intersect(validProviderIds) ?: emptySet()
+            prefs.remove(KEY_DISABLED_BEFORE_ALL_OFF)
         }
     }
 

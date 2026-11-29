@@ -1,97 +1,162 @@
 package com.sanelink.app.ui.screens
 
-import com.sanelink.app.ui.components.LocalBottomBarHeight
-import com.sanelink.app.ui.components.PageOriginKeys
-import com.sanelink.app.ui.components.pageOrigin
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.sanelink.app.util.formatProviderName
-import com.sanelink.app.ui.components.RuleTag
-import com.sanelink.app.ui.components.PatchedBadge
-import com.sanelink.app.ui.theme.rememberReducedMotion
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.AnimatedContent
+import kotlin.math.min
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.withoutVisualEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.model.CustomRule
-import com.sanelink.app.core.model.ProviderRule
+import com.sanelink.app.core.sanitizer.RuleIndex
+import com.sanelink.app.ui.components.AddRulePill
+import com.sanelink.app.ui.components.CatalogEntry
+import com.sanelink.app.ui.components.CustomEmpty
+import com.sanelink.app.ui.components.CustomRuleRow
 import com.sanelink.app.ui.components.ExpressiveConnectedButtonGroup
 import com.sanelink.app.ui.components.ExpressiveConnectedButtonItem
-import com.sanelink.app.ui.components.ExpressiveConnectedIconButtonGroup
-import com.sanelink.app.ui.components.ExpressiveFloatingButton
 import com.sanelink.app.ui.components.ExpressiveSearchBar
-import com.sanelink.app.ui.components.ExpressiveSwitch
+import com.sanelink.app.ui.components.FilterPill
+import com.sanelink.app.ui.components.GLOBAL_RULES_ID
+import com.sanelink.app.ui.components.JumpToDialog
+import com.sanelink.app.ui.components.ListSheetCorner
+import com.sanelink.app.ui.components.ListSheetLead
+import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
-import com.sanelink.app.ui.theme.GoogleSansCode
+import com.sanelink.app.ui.components.MasterRuleRow
+import com.sanelink.app.ui.components.MorphingShape
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.PatchState
+import com.sanelink.app.ui.components.ProviderRow
+import com.sanelink.app.ui.components.RuleLetterHead
+import com.sanelink.app.ui.components.RulesNoMatches
+import com.sanelink.app.ui.components.buildEntries
+import com.sanelink.app.ui.components.listSheet
+import com.sanelink.app.ui.components.sheetTop
+import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.LocalMotionScheme
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.expandIn
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.util.performClickHapticIfEnabled
+import com.sanelink.app.util.performConfirmHapticIfEnabled
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The Built-in page's quick filters. */
+enum class RuleFilter(val label: String) {
+    All("All"), YourSites("Your sites"), Off("Off"), Edited("Edited"), Patched("Patched"), Unwraps("Unwraps links")
+}
+
+private const val SHEET_TOP_KEY = "sheet-top"
+private const val SHEET_TOP_INDEX = 1
+
+/** Above this many rows the Built-in list gets letter headings. */
+private const val LETTER_HEADS_FROM = 24
+
+private const val REGEX_CHARS = "\\^$.|?*+()[]{}"
+
+/** A word that could be a tracker's name ("fbclid", "utm_source"). */
+private val TOKEN = Regex("^[A-Za-z0-9_.\\[\\]-]{2,}$")
+
+/** What the rule index found for the search, and for which query. */
+private class SearchHits(
+    val forQuery: String = "",
+    val params: Map<String, List<String>> = emptyMap(),
+    val link: List<String>? = null,
+    val customLink: Set<String> = emptySet()
+)
+
+private sealed interface BuiltInItem {
+    val key: Any
+}
+
+private class HeadItem(val letter: Char, val count: Int, val first: Boolean) : BuiltInItem {
+    override val key: Any get() = "h-$letter"
+}
+
+private class RowItem(val entry: CatalogEntry, val index: Int, val count: Int) : BuiltInItem {
+    override val key: Any get() = entry.id
+}
+
+/**
+ * The Rules tab, as an index: a search that understands names, trackers and pasted links, and
+ * the Built-in | Custom switch, pinned under the header; then each page as one raised sheet of
+ * monogram rows (the Recent links sheet), with quick filters or Add custom rule just above it.
+ * Built-in opens with a master switch that remembers which rules you had off, and big letters
+ * once the list is long. Swiping between the two pages (and on to Dashboard or Settings) stays.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RulesScreen(
     subTabPagerState: PagerState,
@@ -100,802 +165,666 @@ fun RulesScreen(
     onSelectBuiltInRule: (String) -> Unit = {},
     builtInListState: LazyListState = rememberLazyListState(),
     customListState: LazyListState = rememberLazyListState(),
+    // The page open over this tab, so its row's monogram can stay turned while it's open
+    openedOriginKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     val app = SaneLinkApp.instance
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val bottomBar = LocalBottomBarHeight.current
+    val hazeState = LocalHazeState.current
 
     // Deleting a custom rule can't be undone, so ask first
     var ruleToDelete by remember { mutableStateOf<CustomRule?>(null) }
-    ruleToDelete?.let { pending ->
+    ruleToDelete?.let { pendingDelete ->
         AlertDialog(
             onDismissRequest = { ruleToDelete = null },
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_delete),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text("Delete \"${pending.name}\"?", fontWeight = FontWeight.Bold) },
+            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = scheme.error) },
+            title = { Text("Delete \"${pendingDelete.name}\"?", fontWeight = FontWeight.Bold) },
             text = { Text("This custom rule will be removed. This can't be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        scope.launch { app.repository.deleteCustomRule(pending.id) }
+                        scope.launch { app.repository.deleteCustomRule(pendingDelete.id) }
                         ruleToDelete = null
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.error)
                 ) { Text("Delete", fontWeight = FontWeight.Bold) }
             },
-            dismissButton = {
-                TextButton(onClick = { ruleToDelete = null }) { Text("Cancel") }
-            },
+            dismissButton = { TextButton(onClick = { ruleToDelete = null }) { Text("Cancel") } },
             shape = RoundedCornerShape(32.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = scheme.surfaceContainer
         )
     }
-    val hazeState = LocalHazeState.current
-    // Lists end above the floating Add Custom Rule button, which sits on the docked nav bar
-    val bottomBar = LocalBottomBarHeight.current
-    val listBottomPadding = bottomBar + 12.dp + 52.dp + 24.dp
 
     val clearUrlsData by app.repository.clearUrlsData.collectAsState()
     val customRules by app.repository.customRules.collectAsState()
-    val disabledProviderIds by app.repository.disabledProviderIds.collectAsState()
-    val bundledPatchedProviderIds by app.repository.bundledPatchedProviderIds.collectAsState()
-    val userPatchedProviderIds by app.repository.userPatchedProviderIds.collectAsState()
+    val disabled by app.repository.disabledProviderIds.collectAsState()
+    val bundled by app.repository.bundledPatchedProviderIds.collectAsState()
+    val user by app.repository.userPatchedProviderIds.collectAsState()
+    val recent by app.preferences.recentLinks.collectAsState(initial = emptyList())
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var showOnlyPatched by rememberSaveable { mutableStateOf(false) }
-
-    val motionScheme = LocalMotionScheme.current
-    val itemPlacementSpec = remember(motionScheme) {
-        motionScheme.defaultPageSpec<IntOffset>()
+    // Switches flip at once; the saved state catches up
+    val pending = remember { mutableStateMapOf<String, Boolean>() }
+    LaunchedEffect(disabled) {
+        pending.keys.toList().forEach { id -> if ((id !in disabled) == pending[id]) pending.remove(id) }
     }
-    val itemFadeSpec = motionScheme.fastEffects
-
-    val providersList = remember(clearUrlsData, searchQuery, showOnlyPatched, bundledPatchedProviderIds, userPatchedProviderIds) {
-        val all = clearUrlsData.providers.toList()
-        var filtered = all
-        if (showOnlyPatched) {
-            filtered = filtered.filter { (name, _) ->
-                bundledPatchedProviderIds.contains(name) || userPatchedProviderIds.contains(name)
-            }
-        }
-        if (searchQuery.isNotBlank()) {
-            filtered = filtered.filter { (name, rule) ->
-                name.contains(searchQuery, ignoreCase = true) ||
-                        rule.urlPattern.contains(searchQuery, ignoreCase = true)
-            }
-        }
-        // Alphabetical, so a provider is easy to find by scrolling
-        filtered.sortedBy { (name, _) -> name.lowercase() }
+    val customPending = remember { mutableStateMapOf<String, Boolean>() }
+    LaunchedEffect(customRules) {
+        val enabled = customRules.associate { it.id to it.isEnabled }
+        customPending.keys.toList().forEach { id -> if (enabled[id] == null || enabled[id] == customPending[id]) customPending.remove(id) }
     }
-
-    val filteredCustomRules = remember(customRules, searchQuery) {
-        if (searchQuery.isBlank()) {
-            customRules
-        } else {
-            customRules.filter { rule ->
-                rule.name.contains(searchQuery, ignoreCase = true) ||
-                        rule.urlPattern.contains(searchQuery, ignoreCase = true) ||
-                        (rule.matchDomain?.contains(searchQuery, ignoreCase = true) == true) ||
-                        (rule.swapToDomain?.contains(searchQuery, ignoreCase = true) == true) ||
-                        rule.stripParameters.any { it.contains(searchQuery, ignoreCase = true) } ||
-                        (rule.rewritePattern?.contains(searchQuery, ignoreCase = true) == true)
-            }
-        }
-    }
-
-    // Counts follow the active search and "patched only" filter
-    val builtInCount = providersList.size
-    val customCount = if (searchQuery.isBlank()) customRules.size else filteredCustomRules.size
-
-    val allBuiltInDisabled = remember(clearUrlsData, disabledProviderIds) {
-        clearUrlsData.providers.isNotEmpty() && disabledProviderIds.containsAll(clearUrlsData.providers.keys)
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = ScreenSidePadding)
-            .padding(top = 12.dp)
-    ) {
-        // Material 3 Expressive Search Bar (above the tabs for global filtering)
-        ExpressiveSearchBar(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            placeholder = "Search rules...",
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Material 3 Expressive Connected Button Group: Built-in vs Custom
-        ExpressiveConnectedButtonGroup(
-            items = listOf(
-                ExpressiveConnectedButtonItem(
-                    label = "Built-in",
-                    count = builtInCount
-                ),
-                ExpressiveConnectedButtonItem(
-                    label = "Custom",
-                    count = customCount
-                )
-            ),
-            selectedIndex = subTabPagerState.currentPage,
-            onSelect = { page ->
-                scope.launch { subTabPagerState.animateScrollToPage(page, animationSpec = motionScheme.defaultPageSpec()) }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
-            ) {
-                // Lateral: Built-in and Custom are peers, so they slide under the finger. The
-                // pager reaches into the screen's side padding so pages aren't cut off mid-screen;
-                // at either end the swipe carries on to the neighbouring main screen.
-                HorizontalPager(
-                    state = subTabPagerState,
-                    beyondViewportPageCount = 1,
-                    flingBehavior = PagerDefaults.flingBehavior(
-                        state = subTabPagerState,
-                        snapAnimationSpec = motionScheme.defaultPageSpec()
-                    ),
-                    verticalAlignment = Alignment.Top,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .bleedHorizontally(ScreenSidePadding)
-                ) { subTab ->
-                    if (subTab == 0) {
-                        Column(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenSidePadding)) {
-                            // Action bar: Provider count and simplified "On/Off" button
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    // Ignore disabled ids of providers that no longer exist
-                                    val activeCount = clearUrlsData.providers.keys.count { it !in disabledProviderIds }
-                                    Text(
-                                        text = when {
-                                            showOnlyPatched -> "${providersList.size} patched"
-                                            searchQuery.isNotBlank() -> "${providersList.size} matching"
-                                            else -> "$activeCount active"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    val patchedCount = (bundledPatchedProviderIds + userPatchedProviderIds).size
-                                    Surface(
-                                        onClick = { showOnlyPatched = !showOnlyPatched },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (showOnlyPatched) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (showOnlyPatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                        )
-                                    ) {
-                                        Text(
-                                            text = "Patched ($patchedCount)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (showOnlyPatched) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-
-                                // Material 3 Expressive Bulk Rules Toggle Button
-                                val toggleInteraction = remember { MutableInteractionSource() }
-                                val isTogglePressed by toggleInteraction.collectIsPressedAsState()
-
-                                val toggleScaleX by animateFloatAsState(
-                                    targetValue = if (isTogglePressed) 0.98f else 1f,
-                                    animationSpec = motionScheme.fastSpatial,
-                                    label = "bulkToggleScaleX"
-                                )
-                                val toggleScaleY by animateFloatAsState(
-                                    targetValue = if (isTogglePressed) 0.92f else 1f,
-                                    animationSpec = motionScheme.fastSpatial,
-                                    label = "bulkToggleScaleY"
-                                )
-                                val toggleCornerRadius by animateDpAsState(
-                                    targetValue = if (isTogglePressed) 8.dp else 12.dp,
-                                    animationSpec = motionScheme.fastSpatialSpec(),
-                                    label = "bulkToggleCornerRadius"
-                                )
-
-                                Surface(
-                                    onClick = {
-                                        scope.launch {
-                                            if (allBuiltInDisabled) {
-                                                app.repository.enableAllProviders()
-                                            } else {
-                                                app.repository.disableAllProviders()
-                                            }
-                                        }
-                                    },
-                                    interactionSource = toggleInteraction,
-                                    shape = RoundedCornerShape(toggleCornerRadius),
-                                    color = if (allBuiltInDisabled) {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = toggleScaleX
-                                        scaleY = toggleScaleY
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(if (allBuiltInDisabled) R.drawable.ic_check else R.drawable.ic_close),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = if (allBuiltInDisabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = if (allBuiltInDisabled) "Enable All" else "Disable All",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (allBuiltInDisabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            if (providersList.isEmpty() && searchQuery.isNotBlank()) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp)
-                                        .padding(top = 64.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(72.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_search),
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(36.dp)
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    Text(
-                                        text = "No Matching Built-in Rules",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        text = "No built-in providers match \"$searchQuery\"",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            } else {
-                                LazyColumn(
-                                    state = builtInListState,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = listBottomPadding),
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    items(
-                                        items = providersList,
-                                        key = { it.first },
-                                        contentType = { "built_in_provider" }
-                                    ) { (name, rule) ->
-                                        val isProviderActive = !disabledProviderIds.contains(name)
-                                        val isBundled = bundledPatchedProviderIds.contains(name)
-                                        val isUser = userPatchedProviderIds.contains(name)
-
-                                        BuiltInProviderCard(
-                                            name = name,
-                                            rule = rule,
-                                            isActive = isProviderActive,
-                                            isBundledPatched = isBundled,
-                                            isUserPatched = isUser,
-                                            onToggle = { enable ->
-                                                scope.launch { app.repository.toggleProvider(name, enable) }
-                                            },
-                                            onClick = {
-                                                onSelectBuiltInRule(name)
-                                            },
-                                            modifier = Modifier.animateItem(
-                                                fadeInSpec = itemFadeSpec,
-                                                placementSpec = itemPlacementSpec,
-                                                fadeOutSpec = itemFadeSpec
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else Box(Modifier.fillMaxSize().padding(horizontal = ScreenSidePadding)) {
-                        // Custom Rules Tab
-                        if (customRules.isEmpty()) {
-                            // Scrolls and ends above the floating "Add Custom Rule" button; on short
-                            // screens the big icon is left out so the text clears the button
-                            BoxWithConstraints {
-                            // The bottom sits behind the floating button and the nav bar
-                            val showIcon = maxHeight - listBottomPadding >= 300.dp
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 24.dp)
-                                    .padding(top = if (showIcon) 48.dp else 20.dp, bottom = listBottomPadding),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                if (showIcon) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(84.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_auto_fix_high),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(42.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(20.dp))
-                                }
-
-                                Text(
-                                    text = "No Custom Rules Yet",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize)
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(
-                                    text = "Add your own rule to strip trackers or open links on another site.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 22.sp,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                            }
-                            }
-                        } else if (filteredCustomRules.isEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp)
-                                    .padding(top = 64.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_search),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                Text(
-                                    text = "No Matching Custom Rules",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
-                                )
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "No custom rules match \"$searchQuery\"",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        } else {
-                            LazyColumn(
-                                state = customListState,
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                contentPadding = PaddingValues(bottom = listBottomPadding),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                items(
-                                    items = filteredCustomRules,
-                                    key = { it.id },
-                                    contentType = { "custom_rule" }
-                                ) { rule ->
-                                    CustomRuleCard(
-                                        rule = rule,
-                                        onToggle = { enable ->
-                                            scope.launch { app.repository.toggleCustomRule(rule.id, enable) }
-                                        },
-                                        onEdit = { onEditCustomRule(rule) },
-                                        onDelete = { ruleToDelete = rule },
-                                        modifier = Modifier.animateItem(
-                                            fadeInSpec = itemFadeSpec,
-                                            placementSpec = itemPlacementSpec,
-                                            fadeOutSpec = itemFadeSpec
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
+    // Each flip is cleared once its own write has landed (a newer flip of the same switch takes
+    // over), so a quick on-off-on can never leave a stale value covering later changes
+    val writes = remember { HashMap<String, Int>() }
+    val onToggleProvider = remember {
+        { id: String, enable: Boolean ->
+            val token = (writes[id] ?: 0) + 1
+            writes[id] = token
+            pending[id] = enable
+            scope.launch { context.performClickHapticIfEnabled() }
+            scope.launch {
+                try {
+                    app.repository.toggleProvider(id, enable)
+                    withTimeoutOrNull(1_000) { app.repository.disabledProviderIds.first { (id !in it) == enable } }
+                } finally {
+                    if (writes[id] == token) pending.remove(id)
                 }
             }
+            Unit
+        }
+    }
+    val onToggleCustom = remember {
+        { id: String, enable: Boolean ->
+            val key = "custom:$id"
+            val token = (writes[key] ?: 0) + 1
+            writes[key] = token
+            customPending[id] = enable
+            scope.launch { context.performClickHapticIfEnabled() }
+            scope.launch {
+                try {
+                    app.repository.toggleCustomRule(id, enable)
+                    withTimeoutOrNull(1_000) {
+                        app.repository.customRules.first { rules -> rules.firstOrNull { it.id == id }?.isEnabled != !enable }
+                    }
+                } finally {
+                    if (writes[key] == token) customPending.remove(id)
+                }
+            }
+            Unit
+        }
+    }
+    val onOpenProvider = remember(onSelectBuiltInRule) { { id: String -> onSelectBuiltInRule(id) } }
+    val onAskDelete = remember { { rule: CustomRule -> ruleToDelete = rule } }
 
-            // Material 3 Expressive Floating "Add Custom Rule" pill button with spring physics and frosted blur
-            ExpressiveFloatingButton(
-                text = "Add Custom Rule",
-                onClick = onAddCustomRule,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomBar + 12.dp)
-                    .height(52.dp)
-                    .pageOrigin(PageOriginKeys.ADD_CUSTOM_RULE, cornerRadius = 26.dp, color = MaterialTheme.colorScheme.primary)
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim()
+    val qLower = q.lowercase()
+    val linkMode = remember(q) { RuleIndex.isLink(q) }
+    val linkHost = remember(q, linkMode) { if (linkMode) RuleIndex.hostOf(q) else "" }
+    val entries = remember(clearUrlsData, bundled, user) { buildEntries(clearUrlsData, bundled, user) }
+    val byId = remember(entries) { entries.associateBy { it.id } }
+    val keys = clearUrlsData.providers.keys
+
+    // Tracker and link search run on the rule index, off the main thread
+    val index by produceState<RuleIndex?>(null, clearUrlsData) {
+        value = withContext(Dispatchers.Default) { RuleIndex(clearUrlsData) }
+    }
+    val needsIndex = linkMode || TOKEN.matches(q)
+    val hits by produceState(SearchHits(), index, q, linkMode, customRules) {
+        if (!needsIndex) {
+            value = SearchHits(forQuery = q)
+            return@produceState
+        }
+        // Still loading: the previous answer stays, marked as not this query's
+        val idx = index ?: return@produceState
+        delay(120)
+        value = withContext(Dispatchers.Default) {
+            if (linkMode) SearchHits(forQuery = q, link = idx.providersFor(q), customLink = idx.customFor(q, customRules))
+            else SearchHits(forQuery = q, params = idx.paramHits(q))
+        }
+    }
+    val hitsPending = needsIndex && hits.forQuery != q
+    // While a new link is looked up, the heading stays with the rules on screen
+    val shownLinkHost = if (hitsPending && RuleIndex.isLink(hits.forQuery)) RuleIndex.hostOf(hits.forQuery) else linkHost
+    // "Your sites": the rules your recent links went through (null until worked out)
+    val loadedMatchCounts by produceState<Map<String, Int>?>(null, index, recent) {
+        val idx = index ?: return@produceState
+        value = withContext(Dispatchers.Default) { idx.matchCounts(recent.take(500).map { it.original }) }
+    }
+    val matchCounts = loadedMatchCounts ?: emptyMap()
+
+    // Filters: the picked pill, and the one the list shows (it follows with a fade-through).
+    // A filter's rows are a snapshot, so a rule you switch back on inside "Off" stays put.
+    var filter by rememberSaveable { mutableStateOf(RuleFilter.All) }
+    var shownFilter by rememberSaveable { mutableStateOf(RuleFilter.All) }
+    var members by remember { mutableStateOf<Set<String>?>(null) }
+    var pickNonce by remember { mutableIntStateOf(0) }
+    var handledNonce by remember { mutableIntStateOf(0) }
+    val listAlpha = remember { Animatable(1f) }
+    var swapping by remember { mutableStateOf(false) }
+
+    fun inFilter(f: RuleFilter, e: CatalogEntry): Boolean = when (f) {
+        RuleFilter.All -> true
+        RuleFilter.YourSites -> (matchCounts[e.id] ?: 0) > 0
+        RuleFilter.Off -> e.id in disabled
+        RuleFilter.Edited -> e.patch == PatchState.USER
+        RuleFilter.Patched -> e.patch == PatchState.BUNDLED
+        RuleFilter.Unwraps -> e.redirects && e.id != GLOBAL_RULES_ID
+    }
+    fun snapshot(f: RuleFilter): Set<String>? =
+        if (f == RuleFilter.All) null else entries.filter { inFilter(f, it) }.mapTo(HashSet()) { it.id }
+
+    LaunchedEffect(filter, pickNonce) {
+        val animate = filter != shownFilter || pickNonce != handledNonce
+        handledNonce = pickNonce
+        if (animate && !reducedMotion) listAlpha.animateTo(0f, motion.fastEffects)
+        try {
+            if (animate) swapping = true
+            shownFilter = filter
+            members = snapshot(filter)
+            if (animate) {
+                builtInListState.scrollToItem(0)
+                // Let the new rows lay out once without item animations
+                withFrameNanos { }
+                withFrameNanos { }
+            }
+        } finally {
+            swapping = false
+        }
+        listAlpha.animateTo(1f, motion.defaultEffects)
+    }
+    LaunchedEffect(entries, qLower, matchCounts) { members = snapshot(shownFilter) }
+    fun pickFilter(f: RuleFilter) {
+        if (f == filter) pickNonce++ else filter = f
+        scope.launch { context.performClickHapticIfEnabled() }
+    }
+
+    // Typing starts both lists from the top
+    var lastQuery by remember { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (query != lastQuery) {
+            lastQuery = query
+            builtInListState.scrollToItem(0)
+            customListState.scrollToItem(0)
+        }
+    }
+
+    fun matchesSearch(e: CatalogEntry): Boolean = when {
+        linkMode -> hits.link?.contains(e.id) == true
+        qLower.isEmpty() -> true
+        else -> qLower in e.search || e.id in hits.params
+    }
+    val shownRows: List<CatalogEntry> = remember(entries, shownFilter, members, qLower, linkMode, hits, matchCounts) {
+        if (linkMode) {
+            hits.link.orEmpty().mapNotNull { byId[it] }
+        } else {
+            val m = members ?: snapshot(shownFilter)
+            var list = entries.filter { (m == null || it.id in m) && matchesSearch(it) }
+            if (shownFilter == RuleFilter.All && qLower.isEmpty()) list = list.filter { it.id != GLOBAL_RULES_ID }
+            if (shownFilter == RuleFilter.YourSites) list = list.sortedByDescending { matchCounts[it.id] ?: 0 }
+            val every = list.firstOrNull { it.id == GLOBAL_RULES_ID }
+            if (every != null) listOf(every) + (list - every) else list
+        }
+    }
+    val showMaster = shownFilter == RuleFilter.All && qLower.isEmpty() && !linkMode
+    val grouped = shownRows.size > LETTER_HEADS_FROM && !linkMode && shownFilter != RuleFilter.YourSites
+    val builtItems: List<BuiltInItem> = remember(shownRows, grouped) {
+        if (!grouped) {
+            shownRows.mapIndexed { i, e -> RowItem(e, i, shownRows.size) }
+        } else {
+            // "Every site" leads on its own; the rest sit under their letters
+            val every = shownRows.filter { it.id == GLOBAL_RULES_ID }
+            val lettered = shownRows.filter { it.id != GLOBAL_RULES_ID }.groupBy { it.letter }
+            every.map { RowItem(it, 0, 1) } + lettered.entries.flatMapIndexed { g, (letter, list) ->
+                listOf(HeadItem(letter, list.size, first = g == 0 && every.isEmpty())) +
+                    list.mapIndexed { i, e -> RowItem(e, i, list.size) }
+            }
+        }
+    }
+    // Where each letter sits in the list (lead, sheet top, then the master pair or link heading)
+    val itemsBefore = 2 + (if (showMaster) 2 else 0) + (if (linkMode) 1 else 0)
+    val headIndex = remember(builtItems, itemsBefore) {
+        buildMap { builtItems.forEachIndexed { i, item -> if (item is HeadItem) put(item.letter, itemsBefore + i) } }
+    }
+    var jumpOpen by remember { mutableStateOf(false) }
+
+    // Custom rules: search fields, or the rules a pasted link would go through
+    val shownCustom = remember(customRules, qLower, linkMode, hits) {
+        when {
+            linkMode -> customRules.filter { it.id in hits.customLink }
+            qLower.isEmpty() -> customRules
+            else -> customRules.filter { rule ->
+                rule.name.contains(qLower, ignoreCase = true) ||
+                    rule.urlPattern.contains(qLower, ignoreCase = true) ||
+                    (rule.matchDomain?.contains(qLower, ignoreCase = true) == true) ||
+                    (rule.swapToDomain?.contains(qLower, ignoreCase = true) == true) ||
+                    rule.stripParameters.any { it.contains(qLower, ignoreCase = true) } ||
+                    (rule.rewritePattern?.contains(qLower, ignoreCase = true) == true)
+            }
+        }
+    }
+    // Tab counts follow the search only, never a pill, so no number repeats
+    val builtInCount = if (qLower.isEmpty()) entries.size else entries.count { matchesSearch(it) }
+    val customCount = shownCustom.size
+
+    // Pills show while they hold rules (or are picked)
+    val offCount = keys.count { it in disabled }
+    val pillCounts = mapOf(
+        RuleFilter.YourSites to matchCounts.size,
+        RuleFilter.Off to offCount,
+        RuleFilter.Edited to entries.count { it.patch == PatchState.USER },
+        RuleFilter.Patched to entries.count { it.patch == PatchState.BUNDLED },
+        RuleFilter.Unwraps to entries.count { it.redirects && it.id != GLOBAL_RULES_ID }
+    )
+    val topSite = remember(matchCounts, byId) { matchCounts.maxByOrNull { it.value }?.key?.let { byId[it]?.monogramKey } }
+    val pills = RuleFilter.entries.filter { it == RuleFilter.All || it == filter || (pillCounts[it] ?: 0) > 0 }
+    val allOn = keys.isNotEmpty() && keys.none { it in disabled }
+    val anyOn = keys.any { it !in disabled }
+
+    // Both pages paint their sheet's top at the same height mid-swipe, so the curves meet
+    val leadPx = with(density) { ListSheetLead.toPx() }
+    val cornerPx = with(density) { ListSheetCorner.toPx() }
+    val sharedTop: () -> Float? = remember(subTabPagerState, builtInListState, customListState, leadPx, cornerPx) {
+        {
+            val p = (subTabPagerState.currentPage + subTabPagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+            val a = builtInListState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, leadPx, cornerPx)
+            val b = customListState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, leadPx, cornerPx)
+            when {
+                a == null -> b
+                b == null -> a
+                else -> lerp(a, b, p)
+            }
+        }
+    }
+    val sheetColor = scheme.surfaceContainerHigh
+    val placement = remember(motion) { motion.defaultPageSpec<IntOffset>() }
+    val fade = motion.fastEffects
+    // The pills fold away in link mode; the rows below move with the sheet, not after it
+    val pillsShown = remember { MutableTransitionState(!linkMode) }
+    pillsShown.targetState = !linkMode
+    val quiet = swapping || !pillsShown.isIdle
+    val itemFade = if (quiet) null else fade
+    val itemPlacement = if (quiet) null else placement
+    // The search's shape eases its color along with its morph
+    val searchShapeColor by animateColorAsState(
+        if (q.isEmpty()) scheme.surfaceContainerHighest else scheme.secondaryContainer, motion.defaultColorEffects, label = "searchShape"
+    )
+    val searchIconColor by animateColorAsState(
+        if (q.isEmpty()) scheme.onSurfaceVariant else scheme.onSecondaryContainer, motion.defaultColorEffects, label = "searchIcon"
+    )
+
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = gutter).padding(top = 4.dp)) {
+            ExpressiveSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = "Search or paste a link",
+                monospace = linkMode,
+                leading = {
+                    // The search's own shape: plain, typing, or a link
+                    MorphingShape(
+                        shape = when {
+                            linkMode -> MaterialShapes.Clover4Leaf
+                            q.isNotEmpty() -> MaterialShapes.Puffy
+                            else -> MaterialShapes.Circle
+                        },
+                        color = searchShapeColor,
+                        modifier = Modifier.size(36.dp),
+                        turnDegrees = if (linkMode) 90f else 45f
+                    ) {
+                        Icon(
+                            painter = painterResource(if (linkMode) R.drawable.ic_link else R.drawable.ic_search),
+                            contentDescription = null,
+                            tint = searchIconColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+            ExpressiveConnectedButtonGroup(
+                items = listOf(
+                    ExpressiveConnectedButtonItem(label = "Built-in", count = builtInCount),
+                    ExpressiveConnectedButtonItem(label = "Custom", count = customCount)
+                ),
+                selectedIndex = subTabPagerState.currentPage,
+                onSelect = { page ->
+                    scope.launch { subTabPagerState.animateScrollToPage(page, animationSpec = motion.defaultPageSpec()) }
+                },
+                modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-}
+        Spacer(Modifier.height(12.dp))
 
-private val ScreenSidePadding = 20.dp
-
-/** Lets content reach [amount] past its parent's side padding (e.g. a pager under a padded header). */
-private fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measurable, constraints ->
-    val extra = (amount * 2).roundToPx()
-    val placeable = measurable.measure(
-        constraints.copy(
-            minWidth = constraints.minWidth + extra,
-            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
-        )
-    )
-    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
-}
-
-/**
- * Card shell shared by built-in and custom rule cards: press squash and corner morph, and
- * muted colours when the rule is switched off. [content] receives the title colour.
- */
-@Composable
-private fun RuleCardSurface(
-    isActive: Boolean,
-    onClick: () -> Unit,
-    originKey: String,
-    modifier: Modifier = Modifier,
-    content: @Composable (titleColor: Color) -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val motionScheme = LocalMotionScheme.current
-
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "ruleCardPressScale"
-    )
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 16.dp else 22.dp,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "ruleCardCornerRadius"
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        animationSpec = motionScheme.defaultColorEffects,
-        label = "ruleCardContainerColor"
-    )
-    val titleColor by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-        animationSpec = motionScheme.fastColorEffects,
-        label = "ruleCardTitleColor"
-    )
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isActive) 0.35f else 0.2f)),
-        interactionSource = interactionSource,
-        modifier = modifier
-            .fillMaxWidth()
-            // Its page grows out of the card (container transform)
-            .pageOrigin(originKey, cornerRadius = 22.dp, color = containerColor)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-    ) {
-        content(titleColor)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BuiltInProviderCard(
-    name: String,
-    rule: ProviderRule,
-    isActive: Boolean,
-    isBundledPatched: Boolean,
-    isUserPatched: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    RuleCardSurface(
-        isActive = isActive,
-        onClick = onClick,
-        originKey = PageOriginKeys.builtInRule(name),
-        modifier = modifier
-    ) { titleColor ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = formatProviderName(name),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = titleColor
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    PatchedBadge(isUserPatched = isUserPatched, isBundledPatched = isBundledPatched)
-
-                    // Muted when the provider is switched off
-                    val idleContainer = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
-                    val idleContent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                    val ruleCount = rule.rules.size + rule.referralMarketing.size
-                    if (ruleCount > 0) {
-                        RuleTag(
-                            text = "$ruleCount params",
-                            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else idleContainer,
-                            contentColor = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else idleContent
-                        )
-                    }
-                    if (rule.redirections.isNotEmpty()) {
-                        RuleTag(
-                            text = "Unwraps Redirect",
-                            containerColor = if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else idleContainer,
-                            contentColor = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else idleContent
-                        )
-                    }
-                    if (rule.rawRules.isNotEmpty()) {
-                        RuleTag(
-                            text = "Cleans Path",
-                            containerColor = if (isActive) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f) else idleContainer,
-                            contentColor = if (isActive) MaterialTheme.colorScheme.onSecondaryContainer else idleContent
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ExpressiveSwitch(
-                    checked = isActive,
-                    onCheckedChange = onToggle
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_right),
-                    contentDescription = "Details",
-                    tint = MaterialTheme.colorScheme.outline
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CustomRuleCard(
-    rule: CustomRule,
-    onToggle: (Boolean) -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    RuleCardSurface(
-        isActive = rule.isEnabled,
-        onClick = onEdit,
-        originKey = PageOriginKeys.customRule(rule.id),
-        modifier = modifier
-    ) { titleColor ->
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                // Left Content: Title, Pattern, Rewrite preview, Parameter chips
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = rule.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = titleColor
-                    )
-                    Text(
-                        // Simple-mode rules show their plain website instead of the generated regex
-                        text = rule.matchDomain ?: rule.urlPattern,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = GoogleSansCode,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.2.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
-                    )
-
-                    // Frontend Rewrite preview
-                    val rewriteLabel = when {
-                        !rule.swapToDomain.isNullOrBlank() -> "Opens on: ${rule.swapToDomain}"
-                        !rule.rewritePattern.isNullOrBlank() && !rule.rewriteReplacement.isNullOrBlank() ->
-                            "Rewrites to: ${rule.rewriteReplacement}"
-                        else -> null
-                    }
-                    if (rewriteLabel != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (rule.isEnabled) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                                    }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_swap_horiz),
-                                contentDescription = null,
-                                tint = if (rule.isEnabled) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                },
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = rewriteLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = GoogleSansCode,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                color = if (rule.isEnabled) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+            // Lateral: Built-in and Custom are peers that slide under the finger; at either end
+            // the swipe carries on to the neighbouring main screen
+            HorizontalPager(
+                state = subTabPagerState,
+                beyondViewportPageCount = 1,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = subTabPagerState,
+                    snapAnimationSpec = motion.defaultPageSpec()
+                ),
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val overscroll = rememberOverscrollEffect()
+                if (page == 0) {
+                    LazyColumn(
+                        state = builtInListState,
+                        // The stretch moves the painted sheet with the rows, so its curve never steps
+                        overscrollEffect = overscroll?.withoutVisualEffect(),
+                        contentPadding = PaddingValues(bottom = bottomBar + 24.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                            .listSheet(top = sharedTop, color = sheetColor)
+                    ) {
+                        item(key = "lead", contentType = "lead") {
+                            Column {
+                                AnimatedVisibility(
+                                    visibleState = pillsShown,
+                                    enter = motion.expandIn(reducedMotion),
+                                    exit = motion.collapseOut(reducedMotion)
+                                ) {
+                                    FilterRow(
+                                        pills = pills,
+                                        selected = filter,
+                                        counts = pillCounts,
+                                        topSite = topSite,
+                                        gutter = gutter,
+                                        onPick = ::pickFilter
+                                    )
                                 }
-                            )
+                                Spacer(Modifier.height(4.dp))
+                            }
+                        }
+                        item(key = SHEET_TOP_KEY, contentType = "sheet-top") {
+                            // The sheet's top edge; the list paints the sheet itself
+                            Spacer(Modifier.fillMaxWidth().height(ListSheetLead))
+                        }
+                        if (showMaster) {
+                            item(key = "master", contentType = "master") {
+                                MasterRuleRow(
+                                    index = 0,
+                                    count = 2,
+                                    allOn = allOn,
+                                    anyOn = anyOn,
+                                    offCount = offCount,
+                                    compact = compact,
+                                    onToggle = {
+                                        pending.clear()
+                                        scope.launch { context.performConfirmHapticIfEnabled() }
+                                        scope.launch {
+                                            if (anyOn) app.repository.turnAllProvidersOff() else app.repository.turnAllProvidersOn()
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        .padding(horizontal = gutter)
+                                        .padding(bottom = 3.dp)
+                                        .graphicsLayer { alpha = listAlpha.value }
+                                )
+                            }
+                            byId[GLOBAL_RULES_ID]?.let { every ->
+                                item(key = "every", contentType = "row") {
+                                    ProviderRow(
+                                        entry = every,
+                                        index = 1,
+                                        count = 2,
+                                        on = pending[every.id] ?: (every.id !in disabled),
+                                        opened = openedOriginKey == PageOriginKeys.builtInRule(every.id),
+                                        hit = null,
+                                        hitMore = 0,
+                                        links = null,
+                                        compact = compact,
+                                        onToggle = onToggleProvider,
+                                        onOpen = onOpenProvider,
+                                        modifier = Modifier
+                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                            .padding(horizontal = gutter)
+                                            .padding(bottom = 24.dp)
+                                            .graphicsLayer { alpha = listAlpha.value }
+                                    )
+                                }
+                            }
+                        }
+                        if (linkMode) {
+                            item(key = "link-head", contentType = "link-head") {
+                                Text(
+                                    text = "Rules for " + shownLinkHost.replace(".", ".\u200B"),
+                                    style = TextStyle(
+                                        fontFamily = DisplayFont,
+                                        fontWeight = FontWeight(900),
+                                        fontSize = (22f * min(density.fontScale, 1.3f) / density.fontScale).sp,
+                                        lineHeight = 1.18.em
+                                    ),
+                                    color = scheme.onSurface,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        .padding(start = gutter + 8.dp, end = gutter, top = 4.dp, bottom = 10.dp)
+                                        .semantics { heading() }
+                                )
+                            }
+                        }
+                        items(builtItems, key = { it.key }, contentType = { if (it is HeadItem) "head" else "row" }) { item ->
+                            when (item) {
+                                is HeadItem -> RuleLetterHead(
+                                    letter = item.letter,
+                                    count = item.count,
+                                    first = item.first,
+                                    gutter = gutter,
+                                    onJump = { jumpOpen = true },
+                                    modifier = Modifier
+                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        .graphicsLayer { alpha = listAlpha.value }
+                                )
+                                is RowItem -> {
+                                    val e = item.entry
+                                    // A literal rule shows as itself; a pattern shows as the word it caught
+                                    val paramHits = hits.params[e.id]?.map { if (it.none { c -> c in REGEX_CHARS }) it else q }?.distinct()
+                                    ProviderRow(
+                                        entry = e,
+                                        index = item.index,
+                                        count = item.count,
+                                        on = pending[e.id] ?: (e.id !in disabled),
+                                        opened = openedOriginKey == PageOriginKeys.builtInRule(e.id),
+                                        hit = if (!linkMode && qLower.isNotEmpty() && qLower !in e.search) paramHits?.firstOrNull() else null,
+                                        hitMore = if (!linkMode && qLower.isNotEmpty() && qLower !in e.search) ((paramHits?.size ?: 0) - 1).coerceAtLeast(0) else 0,
+                                        links = if (shownFilter == RuleFilter.YourSites) matchCounts[e.id] else null,
+                                        compact = compact,
+                                        onToggle = onToggleProvider,
+                                        onOpen = onOpenProvider,
+                                        modifier = Modifier
+                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                            .padding(horizontal = gutter)
+                                            .padding(bottom = if (item.index == item.count - 1) 0.dp else 3.dp)
+                                            .graphicsLayer { alpha = listAlpha.value }
+                                    )
+                                }
+                            }
+                        }
+                        val countsPending = shownFilter == RuleFilter.YourSites && loadedMatchCounts == null
+                        if (shownRows.isEmpty() && !showMaster && !hitsPending && !countsPending) {
+                            item(key = "none", contentType = "none") {
+                                val other = if (qLower.isNotEmpty()) shownCustom.size else 0
+                                RulesNoMatches(
+                                    title = if (linkMode) "No rules for $shownLinkHost" else "No matching rules",
+                                    body = when {
+                                        other > 0 -> null
+                                        linkMode -> null
+                                        shownFilter != RuleFilter.All && qLower.isNotEmpty() ->
+                                            "Nothing in ${shownFilter.label} matches “$q”."
+                                        shownFilter != RuleFilter.All -> null
+                                        else -> "Try a site like amazon or a tracker like fbclid."
+                                    },
+                                    action = when {
+                                        other > 0 -> "See $other in Custom"
+                                        linkMode -> null
+                                        shownFilter != RuleFilter.All && qLower.isEmpty() -> "Show all rules"
+                                        shownFilter != RuleFilter.All -> "Search all rules"
+                                        else -> null
+                                    },
+                                    onAction = {
+                                        if (other > 0) {
+                                            scope.launch { subTabPagerState.animateScrollToPage(1, animationSpec = motion.defaultPageSpec()) }
+                                        } else {
+                                            pickFilter(RuleFilter.All)
+                                        }
+                                    },
+                                    modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                )
+                            }
                         }
                     }
-
-                    // Parameter badges
-                    if (rule.stripParameters.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                } else {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val emptyMin = maxHeight - 76.dp - bottomBar - 24.dp
+                        LazyColumn(
+                            state = customListState,
+                            overscrollEffect = overscroll?.withoutVisualEffect(),
+                            contentPadding = PaddingValues(bottom = bottomBar + 24.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                                .listSheet(top = sharedTop, color = sheetColor)
                         ) {
-                            rule.stripParameters.forEach { param ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(
-                                            if (rule.isEnabled) {
-                                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f)
-                                            } else {
-                                                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
-                                            }
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = param,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = GoogleSansCode,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (rule.isEnabled) {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                                        }
+                            item(key = "lead", contentType = "lead") {
+                                AddRulePill(
+                                    onClick = onAddCustomRule,
+                                    modifier = Modifier.padding(start = gutter, end = gutter, top = 2.dp, bottom = 10.dp)
+                                )
+                            }
+                            item(key = SHEET_TOP_KEY, contentType = "sheet-top") {
+                                Spacer(Modifier.fillMaxWidth().height(ListSheetLead))
+                            }
+                            when {
+                                customRules.isEmpty() -> item(key = "empty", contentType = "empty") {
+                                    CustomEmpty(
+                                        minHeight = emptyMin,
+                                        modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    )
+                                }
+                                shownCustom.isEmpty() && !hitsPending -> item(key = "none", contentType = "none") {
+                                    val other = if (qLower.isNotEmpty()) builtInCount else 0
+                                    RulesNoMatches(
+                                        title = if (linkMode) "No rules for $shownLinkHost" else "No matching rules",
+                                        body = if (other > 0) null else "None of your rules match “$q”.",
+                                        action = if (other > 0) "See $other in Built-in" else null,
+                                        onAction = {
+                                            scope.launch { subTabPagerState.animateScrollToPage(0, animationSpec = motion.defaultPageSpec()) }
+                                        },
+                                        modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    )
+                                }
+                                else -> itemsIndexed(shownCustom, key = { _, rule -> rule.id }, contentType = { _, _ -> "row" }) { i, rule ->
+                                    CustomRuleRow(
+                                        rule = rule,
+                                        index = i,
+                                        count = shownCustom.size,
+                                        on = customPending[rule.id] ?: rule.isEnabled,
+                                        opened = openedOriginKey == PageOriginKeys.customRule(rule.id),
+                                        compact = compact,
+                                        onToggle = onToggleCustom,
+                                        onEdit = onEditCustomRule,
+                                        onAskDelete = onAskDelete,
+                                        modifier = Modifier
+                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                            .padding(horizontal = gutter)
+                                            .padding(bottom = if (i == shownCustom.lastIndex) 0.dp else 3.dp)
                                     )
                                 }
                             }
                         }
                     }
                 }
-
-                // Right Content: Toggle on top, Connected Edit & Delete buttons underneath
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ExpressiveSwitch(
-                        checked = rule.isEnabled,
-                        onCheckedChange = onToggle
-                    )
-
-                    // M3 Expressive Connected Icon Button Group: Edit | Delete
-                    ExpressiveConnectedIconButtonGroup(
-                        onEdit = onEdit,
-                        onDelete = onDelete
-                    )
-                }
             }
+        }
+    }
+
+    if (jumpOpen) {
+        val letters = builtItems.filterIsInstance<HeadItem>().map { it.letter to it.count }
+        val current = remember {
+            val firstVisible = builtInListState.firstVisibleItemIndex
+            headIndex.entries.filter { it.value <= firstVisible }.maxByOrNull { it.value }?.key
+        }
+        JumpToDialog(
+            letters = letters,
+            current = current,
+            onPick = { letter ->
+                jumpOpen = false
+                scope.launch { context.performClickHapticIfEnabled() }
+                headIndex[letter]?.let { target -> scope.launch { builtInListState.scrollToItem(target) } }
+            },
+            onDismiss = { jumpOpen = false }
+        )
+    }
+}
+
+/** The Built-in page's quick filters, scrolling sideways; a picked pill slides fully into view. */
+@Composable
+private fun FilterRow(
+    pills: List<RuleFilter>,
+    selected: RuleFilter,
+    counts: Map<RuleFilter, Int>,
+    topSite: String?,
+    gutter: androidx.compose.ui.unit.Dp,
+    onPick: (RuleFilter) -> Unit
+) {
+    val motion = LocalMotionScheme.current
+    val row = rememberLazyListState()
+    LaunchedEffect(selected) {
+        val index = pills.indexOf(selected)
+        if (index < 0) return@LaunchedEffect
+        val info = row.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+            ?: return@LaunchedEffect row.animateScrollToItem(index)
+        val endLimit = info.viewportEndOffset - info.afterContentPadding
+        val delta = when {
+            item.offset + item.size > endLimit -> item.offset + item.size - endLimit
+            item.offset < 0 -> item.offset
+            else -> 0
+        }
+        if (delta != 0) row.animateScrollBy(delta.toFloat(), motion.defaultPageSpec())
+    }
+    LazyRow(
+        state = row,
+        contentPadding = PaddingValues(horizontal = gutter),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+    ) {
+        items(pills, key = { it.name }) { f ->
+            val n = counts[f]
+            FilterPill(
+                label = f.label,
+                count = if (f == RuleFilter.All) null else n,
+                selected = f == selected,
+                onClick = { onPick(f) },
+                spoken = if (f == RuleFilter.All) "Show all rules" else "${f.label}, ${n ?: 0} " + if (n == 1) "rule" else "rules",
+                monogram = if (f == RuleFilter.YourSites) topSite else null,
+                modifier = Modifier.animateItem(
+                    fadeInSpec = motion.fastEffects,
+                    placementSpec = motion.defaultPageSpec(),
+                    fadeOutSpec = motion.fastEffects
+                )
+            )
         }
     }
 }

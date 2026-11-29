@@ -207,12 +207,12 @@ class RuleRepository(
         preferences.setProviderEnabled(providerId, enable)
     }
 
-    suspend fun disableAllProviders() {
-        preferences.disableAllProviders(_clearUrlsData.value.providers.keys)
+    suspend fun turnAllProvidersOff() {
+        preferences.turnAllProvidersOff(_clearUrlsData.value.providers.keys)
     }
 
-    suspend fun enableAllProviders() {
-        preferences.enableAllProviders()
+    suspend fun turnAllProvidersOn() {
+        preferences.turnAllProvidersOn(_clearUrlsData.value.providers.keys)
     }
 
     suspend fun saveCustomRule(rule: CustomRule) {

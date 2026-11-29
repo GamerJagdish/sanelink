@@ -139,7 +139,9 @@ fun ExpressiveSwitch(
     enabled: Boolean = true,
     // On a filled container (its color and its content color), where the default track would
     // vanish: the track takes the content color and the thumb the container color
-    filledContainer: Pair<Color, Color>? = null
+    filledContainer: Pair<Color, Color>? = null,
+    // An icon in the thumb instead of the check or cross (e.g. a dash for "partly on")
+    thumbIcon: Int? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -176,7 +178,7 @@ fun ExpressiveSwitch(
         interactionSource = interactionSource,
         thumbContent = {
             AnimatedContent(
-                targetState = checked,
+                targetState = thumbIcon ?: if (checked) R.drawable.ic_check else R.drawable.ic_close,
                 transitionSpec = {
                     (scaleIn(
                         animationSpec = motionScheme.fastSpatial,
@@ -190,9 +192,9 @@ fun ExpressiveSwitch(
                         )
                 },
                 label = "switchThumbMorph"
-            ) { isChecked ->
+            ) { icon ->
                 Icon(
-                    painter = painterResource(if (isChecked) R.drawable.ic_check else R.drawable.ic_close),
+                    painter = painterResource(icon),
                     contentDescription = null,
                     modifier = Modifier
                         .size(SwitchDefaults.IconSize)
@@ -443,7 +445,11 @@ fun ExpressiveSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Search rules...",
-    onClear: () -> Unit = { onQueryChange("") }
+    onClear: () -> Unit = { onQueryChange("") },
+    // Replaces the search icon (e.g. a shape that changes with what's typed)
+    leading: (@Composable () -> Unit)? = null,
+    // Links read better in the code face
+    monospace: Boolean = false
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -480,12 +486,16 @@ fun ExpressiveSearchBar(
             )
         },
         leadingIcon = {
-            Icon(
-                painter = painterResource(R.drawable.ic_search),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
+            if (leading != null) {
+                leading()
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         },
         trailingIcon = {
             val clearMotion = LocalMotionScheme.current
@@ -514,7 +524,8 @@ fun ExpressiveSearchBar(
         ),
         shape = RoundedCornerShape(28.dp),
         textStyle = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            fontFamily = if (monospace) GoogleSansCode else MaterialTheme.typography.bodyLarge.fontFamily
         ),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -527,7 +538,8 @@ fun ExpressiveSearchBar(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            // Grows with large text instead of cutting the placeholder off
+            .heightIn(min = 56.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -543,244 +555,9 @@ fun ExpressiveSearchBar(
 }
 
 /**
- * Material 3 Expressive Connected Icon Button Group.
- *
- * Implements the Material 3 Expressive Icon Button Group specification with connected outer-rounded /
- * inner-flat geometry, real-time neighbor compression, tactile press scale feedback, and spring motion physics.
- */
-@Composable
-fun ExpressiveConnectedIconButtonGroup(
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val editInteractionSource = remember { MutableInteractionSource() }
-    val isEditPressed by editInteractionSource.collectIsPressedAsState()
-
-    val deleteInteractionSource = remember { MutableInteractionSource() }
-    val isDeletePressed by deleteInteractionSource.collectIsPressedAsState()
-
-    val motionScheme = LocalMotionScheme.current
-
-    // Real-time neighbor width compression with spring physics
-    val editWidth by animateDpAsState(
-        targetValue = when {
-            isEditPressed -> 44.dp
-            isDeletePressed -> 34.dp
-            else -> 38.dp
-        },
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "editWidth"
-    )
-
-    val deleteWidth by animateDpAsState(
-        targetValue = when {
-            isDeletePressed -> 44.dp
-            isEditPressed -> 34.dp
-            else -> 38.dp
-        },
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "deleteWidth"
-    )
-
-    // Tactile press scale (squish & bounce)
-    val editPressScale by animateFloatAsState(
-        targetValue = if (isEditPressed) 0.94f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "editPressScale"
-    )
-
-    val deletePressScale by animateFloatAsState(
-        targetValue = if (isDeletePressed) 0.94f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "deletePressScale"
-    )
-
-    // Shapes: 18dp outer, 4dp connected inner
-    val editShape = RoundedCornerShape(
-        topStart = 18.dp,
-        bottomStart = 18.dp,
-        topEnd = 4.dp,
-        bottomEnd = 4.dp
-    )
-    val deleteShape = RoundedCornerShape(
-        topStart = 4.dp,
-        bottomStart = 4.dp,
-        topEnd = 18.dp,
-        bottomEnd = 18.dp
-    )
-
-    Row(
-        modifier = modifier.height(38.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Edit Action
-        Box(
-            modifier = Modifier
-                .width(editWidth)
-                .height(38.dp)
-                .graphicsLayer {
-                    scaleX = editPressScale
-                    scaleY = editPressScale
-                }
-                .clip(editShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(
-                    interactionSource = editInteractionSource,
-                    indication = ripple()
-                ) {
-                    onEdit()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_edit),
-                contentDescription = "Edit rule",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        // Delete Action
-        Box(
-            modifier = Modifier
-                .width(deleteWidth)
-                .height(38.dp)
-                .graphicsLayer {
-                    scaleX = deletePressScale
-                    scaleY = deletePressScale
-                }
-                .clip(deleteShape)
-                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f))
-                .clickable(
-                    interactionSource = deleteInteractionSource,
-                    indication = ripple(color = MaterialTheme.colorScheme.error)
-                ) {
-                    onDelete()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_delete),
-                contentDescription = "Delete rule",
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-/**
  * CompositionLocal providing access to the screen HazeState for hardware-accelerated frosted blur effects.
  */
 val LocalHazeState = compositionLocalOf<HazeState?> { null }
-
-/**
- * Material 3 Expressive Floating Action and Primary Pill Button
- *
- * Implements Material 3 Expressive specifications, spring physics, and frosted blur matching the navbar:
- * - Frosted blur glassmorphism via HazeBlurStyle.Material3 with translucent dynamic Monet primary color
- * - Dynamic shape morphing from resting full pill (26dp) into subtle squircle (18dp) on touch
- * - Bouncy spring scale squash and recovery (0.96f scale on press)
- * - Instantaneous touch-down tracking using interactionSource and collectIsPressedAsState
- * - High-emphasis Monet styling with optional leading icon and bold typography
- */
-@Composable
-fun ExpressiveFloatingButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: Painter? = null,
-    containerColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.80f),
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-    hazeState: HazeState? = LocalHazeState.current,
-    enabled: Boolean = true
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val motionScheme = LocalMotionScheme.current
-
-    // Tactile squish feedback: on press/drag, button squishes vertically and slightly expands horizontally
-    val pressScaleX by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "floatingBtnScaleX"
-    )
-    val pressScaleY by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "floatingBtnScaleY"
-    )
-
-    // Dynamic M3 Expressive shape morphing: from smooth pill (26dp) to tactile squircle (14dp) on touch
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 14.dp else 26.dp,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "floatingBtnCornerRadius"
-    )
-
-    val shape = RoundedCornerShape(cornerRadius)
-    val blurStyle = HazeBlurStyle.Material3()
-
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = shape,
-        border = border,
-        color = containerColor,
-        contentColor = contentColor,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScaleX
-                scaleY = pressScaleY
-            }
-            .expressiveDragWobble(enabled)
-            .clip(shape)
-            .then(
-                if (hazeState != null) {
-                    Modifier.hazeBlur(
-                        input = HazeInput.Sources(hazeState),
-                        style = blurStyle,
-                        performanceMode = HazePerformanceMode.Performance
-                    )
-                } else Modifier
-            )
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                if (icon != null) {
-                    Icon(
-                        painter = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = contentColor
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                }
-                Text(
-                    text = text,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = contentColor
-                )
-            }
-        }
-    }
-}
 
 
 /**
