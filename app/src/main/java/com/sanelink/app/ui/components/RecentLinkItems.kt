@@ -113,45 +113,64 @@ fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): Strin
         ).toString()
     }
 
-/** Monogram shapes: none of the hero's status shapes or the totals' tracker/link shapes. */
+/**
+ * Monogram shapes, each with the turn that lands it on the same pose (its symmetry). None of the
+ * hero's status shapes or the totals' tracker/link shapes. Arch has no symmetry turn: it pops.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val MonogramShapes = listOf(
-    MaterialShapes.Cookie4Sided,
-    MaterialShapes.Cookie6Sided,
-    MaterialShapes.Cookie7Sided,
-    MaterialShapes.Clover8Leaf,
-    MaterialShapes.Pentagon,
-    MaterialShapes.Gem,
-    MaterialShapes.PuffyDiamond,
-    MaterialShapes.Arch
+    MaterialShapes.Cookie4Sided to 90f,
+    MaterialShapes.Cookie6Sided to 60f,
+    MaterialShapes.Cookie7Sided to 360f / 7,
+    MaterialShapes.Clover8Leaf to 45f,
+    MaterialShapes.Pentagon to 72f,
+    MaterialShapes.Gem to 180f,
+    MaterialShapes.PuffyDiamond to 90f,
+    MaterialShapes.Arch to 0f
 )
 
 private val MonogramFont = googleSansFlex(weight = 900, width = 110f, roundness = 100f, opticalSize = 24f)
 
+/** How far [domain]'s monogram shape turns to land on the same pose; 0 when it can only pop. */
+internal fun monogramNotch(domain: String): Float =
+    MonogramShapes[Math.floorMod(domain.hashCode(), MonogramShapes.size)].second
+
 /**
  * Letter avatar for a site, in a library shape and a tone (primary, secondary or tertiary
  * container) both picked from the domain: the same site always looks the same, on the
- * dashboard and on the Recent links page, and a list never turns monotone.
+ * dashboard and on the Recent links page, and a list never turns monotone. [turn] and [pop]
+ * move the shape only (read while drawing); the letter stays upright.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun DomainMonogram(domain: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun DomainMonogram(
+    domain: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    turn: () -> Float = { 0f },
+    pop: () -> Float = { 1f }
+) {
     val scheme = MaterialTheme.colorScheme
     val hash = domain.hashCode()
     // Shape and tone come from independent bits of the hash: 24 looks
-    val polygon = MonogramShapes[Math.floorMod(hash, MonogramShapes.size)]
+    val polygon = MonogramShapes[Math.floorMod(hash, MonogramShapes.size)].first
     val (container, content) = when (Math.floorMod(Math.floorDiv(hash, MonogramShapes.size), 3)) {
         0 -> scheme.primaryContainer to scheme.onPrimaryContainer
         1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
         else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
     }
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(polygon.toShape())
-            .background(container),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    rotationZ = turn()
+                    scaleX = pop()
+                    scaleY = pop()
+                }
+                .clip(polygon.toShape())
+                .background(container)
+        )
         Text(
             text = domain.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#",
             style = TextStyle(fontFamily = MonogramFont, fontWeight = FontWeight(900), fontSize = (size.value * 0.42f).sp),

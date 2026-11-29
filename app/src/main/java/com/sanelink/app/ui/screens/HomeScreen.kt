@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.util.shareLink
 import androidx.compose.ui.text.style.TextOverflow
 import com.sanelink.app.ui.components.ProtectionStatus
 import android.content.ClipboardManager
@@ -418,12 +419,4 @@ private fun EmptyRecent() {
             }
         }
     }
-}
-
-/** Shares [text] through the system sheet, leaving SaneLink itself out of the targets. */
-private fun shareLink(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    val chooser = Intent.createChooser(send, null)
-        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, ShareActivity::class.java)))
-    context.startActivity(chooser)
 }

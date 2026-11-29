@@ -260,10 +260,13 @@ fun TestAndCleanCard(
                             exit = motion.collapseOut(reducedMotion)
                         ) {
                             val (link, label) = actions ?: ("" to "Copy")
-                            Actions(
+                            CleanLinkActions(
                                 copyLabel = label,
                                 onCopy = { onCopyClean(link) },
-                                onShare = { onShare(link) }
+                                onShare = { onShare(link) },
+                                shareContainer = scheme.surfaceContainerLowest,
+                                shareContent = scheme.primary,
+                                modifier = Modifier.padding(top = 12.dp)
                             )
                         }
                     }
@@ -470,40 +473,12 @@ private fun Verdict(state: TestState) {
     }
 }
 
-/** A removed tracker: struck through, in the tracker color. */
-@Composable
-private fun TrackerChip(text: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = scheme.tertiaryContainer, modifier = modifier) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(textDecoration = TextDecoration.LineThrough),
-            fontFamily = GoogleSansCode,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.onTertiaryContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-        )
-    }
-}
-
 /** The clean link in a bright well, the host set apart so it's easy to check. */
 @Composable
 private fun CleanLinkWell(link: String) {
     val scheme = MaterialTheme.colorScheme
     val text = remember(link, scheme) {
-        val match = Regex("""^(https?://)(www\.)?([^/?#\s]+)(.*)$""", RegexOption.IGNORE_CASE).find(link)
-        buildAnnotatedString {
-            if (match == null) {
-                withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Medium)) { append(link) }
-            } else {
-                val (scheme_, www, host, rest) = match.destructured
-                withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append(scheme_ + www) }
-                withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Bold)) { append(host) }
-                withStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Medium)) { append(rest) }
-            }
-        }
+        cleanLinkAnnotated(link, muted = scheme.onSurfaceVariant, strong = scheme.onSurface)
     }
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -578,115 +553,5 @@ private fun PasteButton(emphasized: Boolean, onPaste: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-    }
-}
-
-/** Copy (wide, filled) and Share (square): a button pair of different widths. */
-@Composable
-private fun Actions(copyLabel: String, onCopy: () -> Unit, onShare: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val motion = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var copiedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(copiedAt) {
-        if (copiedAt > 0L) {
-            delay(1600)
-            copiedAt = 0L
-        }
-    }
-    val copied = copiedAt > 0L
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-    ) {
-        PressableSurface(
-            onClick = {
-                onCopy()
-                copiedAt = System.currentTimeMillis()
-                scope.launch { context.performClickHapticIfEnabled() }
-            },
-            color = scheme.primary,
-            contentColor = scheme.onPrimary,
-            restingCorner = 28,
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 56.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                AnimatedContent(copied, transitionSpec = { motion.fadeThrough(reducedMotion) }, label = "copyIcon") { done ->
-                    Icon(
-                        painter = painterResource(if (done) R.drawable.ic_check else R.drawable.ic_content_copy),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                AnimatedContent(copied, transitionSpec = { motion.fadeThrough(reducedMotion) }, label = "copyLabel") { done ->
-                    Text(
-                        text = if (done) "Copied" else copyLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 15.sp)
-                    )
-                }
-            }
-        }
-        PressableSurface(
-            onClick = onShare,
-            color = scheme.surfaceContainerLowest,
-            contentColor = scheme.primary,
-            restingCorner = 18,
-            modifier = Modifier.size(56.dp)
-        ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_share),
-                    contentDescription = "Share clean link",
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
-}
-
-/** A surface that squishes and squares off a little while pressed. */
-@Composable
-private fun PressableSurface(
-    onClick: () -> Unit,
-    color: Color,
-    contentColor: Color,
-    restingCorner: Int,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val motion = LocalMotionScheme.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, motion.fastSpatial, label = "pressScale")
-    val corner by animateDpAsState(if (pressed) 16.dp else restingCorner.dp, motion.fastSpatialSpec(), label = "pressCorner")
-    Surface(
-        onClick = onClick,
-        color = color,
-        contentColor = contentColor,
-        shape = RoundedCornerShape(corner),
-        interactionSource = interaction,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-    ) {
-        content()
     }
 }
