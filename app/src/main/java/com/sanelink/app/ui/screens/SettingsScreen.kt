@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.pageOrigin
 import com.sanelink.app.ui.components.ExpressiveConnectedButtonGroup
 import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.ui.components.ExpressiveTactileButton
@@ -104,7 +106,14 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 12.dp)
             )
 
-            AutoSanitizeSettingsEntry(onClick = onOpenAutoSanitize)
+            AutoSanitizeSettingsEntry(
+                onClick = onOpenAutoSanitize,
+                modifier = Modifier.pageOrigin(
+                    PageOriginKeys.AUTO_SANITIZE,
+                    cornerRadius = 24.dp,
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                )
+            )
         }
 
         // Group 2: Preferences (Material 3 Expressive Segmented Container)
@@ -207,7 +216,16 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 12.dp)
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                RecentLinksSettingRow(index = 0, count = 2, onOpen = onOpenRecentLinks)
+                RecentLinksSettingRow(
+                    index = 0,
+                    count = 2,
+                    onOpen = onOpenRecentLinks,
+                    modifier = Modifier.pageOrigin(
+                        PageOriginKeys.SETTINGS_RECENT_LINKS,
+                        cornerRadius = 24.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                )
                 BackupSettingRow(index = 1, count = 2)
             }
         }
@@ -227,6 +245,11 @@ fun SettingsScreen(
                 ExpressiveSegmentedListItem(
                     index = 0,
                     count = 3,
+                    modifier = Modifier.pageOrigin(
+                        PageOriginKeys.SETTINGS_ONBOARDING,
+                        cornerRadius = 24.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainer
+                    ),
                     leading = {
                         ExpressiveLeadingBadge(
                             icon = painterResource(R.drawable.ic_auto_fix_high)
@@ -456,7 +479,7 @@ fun SettingsScreen(
 
 /** Recent links log: how many to keep (Off / 10 / 20 / 50 / All), and a way to open it. */
 @Composable
-private fun RecentLinksSettingRow(index: Int, count: Int, onOpen: () -> Unit) {
+private fun RecentLinksSettingRow(index: Int, count: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
     val limit by app.preferences.historyLimit.collectAsState(initial = RecentLinks.DEFAULT_LIMIT)
@@ -469,6 +492,7 @@ private fun RecentLinksSettingRow(index: Int, count: Int, onOpen: () -> Unit) {
         }
     }
     ExpressiveSegmentedListItem(
+        modifier = modifier,
         index = index,
         count = count,
         leading = { ExpressiveLeadingBadge(icon = painterResource(R.drawable.ic_history)) },

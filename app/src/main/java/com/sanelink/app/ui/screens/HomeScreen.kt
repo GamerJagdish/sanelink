@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.pageOrigin
 import com.sanelink.app.ui.components.ExpressiveLeadingBadge
 import com.sanelink.app.ui.components.ExpressiveSegmentedListItem
 import androidx.compose.foundation.layout.heightIn
@@ -182,7 +184,15 @@ private fun RecentLinksPreviewCard(
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            // "See all" grows the page out of this group
+            modifier = Modifier.pageOrigin(
+                PageOriginKeys.HOME_RECENT_LINKS,
+                cornerRadius = 24.dp,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            )
+        ) {
             if (links.isEmpty()) {
                 ExpressiveSegmentedListItem(
                     leading = { ExpressiveLeadingBadge(icon = painterResource(R.drawable.ic_history)) },

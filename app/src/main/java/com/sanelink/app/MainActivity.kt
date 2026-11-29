@@ -25,7 +25,11 @@ import androidx.annotation.RequiresApi
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
+import com.sanelink.app.core.model.CustomRule
+import com.sanelink.app.ui.components.LocalPageOrigins
+import com.sanelink.app.ui.components.PageHost
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.PageOrigins
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -115,6 +119,14 @@ private enum class ActiveScreen {
 private const val KEY_PORTAL_SPLASH_DONE = "portal_splash_done"
 private const val MAIN_PAGE_COUNT = 3
 private const val RULES_PAGE_COUNT = 2
+
+/** Arguments of the open page, kept while it animates closed. */
+private class HeldPageArgs {
+    var editingCustomRule: CustomRule? = null
+    var providerId: String = ""
+    var startPatchMode: Boolean = false
+    var patchPrefill: PatchPrefill? = null
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -289,85 +301,55 @@ class MainActivity : ComponentActivity() {
                 val motionScheme = LocalMotionScheme.current
                 val isReducedMotion = rememberReducedMotion()
 
-                AnimatedContent(
-                    targetState = activeScreen,
-                    transitionSpec = {
-                        // Forward and backward: sub-pages are one level below the main screens
-                        motionScheme.pageTransition(forward = targetState != ActiveScreen.MAIN, reducedMotion = isReducedMotion)
-                    },
-                    label = "screenTransition"
-                ) { currentScreen ->
-                    when (currentScreen) {
-                        ActiveScreen.CUSTOM_RULE -> {
-                            BackHandler {
-                                isAddingCustomRule = false
-                                editingCustomRuleId = null
-                            }
+                val pageOrigins = remember { PageOrigins() }
+                // The element the open page grew out of, so it can shrink back into it
+                var pageOriginKey by rememberSaveable { mutableStateOf<String?>(null) }
+                fun openPage(originKey: String?, open: () -> Unit) {
+                    pageOriginKey = originKey
+                    open()
+                }
 
-                            AddEditCustomRuleScreen(
-                                ruleToEdit = editingCustomRule,
-                                onBack = {
-                                    isAddingCustomRule = false
-                                    editingCustomRuleId = null
-                                },
-                                onSave = { rule ->
-                                    scope.launch {
-                                        SaneLinkApp.instance.repository.saveCustomRule(rule)
-                                        rulesPagerState.scrollToPage(1) // Back on the Custom tab, to see the saved rule
-                                        isAddingCustomRule = false
-                                        editingCustomRuleId = null
-                                    }
-                                },
-                                onPatchBuiltIn = { providerId, prefill ->
-                                    builtInPatchPrefill = prefill
-                                    isAddingCustomRule = false
-                                    editingCustomRuleId = null
-                                    viewingBuiltInProviderId = providerId
-                                    builtInStartPatchMode = true
-                                }
-                            )
+                // A closing page keeps showing what it was opened with, even once the state
+                // behind it is cleared (otherwise it would empty out while animating away)
+                val held = remember { HeldPageArgs() }
+                when (activeScreen) {
+                    ActiveScreen.CUSTOM_RULE -> held.editingCustomRule = editingCustomRule
+                    ActiveScreen.BUILT_IN_DETAIL -> {
+                        held.providerId = viewingBuiltInProviderId ?: held.providerId
+                        held.startPatchMode = builtInStartPatchMode
+                        held.patchPrefill = builtInPatchPrefill
+                    }
+                    else -> Unit
+                }
+
+                val closeActiveScreen: () -> Unit = {
+                    when (activeScreen) {
+                        ActiveScreen.CUSTOM_RULE -> {
+                            isAddingCustomRule = false
+                            editingCustomRuleId = null
                         }
                         ActiveScreen.BUILT_IN_DETAIL -> {
-                            val currentProviderId = viewingBuiltInProviderId ?: ""
-                            BuiltInRuleDetailScreen(
-                                providerId = currentProviderId,
-                                initialPatchMode = builtInStartPatchMode,
-                                prefill = builtInPatchPrefill,
-                                onClose = {
-                                    viewingBuiltInProviderId = null
-                                    builtInStartPatchMode = false
-                                    builtInPatchPrefill = null
-                                },
-                                onSavePatch = { patch ->
-                                    scope.launch {
-                                        SaneLinkApp.instance.repository.saveUserPatch(patch)
-                                    }
-                                },
-                                onResetPatch = {
-                                    scope.launch {
-                                        SaneLinkApp.instance.repository.resetUserPatch(currentProviderId)
-                                    }
-                                }
-                            )
+                            viewingBuiltInProviderId = null
+                            builtInStartPatchMode = false
+                            builtInPatchPrefill = null
                         }
                         ActiveScreen.ONBOARDING -> {
-                            OnboardingScreen(
-                                onFinish = { setUpAutoClean ->
-                                    scope.launch { SaneLinkApp.instance.preferences.setOnboardingDone() }
-                                    viewingOnboarding = false
-                                    if (setUpAutoClean) viewingAutoSanitize = true
-                                }
-                            )
+                            // Backing out of the guide counts as done, like Skip
+                            scope.launch { SaneLinkApp.instance.preferences.setOnboardingDone() }
+                            viewingOnboarding = false
                         }
-                        ActiveScreen.RECENT_LINKS -> {
-                            BackHandler { viewingRecentLinks = false }
-                            RecentLinksScreen(onBack = { viewingRecentLinks = false })
-                        }
-                        ActiveScreen.AUTO_SANITIZE -> {
-                            BackHandler { viewingAutoSanitize = false }
-                            AutoSanitizeScreen(onBack = { viewingAutoSanitize = false })
-                        }
-                        ActiveScreen.MAIN -> {
+                        ActiveScreen.RECENT_LINKS -> viewingRecentLinks = false
+                        ActiveScreen.AUTO_SANITIZE -> viewingAutoSanitize = false
+                        ActiveScreen.MAIN -> Unit
+                    }
+                }
+
+                CompositionLocalProvider(LocalPageOrigins provides pageOrigins) {
+                PageHost(
+                    page = activeScreen.takeIf { it != ActiveScreen.MAIN },
+                    originOf = { pageOriginKey?.let(pageOrigins::resolve) },
+                    onBack = closeActiveScreen,
+                    main = {
                             Scaffold(
                             modifier = Modifier.fillMaxSize(),
                             contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -432,23 +414,27 @@ class MainActivity : ComponentActivity() {
                                             .padding(top = innerPadding.calculateTopPadding())
                                     ) { page ->
                                         when (page) {
-                                            0 -> HomeScreen(onOpenRecentLinks = { viewingRecentLinks = true })
+                                            0 -> HomeScreen(onOpenRecentLinks = { openPage(PageOriginKeys.HOME_RECENT_LINKS) { viewingRecentLinks = true } })
                                             1 -> RulesScreen(
                                                 subTabPagerState = rulesPagerState,
-                                                onAddCustomRule = { isAddingCustomRule = true },
-                                                onEditCustomRule = { rule -> editingCustomRuleId = rule.id },
+                                                onAddCustomRule = { openPage(PageOriginKeys.ADD_CUSTOM_RULE) { isAddingCustomRule = true } },
+                                                onEditCustomRule = { rule ->
+                                                    openPage(PageOriginKeys.customRule(rule.id)) { editingCustomRuleId = rule.id }
+                                                },
                                                 onSelectBuiltInRule = { providerId ->
-                                                    viewingBuiltInProviderId = providerId
-                                                    builtInStartPatchMode = false
-                                                    builtInPatchPrefill = null
+                                                    openPage(PageOriginKeys.builtInRule(providerId)) {
+                                                        viewingBuiltInProviderId = providerId
+                                                        builtInStartPatchMode = false
+                                                        builtInPatchPrefill = null
+                                                    }
                                                 },
                                                 builtInListState = builtInListState,
                                                 customListState = customListState
                                             )
                                             else -> SettingsScreen(
-                                                onOpenAutoSanitize = { viewingAutoSanitize = true },
-                                                onOpenRecentLinks = { viewingRecentLinks = true },
-                                                onOpenOnboarding = { viewingOnboarding = true }
+                                                onOpenAutoSanitize = { openPage(PageOriginKeys.AUTO_SANITIZE) { viewingAutoSanitize = true } },
+                                                onOpenRecentLinks = { openPage(PageOriginKeys.SETTINGS_RECENT_LINKS) { viewingRecentLinks = true } },
+                                                onOpenOnboarding = { openPage(PageOriginKeys.SETTINGS_ONBOARDING) { viewingOnboarding = true } }
                                             )
                                         }
                                     }
@@ -530,9 +516,80 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-            }
-        }
-    }
+            },
+                    pageContent = { currentScreen ->
+                    when (currentScreen) {
+                        ActiveScreen.CUSTOM_RULE -> {
+                            AddEditCustomRuleScreen(
+                                ruleToEdit = held.editingCustomRule,
+                                onBack = {
+                                    isAddingCustomRule = false
+                                    editingCustomRuleId = null
+                                },
+                                onSave = { rule ->
+                                    scope.launch {
+                                        SaneLinkApp.instance.repository.saveCustomRule(rule)
+                                        rulesPagerState.scrollToPage(1) // Back on the Custom tab, to see the saved rule
+                                        isAddingCustomRule = false
+                                        editingCustomRuleId = null
+                                    }
+                                },
+                                onPatchBuiltIn = { providerId, prefill ->
+                                    pageOriginKey = null
+                                    builtInPatchPrefill = prefill
+                                    isAddingCustomRule = false
+                                    editingCustomRuleId = null
+                                    viewingBuiltInProviderId = providerId
+                                    builtInStartPatchMode = true
+                                }
+                            )
+                        }
+                        ActiveScreen.BUILT_IN_DETAIL -> {
+                            val currentProviderId = held.providerId
+                            BuiltInRuleDetailScreen(
+                                providerId = currentProviderId,
+                                initialPatchMode = held.startPatchMode,
+                                prefill = held.patchPrefill,
+                                onClose = {
+                                    viewingBuiltInProviderId = null
+                                    builtInStartPatchMode = false
+                                    builtInPatchPrefill = null
+                                },
+                                onSavePatch = { patch ->
+                                    scope.launch {
+                                        SaneLinkApp.instance.repository.saveUserPatch(patch)
+                                    }
+                                },
+                                onResetPatch = {
+                                    scope.launch {
+                                        SaneLinkApp.instance.repository.resetUserPatch(currentProviderId)
+                                    }
+                                }
+                            )
+                        }
+                        ActiveScreen.ONBOARDING -> {
+                            OnboardingScreen(
+                                onFinish = { setUpAutoClean ->
+                                    scope.launch { SaneLinkApp.instance.preferences.setOnboardingDone() }
+                                    viewingOnboarding = false
+                                    if (setUpAutoClean) {
+                                        pageOriginKey = null
+                                        viewingAutoSanitize = true
+                                    }
+                                }
+                            )
+                        }
+                        ActiveScreen.RECENT_LINKS -> {
+                            RecentLinksScreen(onBack = { viewingRecentLinks = false })
+                        }
+                        ActiveScreen.AUTO_SANITIZE -> {
+                            AutoSanitizeScreen(onBack = { viewingAutoSanitize = false })
+                        }
+                        ActiveScreen.MAIN -> Unit
+                    }
+                    }
+                )
+                }
 }
             }
 }

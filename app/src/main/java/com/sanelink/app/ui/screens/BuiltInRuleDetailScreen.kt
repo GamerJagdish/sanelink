@@ -213,9 +213,8 @@ fun BuiltInRuleDetailScreen(
         isPatchMode = false
     }
 
-    BackHandler {
-        if (isPatchMode) discardPatchEdits() else onClose()
-    }
+    // Back leaves patch mode first; otherwise the page host closes the page (predictive back)
+    BackHandler(enabled = isPatchMode) { discardPatchEdits() }
     val canSavePatch = swapInput.isEmpty || swapInput.isValid
 
     val activePatchParams = remember(baseRules, removedRules.toList(), addedRules.toList()) {

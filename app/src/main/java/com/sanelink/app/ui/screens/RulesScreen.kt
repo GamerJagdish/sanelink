@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.pageOrigin
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
@@ -582,6 +584,7 @@ fun RulesScreen(
                     .navigationBarsPadding()
                     .padding(bottom = 88.dp)
                     .height(52.dp)
+                    .pageOrigin(PageOriginKeys.ADD_CUSTOM_RULE, cornerRadius = 26.dp, color = MaterialTheme.colorScheme.primary)
             )
         }
     }
@@ -609,6 +612,7 @@ private fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measurab
 private fun RuleCardSurface(
     isActive: Boolean,
     onClick: () -> Unit,
+    originKey: String,
     modifier: Modifier = Modifier,
     content: @Composable (titleColor: Color) -> Unit
 ) {
@@ -645,6 +649,8 @@ private fun RuleCardSurface(
         interactionSource = interactionSource,
         modifier = modifier
             .fillMaxWidth()
+            // Its page grows out of the card (container transform)
+            .pageOrigin(originKey, cornerRadius = 22.dp, color = containerColor)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -666,7 +672,12 @@ private fun BuiltInProviderCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    RuleCardSurface(isActive = isActive, onClick = onClick, modifier = modifier) { titleColor ->
+    RuleCardSurface(
+        isActive = isActive,
+        onClick = onClick,
+        originKey = PageOriginKeys.builtInRule(name),
+        modifier = modifier
+    ) { titleColor ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -745,7 +756,12 @@ private fun CustomRuleCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    RuleCardSurface(isActive = rule.isEnabled, onClick = onEdit, modifier = modifier) { titleColor ->
+    RuleCardSurface(
+        isActive = rule.isEnabled,
+        onClick = onEdit,
+        originKey = PageOriginKeys.customRule(rule.id),
+        modifier = modifier
+    ) { titleColor ->
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
