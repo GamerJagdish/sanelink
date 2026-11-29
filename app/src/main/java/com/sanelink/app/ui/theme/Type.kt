@@ -124,6 +124,12 @@ fun googleSansFlex(
     )
 )
 
+/** The app's display voice: heavy, wide and fully round. Headlines and verdict words. */
+val DisplayFont = googleSansFlex(weight = 900, width = 120f, roundness = 100f, opticalSize = 36f)
+
+/** [DisplayFont] a touch wider and set for large sizes: every big number. */
+val DisplayNumberFont = googleSansFlex(weight = 900, width = 125f, roundness = 100f, opticalSize = 48f)
+
 val GoogleSansCode = FontFamily(
     Font(R.font.google_sans_code, FontWeight.Normal),
     Font(R.font.google_sans_code, FontWeight.Medium),

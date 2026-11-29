@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.components
 
+import com.sanelink.app.ui.theme.DisplayFont
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -81,8 +82,6 @@ enum class ProtectionStatus {
     PAUSED
 }
 
-/** Heavy, wide, round: the app's display voice (same axes as the screen titles). */
-private val HeroFont = googleSansFlex(weight = 900, width = 120f, roundness = 100f, opticalSize = 36f)
 
 /** One shape per status, from the M3 Expressive shape library. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -210,7 +209,7 @@ fun ProtectionHero(
                             ProtectionStatus.PAUSED -> "Insane links on"
                         },
                         style = TextStyle(
-                            fontFamily = HeroFont,
+                            fontFamily = DisplayFont,
                             fontWeight = FontWeight(900),
                             lineHeight = 36.sp,
                             letterSpacing = (-0.5).sp
@@ -260,10 +259,7 @@ fun ProtectionHero(
     }
 }
 
-/**
- * The status shape: morphs from the previous status' shape to the new one, turning as it
- * goes, with the status face on top. Idle otherwise (no running animation on the dashboard).
- */
+/** The status shape with the status face on top; morphs (with a turn) when the status changes. */
 @Composable
 private fun StatusShape(
     status: ProtectionStatus,
@@ -272,37 +268,12 @@ private fun StatusShape(
     reducedMotion: Boolean
 ) {
     val motion = LocalMotionScheme.current
-    var from by remember { mutableStateOf(shapeFor(status)) }
-    var to by remember { mutableStateOf(shapeFor(status)) }
-    val morph = remember(from, to) { Morph(from, to) }
-    val progress = remember { Animatable(1f) }
-    val turn = remember { Animatable(0f) }
-    var turnTarget by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(status) {
-        val target = shapeFor(status)
-        if (target == to) return@LaunchedEffect
-        from = to
-        to = target
-        if (reducedMotion) {
-            progress.snapTo(1f)
-            return@LaunchedEffect
-        }
-        progress.snapTo(0f)
-        turnTarget += ShapeTurnDegrees
-        launch { turn.animateTo(turnTarget, motion.defaultSpatial) }
-        progress.animateTo(1f, motion.slowSpatial)
-    }
-
-    val path = remember { Path() }
-    Box(modifier = Modifier.size(80.dp), contentAlignment = Alignment.Center) {
-        Canvas(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { rotationZ = turn.value }
-        ) {
-            drawMorph(morph, progress.value.coerceIn(0f, 1f), path, shapeColor)
-        }
+    MorphingShape(
+        shape = shapeFor(status),
+        color = shapeColor,
+        modifier = Modifier.size(80.dp),
+        turnDegrees = ShapeTurnDegrees
+    ) {
         AnimatedContent(
             targetState = status == ProtectionStatus.PAUSED,
             transitionSpec = { motion.fadeThrough(reducedMotion) },
@@ -318,21 +289,6 @@ private fun StatusShape(
             )
         }
     }
-}
-
-/** Draws [morph] at [progress], scaled from the shape library's unit square to this canvas. */
-private fun DrawScope.drawMorph(morph: Morph, progress: Float, path: Path, color: Color) {
-    path.reset()
-    morph.asCubics(progress).forEachIndexed { i, c ->
-        if (i == 0) path.moveTo(c.anchor0X * size.width, c.anchor0Y * size.height)
-        path.cubicTo(
-            c.control0X * size.width, c.control0Y * size.height,
-            c.control1X * size.width, c.control1Y * size.height,
-            c.anchor1X * size.width, c.anchor1Y * size.height
-        )
-    }
-    path.close()
-    drawPath(path, color)
 }
 
 // ---------------------------------------------------------------------------------------------
