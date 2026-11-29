@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.components
 
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import com.sanelink.app.ui.theme.rememberReducedMotion
@@ -1407,7 +1409,12 @@ fun ExpressiveTactileIconButton(
 fun ExpressiveSingleActionButtonBar(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    shape: Shape = RectangleShape,
+    tonalElevation: Dp = 2.dp,
+    // A secondary action before the main one (e.g. Clear all), in the same reach
+    leading: (@Composable RowScope.() -> Unit)? = null
 ) {
     val navBarBottom = WindowInsets.navigationBars
         .exclude(WindowInsets.ime)
@@ -1415,16 +1422,20 @@ fun ExpressiveSingleActionButtonBar(
         .calculateBottomPadding()
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        color = containerColor,
+        shape = shape,
+        tonalElevation = tonalElevation,
         modifier = modifier
     ) {
-        Box(
+        // [leading] brings its own gap, so it can animate in and out without a step
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = navBarBottom)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
+            leading?.invoke(this)
             ExpressiveTactileButton(
                 onClick = onClick,
                 colors = ButtonDefaults.filledTonalButtonColors(
@@ -1433,7 +1444,7 @@ fun ExpressiveSingleActionButtonBar(
                 ),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(48.dp)
             ) {
                 Text(

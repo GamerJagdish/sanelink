@@ -219,6 +219,11 @@ class AppPreferences(private val context: Context) {
 
     suspend fun clearRecentLinks() = editRecentLinks { _, _ -> emptyList() }
 
+    /** Removes every link in [ids] at once (clearing one site's links). */
+    suspend fun deleteRecentLinks(ids: Set<String>) = editRecentLinks { links, _ ->
+        links.filterNot { it.id in ids }
+    }
+
     /** Changes how many links are kept; lowering it (or turning it off) trims the log right away. */
     suspend fun setHistoryLimit(limit: Int) {
         context.dataStore.edit { prefs ->
