@@ -43,8 +43,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val releaseSigning = signingConfigs.getByName("release")
-            if (releaseSigning.storeFile?.exists() == true) {
+            // F-Droid strips the signingConfigs block before building (it signs the APK itself),
+            // so look the config up softly instead of failing when it isn't there
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning?.storeFile?.exists() == true) {
                 signingConfig = releaseSigning
             }
         }
@@ -74,6 +76,13 @@ android {
         getByName("main") {
             assets.srcDirs("src/main/assets", "../rules")
         }
+    }
+
+    // No Google-encrypted dependency metadata in the APK or bundle: F-Droid rejects it, and
+    // nobody outside Google can read what it contains
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     packaging {
