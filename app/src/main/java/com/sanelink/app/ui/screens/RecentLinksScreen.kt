@@ -1,5 +1,10 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.sheetTop
+import com.sanelink.app.ui.components.listSheet
+import com.sanelink.app.ui.components.ListSheetLead
+import com.sanelink.app.ui.components.ListSheetCorner
+import com.sanelink.app.ui.components.FilterPill
 import com.sanelink.app.ui.components.AutoFitTitleText
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.ui.semantics.Role
@@ -129,11 +134,8 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.min
 
-/** Top corners of the raised sheet: the same curve as the dashboard's Recent sheet. */
-private val SheetCorner = 40.dp
-
-/** Room between the sheet's top edge and the first day; the curve itself runs on past it. */
-private val SheetLead = 16.dp
+private val SheetCorner = ListSheetCorner
+private val SheetLead = ListSheetLead
 
 /** List position of the item that starts the sheet (the title and site filter come first). */
 private const val SHEET_TOP_INDEX = 1
@@ -232,6 +234,8 @@ fun RecentLinksScreen(onBack: () -> Unit) {
     val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
     val listState = rememberLazyListState()
     val sheetColor = scheme.surfaceContainerHigh
+    val sheetLeadPx = with(density) { SheetLead.toPx() }
+    val sheetCornerPx = with(density) { SheetCorner.toPx() }
     val overscroll = rememberOverscrollEffect()
 
     fun pickSite(domain: String?) {
@@ -353,25 +357,12 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .padding(top = inner.calculateTopPadding())
                         .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
-                        .drawBehind {
-                            // One sheet behind every day, curve included: painted once, so it can't
-                            // crack, and its curve runs on past the short lead item into the first day
-                            val r = SheetCorner.toPx()
-                            val visible = listState.layoutInfo.visibleItemsInfo
-                            val first = visible.firstOrNull() ?: return@drawBehind
-                            val top = visible.firstOrNull { it.key == SHEET_TOP_KEY }?.offset?.toFloat()
-                                ?: when {
-                                    first.index == SHEET_TOP_INDEX + 1 -> first.offset - SheetLead.toPx()
-                                    first.index > SHEET_TOP_INDEX -> -2 * r
-                                    else -> return@drawBehind
-                                }
-                            if (top >= size.height) return@drawBehind
-                            drawRoundRect(sheetColor, topLeft = Offset(0f, top), size = Size(size.width, 2 * r), cornerRadius = CornerRadius(r))
-                            val y = maxOf(top + r, 0f)
-                            if (size.height > y) {
-                                drawRect(sheetColor, topLeft = Offset(0f, y), size = Size(size.width, size.height - y))
-                            }
-                        },
+                        // One sheet behind every day, curve included: its curve runs on past the
+                        // short lead item into the first day
+                        .listSheet(
+                            top = { listState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, sheetLeadPx, sheetCornerPx) },
+                            color = sheetColor
+                        ),
                     contentPadding = PaddingValues(bottom = inner.calculateBottomPadding() + 24.dp)
                 ) {
                     item(key = "masthead") {
@@ -565,90 +556,26 @@ private fun JournalTop(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "all") {
-                    SiteChip(domain = null, count = total, selected = selected == null, onClick = { onSelect(null) })
+                    FilterPill(
+                        label = "All",
+                        count = total,
+                        selected = selected == null,
+                        onClick = { onSelect(null) },
+                        spoken = if (total == 1) "All sites, 1 link" else "All sites, $total links"
+                    )
                 }
                 items(shownSites, key = { it.domain }) { s ->
-                    SiteChip(domain = s.domain, count = s.count, selected = selected == s.domain, onClick = { onSelect(s.domain) })
+                    FilterPill(
+                        label = s.domain,
+                        count = s.count,
+                        selected = selected == s.domain,
+                        onClick = { onSelect(s.domain) },
+                        spoken = s.domain + if (s.count == 1) ", 1 link" else ", ${s.count} links",
+                        monogram = s.domain
+                    )
                 }
             }
           }
-        }
-    }
-}
-
-/**
- * One site in the filter row: its monogram, name and link count. Picked, it fills with the
- * secondary color and squares off, and its monogram turns a notch (back again when let go).
- */
-@Composable
-private fun SiteChip(domain: String?, count: Int, selected: Boolean, onClick: () -> Unit) {
-    val motion = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val scheme = MaterialTheme.colorScheme
-    val container by animateColorAsState(
-        if (selected) scheme.secondary else scheme.surfaceContainerHigh, motion.defaultColorEffects, label = "chipContainer"
-    )
-    val content by animateColorAsState(
-        if (selected) scheme.onSecondary else scheme.onSurface, motion.defaultColorEffects, label = "chipContent"
-    )
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val corner by animateDpAsState(
-        when {
-            pressed -> 10.dp
-            selected -> 14.dp
-            else -> 22.dp
-        },
-        motion.fastSpatialSpec(),
-        label = "chipCorner"
-    )
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, motion.fastSpatial, label = "chipScale")
-    val turn = remember { Animatable(0f) }
-    var firstSelected by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
-        if (firstSelected) {
-            firstSelected = false
-            return@LaunchedEffect
-        }
-        if (domain == null || reducedMotion) return@LaunchedEffect
-        val notch = monogramNotch(domain)
-        if (notch != 0f) turn.animateTo(turn.targetValue + if (selected) notch else -notch, motion.defaultSpatial)
-    }
-    val label = domain ?: "All"
-    val spoken = (if (domain == null) "All sites" else domain) + if (count == 1) ", 1 link" else ", $count links"
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(corner),
-        color = container,
-        contentColor = content,
-        interactionSource = interaction,
-        modifier = Modifier
-            .height(44.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .semantics { contentDescription = spoken }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .padding(start = if (domain != null) 6.dp else 18.dp, end = 16.dp)
-                .clearAndSetSemantics { }
-        ) {
-            if (domain != null) {
-                DomainMonogram(domain = domain, size = 32.dp, turn = { turn.value })
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(text = label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "%,d".format(count),
-                style = TextStyle(fontFamily = DisplayNumberFont, fontWeight = FontWeight(900), fontSize = 15.sp),
-                color = if (selected) content else content.copy(alpha = 0.72f),
-                maxLines = 1
-            )
         }
     }
 }
