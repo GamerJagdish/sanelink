@@ -1,0 +1,29 @@
+SaneLink removes tracking parameters, referral tokens and redirect wrappers from links, so the links you share and open are just the links. Everything runs on your phone: SaneLink has no internet permission, no analytics and no ads.
+
+<b>Ways to clean a link</b>
+<ul>
+<li><b>Copy it.</b> With background auto-clean on, a copied link is cleaned before you paste it.</li>
+<li><b>Share it</b> to SaneLink, and the clean link is copied for you.</li>
+<li><b>Select text</b> and tap <i>Clean Link</i> to fix it in place.</li>
+<li><b>Open it</b> with <i>Open clean link</i>, and it opens in your browser without the trackers.</li>
+<li><b>Quick Settings tile</b> cleans whatever is on the clipboard.</li>
+<li><b>Test &amp; Clean</b> on the dashboard shows exactly what gets removed.</li>
+</ul>
+
+<b>Rules</b>
+<ul>
+<li>200+ built-in rules from the ClearURLs project, plus SaneLink's own patches.</li>
+<li>Your own rules without regex: type a website, the parameters to remove and, optionally, a site to open instead (for example reddit.com to a Redlib instance).</li>
+<li>Patch any built-in rule to keep or strip extra parameters, with a live preview.</li>
+<li>Export and import your rules and settings as text or a file.</li>
+</ul>
+
+<b>Background auto-clean</b>
+Android 10+ only lets the app on screen read the clipboard. SaneLink uses an accessibility service to notice copies, and optionally Shizuku or a one-time ADB command to catch every copy in every app. The setup page in the app walks you through it and shows the live status.
+
+<b>Private by design</b>
+<ul>
+<li>No internet access, by design.</li>
+<li>No analytics, no telemetry, no ads.</li>
+<li>Recent links stay on your phone and are never included in exports.</li>
+</ul>
