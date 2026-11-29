@@ -1,0 +1,1 @@
+Strips trackers and junk from links, offline and on your device
