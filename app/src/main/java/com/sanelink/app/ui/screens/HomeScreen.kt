@@ -1,5 +1,11 @@
 package com.sanelink.app.ui.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
+import com.sanelink.app.util.performConfirmHapticIfEnabled
+import com.sanelink.app.ui.components.relativeTime
+import com.sanelink.app.ui.components.toRowModel
+import com.sanelink.app.ui.components.RecentRowVariant
+import com.sanelink.app.ui.components.RecentLinkRow
 import com.sanelink.app.util.shareLink
 import androidx.compose.ui.text.style.TextOverflow
 import com.sanelink.app.ui.components.ProtectionStatus
@@ -84,7 +90,6 @@ import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.ProtectionHero
-import com.sanelink.app.ui.components.RecentLinkPreviewItem
 import com.sanelink.app.ui.components.TestAndCleanCard
 import com.sanelink.app.ui.components.TotalsPair
 import com.sanelink.app.ui.components.copyFromRecent
@@ -262,6 +267,10 @@ private fun RecentSheet(
             copiedId = null
         }
     }
+    // One row open at a time; tap opens, holding a closed row copies
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val compact = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val rows = remember(links) { links.map { it.toRowModel() } }
 
     Column(
         Modifier
@@ -299,7 +308,7 @@ private fun RecentSheet(
                     )
                     if (total > 0) {
                         Text(
-                            text = "Tap one to copy it clean",
+                            text = if (LocalConfiguration.current.screenWidthDp < 360) "Hold a link to copy it" else "Tap for details, hold to copy",
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                             maxLines = 2,
@@ -317,18 +326,37 @@ private fun RecentSheet(
                 EmptyRecent()
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    links.forEachIndexed { i, link ->
+                    rows.forEachIndexed { i, row ->
+                        val link = row.link
                         key(link.id) {
-                            RecentLinkPreviewItem(
-                                link = link,
+                            RecentLinkRow(
+                                row = row,
                                 index = i,
-                                count = links.size,
+                                count = rows.size,
+                                variant = RecentRowVariant.Dashboard,
+                                expanded = expandedId == link.id,
                                 copied = copiedId == link.id,
-                                onCopyClean = {
+                                aboveExpanded = i > 0 && expandedId == rows[i - 1].link.id,
+                                belowExpanded = i < rows.lastIndex && expandedId == rows[i + 1].link.id,
+                                timeLabel = relativeTime(link.timestamp),
+                                compact = compact,
+                                onToggle = { expandedId = if (expandedId == link.id) null else link.id },
+                                onHoldCopy = {
                                     copiedId = link.id
                                     onCopyClean(link)
+                                    scope.launch { context.performConfirmHapticIfEnabled() }
+                                },
+                                onCopyClean = {
+                                    // The Copy button plays its own tick
+                                    copiedId = link.id
+                                    onCopyClean(link)
+                                },
+                                onCopyOriginal = {
+                                    copyFromRecent(context, link.original, isOriginal = true)
                                     scope.launch { context.performClickHapticIfEnabled() }
-                                }
+                                },
+                                onShare = { shareLink(context, link.clean) },
+                                onDelete = null
                             )
                         }
                     }
