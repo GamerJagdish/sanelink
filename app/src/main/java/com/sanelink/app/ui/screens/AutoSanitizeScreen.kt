@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.ProtectionStatus
 import com.sanelink.app.ui.theme.rememberExitingValue
 import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
@@ -185,6 +186,25 @@ internal fun isAccessibilityServiceEnabled(context: Context): Boolean {
     return enabledString.split(":").any { it.equals(expected, ignoreCase = true) }
 }
 
+/** The live auto-sanitize state: the dashboard toggle, the accessibility service and detection. */
+@Composable
+internal fun rememberAutoSanitizeState(): AutoSanitizeState {
+    val serviceEnabled = rememberAccessibilityServiceEnabled()
+    val status by ClipboardMonitor.status.collectAsState()
+    val shizuku by ShizukuManager.state.collectAsState()
+    val autoEnabled by SaneLinkApp.instance.preferences.autoSanitizeEnabled.collectAsState(initial = true)
+    return deriveState(autoEnabled, serviceEnabled, status, shizuku)
+}
+
+/** [rememberAutoSanitizeState] as the dashboard hero shows it. */
+@Composable
+fun rememberProtectionStatus(): ProtectionStatus = when (rememberAutoSanitizeState()) {
+    AutoSanitizeState.FULL -> ProtectionStatus.FULL
+    AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
+    AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP
+    AutoSanitizeState.PAUSED -> ProtectionStatus.PAUSED
+}
+
 // ---- Settings entry -----------------------------------------------------------------------
 
 /** Compact row on the main Settings page that opens [AutoSanitizeScreen]. */
@@ -193,12 +213,7 @@ fun AutoSanitizeSettingsEntry(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val app = SaneLinkApp.instance
-    val serviceEnabled = rememberAccessibilityServiceEnabled()
-    val status by ClipboardMonitor.status.collectAsState()
-    val shizuku by ShizukuManager.state.collectAsState()
-    val autoEnabled by app.preferences.autoSanitizeEnabled.collectAsState(initial = true)
-    val state = deriveState(autoEnabled, serviceEnabled, status, shizuku)
+    val state = rememberAutoSanitizeState()
     val motionScheme = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
 

@@ -132,7 +132,10 @@ fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    // On a filled container (its color and its content color), where the default track would
+    // vanish: the track takes the content color and the thumb the container color
+    filledContainer: Pair<Color, Color>? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -198,9 +201,9 @@ fun ExpressiveSwitch(
             }
         },
         colors = SwitchDefaults.colors(
-            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-            checkedTrackColor = MaterialTheme.colorScheme.primary,
-            checkedIconColor = MaterialTheme.colorScheme.primary,
+            checkedThumbColor = filledContainer?.first ?: MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = filledContainer?.second ?: MaterialTheme.colorScheme.primary,
+            checkedIconColor = filledContainer?.second ?: MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = MaterialTheme.colorScheme.outline,
             uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             uncheckedBorderColor = MaterialTheme.colorScheme.outline,
@@ -211,251 +214,6 @@ fun ExpressiveSwitch(
             scaleY = switchScaleY
         }
     )
-}
-
-@Composable
-fun HeroProtectionCard(
-    isEnabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val motionScheme = LocalMotionScheme.current
-
-    val scale by animateFloatAsState(
-        targetValue = if (isEnabled) 1.0f else 0.98f,
-        animationSpec = motionScheme.defaultSpatial,
-        label = "heroScale"
-    )
-
-    val containerColor by animateColorAsState(
-        targetValue = if (isEnabled) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        animationSpec = motionScheme.defaultColorEffects,
-        label = "containerColor"
-    )
-
-    val contentColor by animateColorAsState(
-        targetValue = if (isEnabled) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = motionScheme.fastColorEffects,
-        label = "contentColor"
-    )
-
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val targetRadius = when {
-        isPressed -> 18.dp
-        isEnabled -> 32.dp
-        else -> 20.dp
-    }
-
-    val cornerRadius by animateDpAsState(
-        targetValue = targetRadius,
-        animationSpec = motionScheme.defaultSpatialSpec(),
-        label = "heroCornerRadius"
-    )
-
-    Card(
-        onClick = { onToggle(!isEnabled) },
-        interactionSource = interactionSource,
-        modifier = modifier
-            .fillMaxWidth()
-            .scale(scale),
-        shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AnimatedContent(
-                        targetState = isEnabled,
-                        transitionSpec = {
-                            (scaleIn(animationSpec = motionScheme.fastSpatial) + fadeIn(animationSpec = motionScheme.fastEffects))
-                                .togetherWith(scaleOut(animationSpec = motionScheme.fastSpatial) + fadeOut(animationSpec = motionScheme.fastEffects))
-                        },
-                        label = "heroIconTransition"
-                    ) { enabled ->
-                        Icon(
-                            painter = painterResource(
-                                if (enabled) R.drawable.ic_sentiment_calm else R.drawable.ic_sentiment_extremely_dissatisfied
-                            ),
-                            contentDescription = null,
-                            tint = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column {
-                    Text(
-                        text = if (isEnabled) "Sane links on" else "Insane links on",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor
-                    )
-                    Text(
-                        text = if (isEnabled) "Your links will be sane now" else "Good luck with your insane links ig",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentColor.copy(alpha = 0.75f)
-                    )
-                }
-            }
-
-            ExpressiveSwitch(
-                checked = isEnabled,
-                onCheckedChange = onToggle
-            )
-        }
-    }
-}
-
-@Composable
-fun ExpressiveStatsRow(
-    stats: SanitizationStats,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        StatCard(
-            label = "Cleaned",
-            value = stats.linksCleaned,
-            modifier = Modifier.weight(1f)
-        )
-        StatCard(
-            label = "Trackers Removed",
-            value = stats.trackersRemoved,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun StatCard(
-    label: String,
-    value: Long,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val motionScheme = LocalMotionScheme.current
-
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "statCardScale"
-    )
-
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 14.dp else 24.dp,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "statCardCornerRadius"
-    )
-
-    Card(
-        modifier = modifier
-            .fillMaxHeight()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            // The press animation needs onClick, but this is a statistic, not a button:
-            // TalkBack should read "label: value" instead of announcing a clickable card.
-            .clearAndSetSemantics { contentDescription = "$label: $value" },
-        shape = RoundedCornerShape(cornerRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-        ),
-        interactionSource = interactionSource,
-        onClick = {}
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(18.dp)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 2,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            )
-            AnimatedContent(
-                targetState = value,
-                transitionSpec = {
-                    val offsetSpec = motionScheme.fastSpatialSpec<androidx.compose.ui.unit.IntOffset>()
-                    if (targetState > initialState) {
-                        (slideInVertically(animationSpec = offsetSpec) { -it } + fadeIn(animationSpec = motionScheme.fastEffects))
-                            .togetherWith(slideOutVertically(animationSpec = offsetSpec) { it } + fadeOut(animationSpec = motionScheme.fastEffects))
-                    } else {
-                        (slideInVertically(animationSpec = offsetSpec) { it } + fadeIn(animationSpec = motionScheme.fastEffects))
-                            .togetherWith(slideOutVertically(animationSpec = offsetSpec) { -it } + fadeOut(animationSpec = motionScheme.fastEffects))
-                    }
-                },
-                label = "statCounter"
-            ) { count ->
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFamily = googleSansFlex(
-                            weight = 900,
-                            width = 118f,
-                            roundness = 20f,
-                            opticalSize = 34f
-                        ),
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight(900),
-                        letterSpacing = (-0.5).sp
-                    ),
-                    maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

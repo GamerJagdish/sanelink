@@ -351,6 +351,7 @@ object PageOriginKeys {
     const val SETTINGS_RECENT_LINKS = "settings:recent-links"
     const val SETTINGS_ONBOARDING = "settings:onboarding"
     const val AUTO_SANITIZE = "settings:auto-sanitize"
+    const val HOME_AUTO_SANITIZE = "home:auto-sanitize"
     const val ADD_CUSTOM_RULE = "rules:add-custom"
     fun builtInRule(providerId: String) = "rules:built-in:$providerId"
     fun customRule(ruleId: String) = "rules:custom:$ruleId"

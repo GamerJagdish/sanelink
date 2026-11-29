@@ -48,8 +48,8 @@ import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.ExpressiveFloatingButton
 import com.sanelink.app.ui.components.ExpressiveSandboxCard
-import com.sanelink.app.ui.components.ExpressiveStatsRow
-import com.sanelink.app.ui.components.HeroProtectionCard
+import com.sanelink.app.ui.components.ImpactNumbers
+import com.sanelink.app.ui.components.ProtectionHero
 import com.sanelink.app.ui.components.LocalHazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     onOpenRecentLinks: () -> Unit,
+    onOpenAutoSanitize: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val app = SaneLinkApp.instance
@@ -64,7 +65,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val hazeState = LocalHazeState.current
 
-    val isAutoSanitize by app.preferences.autoSanitizeEnabled.collectAsState(initial = true)
+    val protection = rememberProtectionStatus()
     val stats by app.preferences.stats.collectAsState(initial = SanitizationStats())
     val recentLinks by app.preferences.recentLinks.collectAsState(initial = emptyList())
     val historyLimit by app.preferences.historyLimit.collectAsState(initial = RecentLinks.DEFAULT_LIMIT)
@@ -87,16 +88,16 @@ fun HomeScreen(
                 .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Hero Card
-            HeroProtectionCard(
-                isEnabled = isAutoSanitize,
+            // Hero: whether links are being cleaned right now
+            ProtectionHero(
+                status = protection,
                 onToggle = { enabled ->
                     scope.launch { app.preferences.setAutoSanitize(enabled) }
-                }
+                },
+                onOpenSetup = onOpenAutoSanitize
             )
 
-            // Metrics Summary
-            ExpressiveStatsRow(stats = stats)
+            ImpactNumbers(stats = stats)
 
             // Test & Clean Sandbox
             ExpressiveSandboxCard(

@@ -414,7 +414,10 @@ class MainActivity : ComponentActivity() {
                                             .padding(top = innerPadding.calculateTopPadding())
                                     ) { page ->
                                         when (page) {
-                                            0 -> HomeScreen(onOpenRecentLinks = { openPage(PageOriginKeys.HOME_RECENT_LINKS) { viewingRecentLinks = true } })
+                                            0 -> HomeScreen(
+                                                onOpenRecentLinks = { openPage(PageOriginKeys.HOME_RECENT_LINKS) { viewingRecentLinks = true } },
+                                                onOpenAutoSanitize = { openPage(PageOriginKeys.HOME_AUTO_SANITIZE) { viewingAutoSanitize = true } }
+                                            )
                                             1 -> RulesScreen(
                                                 subTabPagerState = rulesPagerState,
                                                 onAddCustomRule = { openPage(PageOriginKeys.ADD_CUSTOM_RULE) { isAddingCustomRule = true } },
