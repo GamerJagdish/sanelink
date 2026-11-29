@@ -42,6 +42,18 @@ object RecentLinks {
         return trim(listOf(entry) + withoutRepeat, limit)
     }
 
+    /**
+     * Puts a deleted [entry] back where its timestamp belongs (Undo after deleting a recent
+     * link) and applies [limit]. If the same original link was cleaned again since, that
+     * newer entry wins and [current] is returned unchanged.
+     */
+    fun restore(current: List<RecentLink>, entry: RecentLink, limit: Int): List<RecentLink> {
+        if (limit == OFF) return emptyList()
+        if (current.any { it.original == entry.original && it.timestamp > entry.timestamp }) return current
+        val others = current.filterNot { it.id == entry.id || it.original == entry.original }
+        return trim((others + entry).sortedByDescending { it.timestamp }, limit)
+    }
+
     /** Keeps the newest [limit] entries ([UNLIMITED] keeps all, [OFF] keeps none). */
     fun trim(current: List<RecentLink>, limit: Int): List<RecentLink> = when {
         limit == UNLIMITED -> current

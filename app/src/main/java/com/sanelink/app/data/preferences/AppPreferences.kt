@@ -212,6 +212,11 @@ class AppPreferences(private val context: Context) {
         links.filterNot { it.id == id }
     }
 
+    /** Undo for [deleteRecentLink]: puts [link] back in timestamp order (see [RecentLinks.restore]). */
+    suspend fun restoreRecentLink(link: RecentLink) = editRecentLinks { links, limit ->
+        RecentLinks.restore(links, link, limit)
+    }
+
     suspend fun clearRecentLinks() = editRecentLinks { _, _ -> emptyList() }
 
     /** Changes how many links are kept; lowering it (or turning it off) trims the log right away. */

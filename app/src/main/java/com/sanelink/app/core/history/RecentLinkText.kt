@@ -1,0 +1,77 @@
+package com.sanelink.app.core.history
+
+/*
+ * Pure text helpers for showing a recent link: where its trackers sit in the original URL,
+ * which removed entries can't be pointed at, and short host / path labels.
+ *
+ * [RecentLink.removed] holds what the sanitizer reported: raw query keys exactly as they
+ * appeared in the URL (case kept, not decoded, each name once), plus "redirect:<provider>"
+ * for every redirect wrapper that was unwrapped. Keys removed after unwrapping belong to the
+ * target URL, so they usually can't be found in the original's query.
+ */
+
+private const val REDIRECT_PREFIX = "redirect:"
+
+private val QUERY_PAIR = Regex("[?&]([^&#=]+)(=[^&#]*)?")
+private val HOST = Regex("^https?://(?:www\\.)?([^/?#\\s:]+)", RegexOption.IGNORE_CASE)
+private val SCHEME_AND_HOST = Regex("^https?://(?:www\\.)?[^/?#\\s]*", RegexOption.IGNORE_CASE)
+
+private fun isRedirect(entry: String) = entry.startsWith(REDIRECT_PREFIX)
+
+/**
+ * Character ranges in [original] of every removed `key=value` pair (without its `?`/`&`
+ * separator), sorted by start. Only the query is searched, never the path or fragment.
+ * Names match exactly; a name with no exact match falls back to a case-insensitive one.
+ */
+fun trackerRanges(original: String, removed: List<String>): List<IntRange> {
+    // Like the sanitizer, a '?' inside the fragment doesn't start a query.
+    val hash = original.indexOf('#')
+    val queryEnd = if (hash >= 0) hash else original.length
+    val queryStart = original.indexOf('?')
+    if (queryStart < 0 || queryStart > queryEnd) return emptyList()
+
+    val names = removed.filterNot(::isRedirect)
+    if (names.isEmpty()) return emptyList()
+    val pairs = QUERY_PAIR.findAll(original.substring(0, queryEnd), queryStart).toList()
+
+    val ranges = mutableListOf<IntRange>()
+    for (name in names.distinct()) {
+        var hits = pairs.filter { it.groupValues[1] == name }
+        if (hits.isEmpty()) hits = pairs.filter { it.groupValues[1].equals(name, ignoreCase = true) }
+        hits.mapTo(ranges) { (it.range.first + 1)..it.range.last }
+    }
+    return ranges.distinct().sortedBy { it.first }
+}
+
+/**
+ * Removed entries that [ranges] (from [trackerRanges]) can't point at in [original]: query
+ * names with no range, in their original order, then the "redirect:" entries as they are.
+ */
+fun unplacedTrackers(removed: List<String>, ranges: List<IntRange>, original: String): List<String> {
+    val placed = ranges.mapNotNull { range ->
+        if (range.first < 0 || range.last >= original.length) null
+        else original.substring(range).substringBefore('=')
+    }
+    val unplacedNames = removed.filterNot(::isRedirect).filter { name ->
+        placed.none { it == name } && placed.none { it.equals(name, ignoreCase = true) }
+    }
+    return unplacedNames + removed.filter(::isRedirect)
+}
+
+/** Chip label for a "redirect:<provider>" entry, e.g. "redirect:google" -> "Unwrapped from Google". */
+fun redirectChipLabel(entry: String): String =
+    "Unwrapped from " + entry.removePrefix(REDIRECT_PREFIX).replaceFirstChar { it.titlecase() }
+
+/** Lowercased host of an http(s) [url] without "www." or port, or null if it isn't one. */
+fun linkHost(url: String): String? =
+    HOST.find(url)?.groupValues?.get(1)?.lowercase()
+
+/**
+ * [url] without scheme, "www." and host (port included), keeping path, query and fragment.
+ * Null when nothing but "/" would be left, or [url] isn't an http(s) link.
+ */
+fun cleanPath(url: String): String? {
+    val match = SCHEME_AND_HOST.find(url) ?: return null
+    val rest = url.substring(match.range.last + 1)
+    return rest.takeUnless { it.isEmpty() || it == "/" }
+}

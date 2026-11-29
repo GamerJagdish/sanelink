@@ -45,6 +45,44 @@ class RecentLinksTest {
     }
 
     @Test
+    fun `restore puts the entry back by timestamp`() {
+        val list = RecentLinks.restore(listOf(link(5), link(3), link(1)), link(2), limit = 20)
+        assertEquals(listOf("id5", "id3", "id2", "id1"), list.map { it.id })
+        val top = RecentLinks.restore(listOf(link(3), link(1)), link(9), limit = 20)
+        assertEquals(listOf("id9", "id3", "id1"), top.map { it.id })
+    }
+
+    @Test
+    fun `restore applies the limit`() {
+        val list = RecentLinks.restore(listOf(link(5), link(4), link(3)), link(1), limit = 3)
+        assertEquals(listOf("id5", "id4", "id3"), list.map { it.id })
+        val kept = RecentLinks.restore(listOf(link(5), link(4), link(3)), link(6), limit = 3)
+        assertEquals(listOf("id6", "id5", "id4"), kept.map { it.id })
+    }
+
+    @Test
+    fun `restore does not duplicate an id`() {
+        val list = RecentLinks.restore(listOf(link(3), link(2), link(1)), link(2), limit = 20)
+        assertEquals(listOf("id3", "id2", "id1"), list.map { it.id })
+    }
+
+    @Test
+    fun `newer clean of the same link wins over restore`() {
+        val newer = link(1).copy(id = "newer", timestamp = 10)
+        val current = listOf(newer, link(2))
+        assertEquals(current, RecentLinks.restore(current, link(1), limit = 20))
+
+        val older = link(1).copy(id = "older", timestamp = 0)
+        val replaced = RecentLinks.restore(listOf(link(2), older), link(1), limit = 20)
+        assertEquals(listOf("id2", "id1"), replaced.map { it.id })
+    }
+
+    @Test
+    fun `restore with history off keeps nothing`() {
+        assertTrue(RecentLinks.restore(listOf(link(2)), link(1), limit = RecentLinks.OFF).isEmpty())
+    }
+
+    @Test
     fun `lowering the limit trims existing entries`() {
         val list = (1..30).map { link(it) }
         assertEquals(10, RecentLinks.trim(list, 10).size)
