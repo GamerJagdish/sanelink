@@ -1,5 +1,0 @@
-- A bolder Material 3 Expressive look: a new dashboard, a Recent links journal with site filters, and smoother motion everywhere.
-- Tap a recent link to see what was removed; hold it to copy.
-- Open clean link: pick SaneLink when an app asks how to open a link, and it opens in your browser without the trackers.
-- Clean Link now shows in the text menu of many more apps, such as Messages, Gmail and Docs.
-- The welcome guide mentions that Clean Link may sit in the overflow menu.
