@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.screens
 
+import android.content.ComponentName
+import android.content.Intent
+import com.sanelink.app.ShareActivity
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.pageOrigin
 import com.sanelink.app.ui.components.ExpressiveLeadingBadge
@@ -47,7 +50,7 @@ import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.ExpressiveFloatingButton
-import com.sanelink.app.ui.components.ExpressiveSandboxCard
+import com.sanelink.app.ui.components.TestAndCleanCard
 import com.sanelink.app.ui.components.TotalsPair
 import com.sanelink.app.ui.components.ProtectionHero
 import com.sanelink.app.ui.components.LocalHazeState
@@ -100,14 +103,12 @@ fun HomeScreen(
             TotalsPair(stats = stats)
 
             // Test & Clean Sandbox
-            ExpressiveSandboxCard(
+            TestAndCleanCard(
                 inputText = sandboxInput,
                 onInputChanged = { sandboxInput = it },
                 result = sandboxResult,
-                onCopyClean = { cleanUrl ->
-                    ClipboardCleaner.writeOwnClip(context, cleanUrl)
-                    Toast.makeText(context, "Clean URL copied to clipboard", Toast.LENGTH_SHORT).show()
-                }
+                onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
+                onShare = { shareLink(context, it) }
             )
 
             // Latest cleaned links (hidden when the log is turned off)
@@ -227,4 +228,12 @@ private fun RecentLinksPreviewCard(
             }
         }
     }
+}
+
+/** Shares [text] through the system sheet, leaving SaneLink itself out of the targets. */
+private fun shareLink(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    val chooser = Intent.createChooser(send, null)
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(context, ShareActivity::class.java)))
+    context.startActivity(chooser)
 }
