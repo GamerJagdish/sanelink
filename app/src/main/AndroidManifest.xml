@@ -28,6 +28,12 @@
     <!-- Package visibility (Android 11+): detect whether the Shizuku app is installed -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- "Open with SaneLink" hands the clean link on to a browser, so it needs to see them -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -79,6 +85,26 @@
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            "Open with SaneLink": cleans a web link and opens it in the browser. Handling web
+            links also makes SaneLink visible to apps that look for browsers, which is what lets
+            "Clean Link" show in their text-selection menus (Android 11+ visibility is per app).
+        -->
+        <activity
+            android:name=".OpenLinkActivity"
+            android:exported="true"
+            android:label="@string/open_link_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
             </intent-filter>
         </activity>
 

@@ -397,7 +397,7 @@ private fun WaysPage() {
     Spacer(Modifier.height(20.dp))
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         WayItem(0, R.drawable.ic_share, "Share to SaneLink", "It cleans the link and copies it.")
-        WayItem(1, R.drawable.ic_text_fields, "Select text", "Tap “Clean Link” in the menu.")
+        WayItem(1, R.drawable.ic_text_fields, "Select text", "Tap “Clean Link” in the menu or under ⋮")
         WayItem(2, R.drawable.ic_cleaning_services, "Quick Settings tile", "Cleans whatever you copied.", trailing = { AddTileButton() })
         WayItem(3, R.drawable.ic_content_copy, "Test & Clean", "Paste a link on the dashboard.")
     }

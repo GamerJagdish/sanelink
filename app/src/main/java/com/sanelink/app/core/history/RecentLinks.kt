@@ -8,7 +8,8 @@ enum class CleanSource(val label: String) {
     AUTO("Copied"),
     TILE("Quick Settings"),
     SHARE("Shared"),
-    TEXT_SELECTION("Text selection")
+    TEXT_SELECTION("Text selection"),
+    OPENED("Opened")
 }
 
 /** One cleaned link, kept only on this device. */
