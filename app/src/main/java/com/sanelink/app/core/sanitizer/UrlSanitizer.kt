@@ -24,44 +24,20 @@ class UrlSanitizer(
     disabledProviderIds: Set<String> = emptySet()
 ) {
 
-    private class CompiledProvider(
-        val name: String,
-        val pattern: Regex,
-        val exceptions: List<Regex>,
-        val redirections: List<Regex>,
-        val rawRules: List<Regex>,
-        val paramRules: List<Regex>,
-        val frontendSwaps: List<DomainSwap>
-    ) {
-        fun appliesTo(url: String): Boolean =
-            pattern.containsMatchIn(url) && exceptions.none { it.containsMatchIn(url) }
-    }
-
     private class CompiledCustom(
         val rule: CustomRule,
         val pattern: Regex,
         val rewrite: Regex?
     )
 
-    private val providers: List<CompiledProvider>
-    private val globalProvider: CompiledProvider?
+    private val providers: List<ProviderMatcher>
+    private val globalProvider: ProviderMatcher?
     private val customs: List<CompiledCustom>
 
     init {
         val compiled = clearUrlsData.providers
             .filterKeys { it !in disabledProviderIds }
-            .mapNotNull { (name, rule) ->
-                val pattern = compileOrNull(rule.urlPattern) ?: return@mapNotNull null
-                CompiledProvider(
-                    name = name,
-                    pattern = pattern,
-                    exceptions = rule.exceptions.mapNotNull(::compileOrNull),
-                    redirections = rule.redirections.mapNotNull(::compileOrNull),
-                    rawRules = rule.rawRules.mapNotNull(::compileOrNull),
-                    paramRules = (rule.rules + rule.referralMarketing).mapNotNull { compileOrNull("^(?:$it)$") },
-                    frontendSwaps = rule.frontendSwaps
-                )
-            }
+            .mapNotNull { (name, rule) -> ProviderMatcher.from(name, rule) }
         globalProvider = compiled.firstOrNull { it.name == GLOBAL_RULES }
         providers = compiled.filter { it.name != GLOBAL_RULES }
 
@@ -231,7 +207,7 @@ class UrlSanitizer(
     }
 
     companion object {
-        private const val GLOBAL_RULES = "globalRules"
+        internal const val GLOBAL_RULES = "globalRules"
         private const val MAX_REDIRECT_DEPTH = 5
 
         // Detects http(s) URLs inside arbitrary text (trailing punctuation trimmed separately)
@@ -239,17 +215,18 @@ class UrlSanitizer(
             "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+",
             Pattern.CASE_INSENSITIVE
         )
-        private val HTTP_SCHEME = Regex("^https?://", RegexOption.IGNORE_CASE)
-        private val BARE_HOST = Regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?:[:/?#]|$)", RegexOption.IGNORE_CASE)
+        internal val HTTP_SCHEME = Regex("^https?://", RegexOption.IGNORE_CASE)
 
-        private fun compileOrNull(pattern: String?): Regex? {
-            if (pattern.isNullOrBlank()) return null
-            return try {
-                Regex(pattern, RegexOption.IGNORE_CASE)
-            } catch (_: Exception) {
-                null
+        /** Every http(s) URL in [text], found and trimmed the same way [sanitize] finds them. */
+        internal fun urlsIn(text: String): List<String> {
+            val matcher = URL_IN_TEXT.matcher(text)
+            val urls = mutableListOf<String>()
+            while (matcher.find()) {
+                urls += text.substring(matcher.start(), matcher.start() + trimmedUrlLength(matcher.group()))
             }
+            return urls
         }
+        internal val BARE_HOST = Regex("^[a-z0-9-]+(?:\\.[a-z0-9-]+)+(?:[:/?#]|$)", RegexOption.IGNORE_CASE)
 
         /**
          * Length of [match] without sentence punctuation that follows a URL in prose:
