@@ -5,7 +5,12 @@ import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
 import com.sanelink.app.ui.screens.RecentLinksScreen
 import com.sanelink.app.ui.theme.pageTransition
-import com.sanelink.app.ui.theme.tabSwitchTransition
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import com.sanelink.app.ui.theme.titleSwapTransition
 import com.sanelink.app.ui.screens.PatchPrefillSaver
 import androidx.compose.runtime.getValue
@@ -108,6 +113,8 @@ private enum class ActiveScreen {
 }
 
 private const val KEY_PORTAL_SPLASH_DONE = "portal_splash_done"
+private const val MAIN_PAGE_COUNT = 3
+private const val RULES_PAGE_COUNT = 2
 
 class MainActivity : ComponentActivity() {
 
@@ -237,8 +244,11 @@ class MainActivity : ComponentActivity() {
                     onFinished = { showPortalSplash = false }
                 ) {
                 val scope = rememberCoroutineScope()
-                var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-                var rulesSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: Built-in, 1: Custom
+                // Main screens: Dashboard, Rules (Built-in | Custom), Settings. Hoisted so the page
+                // (and the blur behind the nav bar) survive opening and closing sub-pages.
+                val mainPagerState = rememberPagerState { MAIN_PAGE_COUNT }
+                val rulesPagerState = rememberPagerState { RULES_PAGE_COUNT } // 0: Built-in, 1: Custom
+                val hazeState = rememberHazeState()
 
                 // Hoist lazy list states so scrolling in RulesScreen is strictly preserved across screen navigations
                 val builtInListState = rememberLazyListState()
@@ -303,7 +313,7 @@ class MainActivity : ComponentActivity() {
                                 onSave = { rule ->
                                     scope.launch {
                                         SaneLinkApp.instance.repository.saveCustomRule(rule)
-                                        rulesSubTab = 1 // Immediately return to the Custom tab to see the saved/updated rule
+                                        rulesPagerState.scrollToPage(1) // Back on the Custom tab, to see the saved rule
                                         isAddingCustomRule = false
                                         editingCustomRuleId = null
                                     }
@@ -365,7 +375,7 @@ class MainActivity : ComponentActivity() {
                                 CenterAlignedTopAppBar(
                                     title = {
                                         AnimatedContent(
-                                            targetState = when (selectedTab) {
+                                            targetState = when (mainPagerState.currentPage) {
                                                 0 -> "SaneLink"
                                                 1 -> "Sanitization Rules"
                                                 else -> "Settings"
@@ -386,126 +396,60 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         ) { innerPadding ->
-                            val hazeState = rememberHazeState()
-                            val density = LocalDensity.current
                             val focusManager = LocalFocusManager.current
                             val keyboardController = LocalSoftwareKeyboardController.current
                             val isHapticEnabled by SaneLinkApp.instance.preferences.hapticFeedbackEnabled.collectAsState(initial = true)
+                            val hapticEnabled by rememberUpdatedState(isHapticEnabled)
 
-                            val triggerAppHaptic = {
-                                if (isHapticEnabled) {
-                                    performClickHaptic()
-                                }
-                            }
-
-                            val onSwipeForward = {
-                                when {
-                                    selectedTab == 0 -> {
-                                        selectedTab = 1
-                                        rulesSubTab = 0
-                                        triggerAppHaptic()
+                            // Landing on another screen (swipe or nav bar): drop the keyboard and tick
+                            LaunchedEffect(mainPagerState, rulesPagerState) {
+                                snapshotFlow { mainPagerState.settledPage to rulesPagerState.settledPage }
+                                    .drop(1)
+                                    .collect {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        if (hapticEnabled) performClickHaptic()
                                     }
-                                    selectedTab == 1 && rulesSubTab == 0 -> {
-                                        rulesSubTab = 1
-                                        triggerAppHaptic()
-                                    }
-                                    selectedTab == 1 && rulesSubTab == 1 -> {
-                                        selectedTab = 2
-                                        triggerAppHaptic()
-                                    }
-                                }
-                            }
-
-                            val onSwipeBackward = {
-                                when {
-                                    selectedTab == 2 -> {
-                                        selectedTab = 1
-                                        rulesSubTab = 1
-                                        triggerAppHaptic()
-                                    }
-                                    selectedTab == 1 && rulesSubTab == 1 -> {
-                                        rulesSubTab = 0
-                                        triggerAppHaptic()
-                                    }
-                                    selectedTab == 1 && rulesSubTab == 0 -> {
-                                        selectedTab = 0
-                                        triggerAppHaptic()
-                                    }
-                                }
-                            }
-
-                            val swipeModifier = Modifier.pointerInput(selectedTab, rulesSubTab) {
-                                var totalDragX = 0f
-                                val velocityTracker = VelocityTracker()
-                                val dragThreshold = with(density) { 48.dp.toPx() }
-                                val minFlingVelocity = with(density) { 350.dp.toPx() }
-
-                                detectHorizontalDragGestures(
-                                    onDragStart = {
-                                        totalDragX = 0f
-                                        velocityTracker.resetTracking()
-                                    },
-                                    onDragEnd = {
-                                        val velocityX = velocityTracker.calculateVelocity().x
-                                        val isSwipeForward = velocityX < -minFlingVelocity || (totalDragX < -dragThreshold && velocityX < 100f)
-                                        val isSwipeBackward = velocityX > minFlingVelocity || (totalDragX > dragThreshold && velocityX > -100f)
-
-                                        if (isSwipeForward) {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                            onSwipeForward()
-                                        } else if (isSwipeBackward) {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                            onSwipeBackward()
-                                        }
-                                        totalDragX = 0f
-                                    },
-                                    onDragCancel = {
-                                        totalDragX = 0f
-                                    },
-                                    onHorizontalDrag = { change, dragAmount ->
-                                        totalDragX += dragAmount
-                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    }
-                                )
                             }
 
                             CompositionLocalProvider(LocalHazeState provides hazeState) {
                                 Box(modifier = Modifier.fillMaxSize()) {
-                                    // Edge-to-edge screen content with spring-driven directional tab transition
-                                    Box(
+                                    // Lateral: the main screens are peers, so they slide in unison under the
+                                    // finger. Rules nests its own Built-in | Custom pager; a swipe past either
+                                    // end of it carries on here. All screens stay composed, so a swipe never
+                                    // has to build the next screen mid-animation.
+                                    HorizontalPager(
+                                        state = mainPagerState,
+                                        beyondViewportPageCount = MAIN_PAGE_COUNT - 1,
+                                        flingBehavior = PagerDefaults.flingBehavior(
+                                            state = mainPagerState,
+                                            snapAnimationSpec = motionScheme.defaultPageSpec()
+                                        ),
+                                        key = { it },
+                                        verticalAlignment = Alignment.Top,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .padding(top = innerPadding.calculateTopPadding())
-                                            .then(swipeModifier)
-                                    ) {
-                                        AnimatedContent(
-                                            targetState = selectedTab,
-                                            transitionSpec = { motionScheme.tabSwitchTransition(if (targetState > initialState) 1 else -1, isReducedMotion) },
-                                            label = "tabContentTransition"
-                                        ) { tab ->
-                                            when (tab) {
-                                                0 -> HomeScreen(onOpenRecentLinks = { viewingRecentLinks = true })
-                                                1 -> RulesScreen(
-                                                    selectedSubTab = rulesSubTab,
-                                                    onSubTabChanged = { rulesSubTab = it },
-                                                    onAddCustomRule = { isAddingCustomRule = true },
-                                                    onEditCustomRule = { rule -> editingCustomRuleId = rule.id },
-                                                    onSelectBuiltInRule = { providerId ->
-                                                        viewingBuiltInProviderId = providerId
-                                                        builtInStartPatchMode = false
-                                                        builtInPatchPrefill = null
-                                                    },
-                                                    builtInListState = builtInListState,
-                                                    customListState = customListState
-                                                )
-                                                2 -> SettingsScreen(
-                                                    onOpenAutoSanitize = { viewingAutoSanitize = true },
-                                                    onOpenRecentLinks = { viewingRecentLinks = true },
-                                                    onOpenOnboarding = { viewingOnboarding = true }
-                                                )
-                                            }
+                                    ) { page ->
+                                        when (page) {
+                                            0 -> HomeScreen(onOpenRecentLinks = { viewingRecentLinks = true })
+                                            1 -> RulesScreen(
+                                                subTabPagerState = rulesPagerState,
+                                                onAddCustomRule = { isAddingCustomRule = true },
+                                                onEditCustomRule = { rule -> editingCustomRuleId = rule.id },
+                                                onSelectBuiltInRule = { providerId ->
+                                                    viewingBuiltInProviderId = providerId
+                                                    builtInStartPatchMode = false
+                                                    builtInPatchPrefill = null
+                                                },
+                                                builtInListState = builtInListState,
+                                                customListState = customListState
+                                            )
+                                            else -> SettingsScreen(
+                                                onOpenAutoSanitize = { viewingAutoSanitize = true },
+                                                onOpenRecentLinks = { viewingRecentLinks = true },
+                                                onOpenOnboarding = { viewingOnboarding = true }
+                                            )
                                         }
                                     }
 
@@ -543,7 +487,7 @@ class MainActivity : ComponentActivity() {
                                     )
 
                                     navItems.forEach { (title, iconRes, index) ->
-                                        val isSelected = selectedTab == index
+                                        val isSelected = mainPagerState.currentPage == index
                                         val iconScale by animateFloatAsState(
                                             targetValue = if (isSelected) 1.15f else 1.0f,
                                             animationSpec = motionScheme.fastSpatial,
@@ -553,12 +497,15 @@ class MainActivity : ComponentActivity() {
                                         NavigationBarItem(
                                             selected = isSelected,
                                             onClick = {
-                                                // Same feel as swiping: drop focus, hide the keyboard, tick
-                                                if (selectedTab != index) {
-                                                    focusManager.clearFocus()
-                                                    keyboardController?.hide()
-                                                    triggerAppHaptic()
-                                                    selectedTab = index
+                                                // Slides across like a swipe; landing ticks and drops the keyboard
+                                                if (mainPagerState.currentPage != index) {
+                                                    scope.launch {
+                                                        if (isReducedMotion) {
+                                                            mainPagerState.scrollToPage(index)
+                                                        } else {
+                                                            mainPagerState.animateScrollToPage(index, animationSpec = motionScheme.defaultPageSpec())
+                                                        }
+                                                    }
                                                 }
                                             },
                                             icon = {

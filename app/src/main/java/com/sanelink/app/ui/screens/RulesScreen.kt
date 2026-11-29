@@ -8,7 +8,6 @@ import com.sanelink.app.util.formatProviderName
 import com.sanelink.app.ui.components.RuleTag
 import com.sanelink.app.ui.components.PatchedBadge
 import com.sanelink.app.ui.theme.rememberReducedMotion
-import com.sanelink.app.ui.theme.tabSwitchTransition
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +65,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.ui.unit.sp
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
@@ -87,8 +91,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RulesScreen(
-    selectedSubTab: Int = 0,
-    onSubTabChanged: (Int) -> Unit = {},
+    subTabPagerState: PagerState,
     onAddCustomRule: () -> Unit = {},
     onEditCustomRule: (CustomRule) -> Unit = {},
     onSelectBuiltInRule: (String) -> Unit = {},
@@ -190,7 +193,7 @@ fun RulesScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = ScreenSidePadding)
             .padding(top = 12.dp)
     ) {
         // Material 3 Expressive Search Bar (above the tabs for global filtering)
@@ -215,8 +218,10 @@ fun RulesScreen(
                     count = customCount
                 )
             ),
-            selectedIndex = selectedSubTab,
-            onSelect = onSubTabChanged,
+            selectedIndex = subTabPagerState.currentPage,
+            onSelect = { page ->
+                scope.launch { subTabPagerState.animateScrollToPage(page, animationSpec = motionScheme.defaultPageSpec()) }
+            },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -228,15 +233,23 @@ fun RulesScreen(
                     .fillMaxSize()
                     .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
             ) {
-                val motionScheme = LocalMotionScheme.current
-                val reducedMotion = rememberReducedMotion()
-                AnimatedContent(
-                    targetState = selectedSubTab,
-                    transitionSpec = { motionScheme.tabSwitchTransition(if (targetState > initialState) 1 else -1, reducedMotion) },
-                    label = "rulesSubTabTransition"
+                // Lateral: Built-in and Custom are peers, so they slide under the finger. The
+                // pager reaches into the screen's side padding so pages aren't cut off mid-screen;
+                // at either end the swipe carries on to the neighbouring main screen.
+                HorizontalPager(
+                    state = subTabPagerState,
+                    beyondViewportPageCount = 1,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = subTabPagerState,
+                        snapAnimationSpec = motionScheme.defaultPageSpec()
+                    ),
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .bleedHorizontally(ScreenSidePadding)
                 ) { subTab ->
                     if (subTab == 0) {
-                        Column(modifier = Modifier.fillMaxSize()) {
+                        Column(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenSidePadding)) {
                             // Action bar: Provider count and simplified "On/Off" button
                             Row(
                                 modifier = Modifier
@@ -428,7 +441,7 @@ fun RulesScreen(
                                 }
                             }
                         }
-                    } else {
+                    } else Box(Modifier.fillMaxSize().padding(horizontal = ScreenSidePadding)) {
                         // Custom Rules Tab
                         if (customRules.isEmpty()) {
                             // Scrolls and ends above the floating "Add Custom Rule" button; on short
@@ -572,6 +585,20 @@ fun RulesScreen(
             )
         }
     }
+}
+
+private val ScreenSidePadding = 20.dp
+
+/** Lets content reach [amount] past its parent's side padding (e.g. a pager under a padded header). */
+private fun Modifier.bleedHorizontally(amount: Dp): Modifier = layout { measurable, constraints ->
+    val extra = (amount * 2).roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(
+            minWidth = constraints.minWidth + extra,
+            maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
+        )
+    )
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 /**

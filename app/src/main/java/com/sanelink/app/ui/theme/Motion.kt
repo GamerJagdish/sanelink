@@ -190,18 +190,6 @@ fun SaneLinkMotionScheme.collapseOut(reducedMotion: Boolean, towards: Alignment.
         shrinkVertically(fastPageSpec<IntSize>(), shrinkTowards = towards) + fadeOut(fastEffects)
     }
 
-/**
- * Lateral: peers at the same level slide in unison, without a fade, which hints that they
- * can be swiped. [direction] is 1 when moving forward (content enters from the right).
- */
-fun SaneLinkMotionScheme.tabSwitchTransition(direction: Int, reducedMotion: Boolean): ContentTransform {
-    if (reducedMotion) return quickFade()
-    return (
-        slideInHorizontally(defaultPageSpec<IntOffset>()) { direction * it }
-            togetherWith slideOutHorizontally(defaultPageSpec<IntOffset>()) { -direction * it }
-        ).sized(SizeTransform(clip = false))
-}
-
 /** Reduced motion: a quick fade instead of movement, as M3 asks for. */
 fun SaneLinkMotionScheme.quickFade(clip: Boolean = false): ContentTransform =
     (fadeIn(fastEffects) togetherWith fadeOut(fastEffects)).sized(SizeTransform(clip = clip))
