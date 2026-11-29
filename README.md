@@ -53,6 +53,9 @@ The APK lands in `app/build/outputs/apk/debug/`. Tagged releases are built and s
 
 ## Credits & license
 
-Built-in rules come from [ClearURLs](https://github.com/ClearURLs/Rules) by Kevin Roebert and contributors. Thank you.
+SaneLink is MIT licensed. See [LICENSE](LICENSE).
 
-MIT licensed. See [LICENSE](LICENSE).
+It bundles work from others, under their own licenses:
+
+- **Built-in rules** (`rules/rules.json`) come from [ClearURLs](https://github.com/ClearURLs/Rules) by Kevin Roebert and contributors, under the [LGPL-3.0](https://github.com/ClearURLs/Rules/blob/master/LICENSE). Thank you.
+- **Google Sans Flex** and **Google Sans Code** fonts, under the SIL Open Font License 1.1. See [licenses/](licenses/).
