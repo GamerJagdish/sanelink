@@ -51,6 +51,10 @@ Needs JDK 17+ and the Android SDK.
 
 The APK lands in `app/build/outputs/apk/debug/`. Tagged releases are built and signed by [GitHub Actions](.github/workflows/build-release.yml); see CONTRIBUTING.md for the signing secrets.
 
+## Support
+
+If SaneLink is useful to you, you can support its development at [gamerjagdish.com/donate](https://gamerjagdish.com/donate).
+
 ## Credits & license
 
 SaneLink is MIT licensed. See [LICENSE](LICENSE).
