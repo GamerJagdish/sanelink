@@ -79,7 +79,7 @@ import com.sanelink.app.ShareActivity
 import com.sanelink.app.core.history.RecentLink
 import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.core.model.SanitizationStats
-import com.sanelink.app.ui.components.ExpressiveFloatingButton
+import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.ProtectionHero
@@ -145,6 +145,32 @@ fun HomeScreen(
         var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
         var testTop by remember { mutableFloatStateOf(0f) }
 
+        /** Pastes the clipboard into the tester and brings it into view; the verdict is the feedback. */
+        fun pasteLink() {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = cm?.primaryClip
+            val text = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(context).toString()
+            } else ""
+            if (text.isBlank()) {
+                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                return
+            }
+            sandboxInput = text.trim()
+            scope.launch { context.performClickHapticIfEnabled() }
+            scope.launch {
+                val gutterPx = with(density) { gutter.toPx() }
+                val viewportPx = with(density) { viewport.toPx() }
+                val target = (testTop - gutterPx).roundToInt().coerceAtLeast(0)
+                if (testTop - scroll.value !in 0f..viewportPx * 0.35f) {
+                    // Wait for the result to grow the page so the scroll can reach the tester
+                    withTimeoutOrNull(600) { snapshotFlow { scroll.maxValue }.first { it >= target } }
+                    val to = target.coerceAtMost(scroll.maxValue)
+                    if (reducedMotion) scroll.scrollTo(to) else scroll.animateScrollTo(to, motion.defaultPageSpec())
+                }
+            }
+        }
+
         // No padding on this column: the sheet painting below lines up with its children
         Column(
             modifier = Modifier
@@ -185,6 +211,7 @@ fun HomeScreen(
                 result = sandboxResult,
                 onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
                 onShare = { shareLink(context, it) },
+                onPaste = ::pasteLink,
                 modifier = Modifier
                     .padding(horizontal = gutter)
                     .onPlaced { testTop = it.positionInParent().y }
@@ -201,47 +228,11 @@ fun HomeScreen(
                     onPlacedTop = { sheetTop = it }
                 )
             } else {
-                // Content scrolls clear of the floating button and nav bar
-                Spacer(Modifier.height(200.dp))
+                // Ends above the docked nav bar
+                Spacer(Modifier.height(LocalBottomBarHeight.current + 24.dp))
             }
         }
 
-        ExpressiveFloatingButton(
-            text = "Paste Link",
-            icon = painterResource(R.drawable.ic_content_copy),
-            onClick = {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clip = cm?.primaryClip
-                val text = if (clip != null && clip.itemCount > 0) {
-                    clip.getItemAt(0).coerceToText(context).toString()
-                } else ""
-                if (text.isBlank()) {
-                    Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                    return@ExpressiveFloatingButton
-                }
-                // The verdict is the feedback: bring the tester into view instead of toasting
-                sandboxInput = text.trim()
-                scope.launch { context.performClickHapticIfEnabled() }
-                scope.launch {
-                    val gutterPx = with(density) { gutter.toPx() }
-                    val viewportPx = with(density) { viewport.toPx() }
-                    val target = (testTop - gutterPx).roundToInt().coerceAtLeast(0)
-                    if (testTop - scroll.value !in 0f..viewportPx * 0.35f) {
-                        // Wait for the result to grow the page so the scroll can reach the tester
-                        withTimeoutOrNull(600) { snapshotFlow { scroll.maxValue }.first { it >= target } }
-                        val to = target.coerceAtMost(scroll.maxValue)
-                        if (reducedMotion) scroll.scrollTo(to) else scroll.animateScrollTo(to, motion.defaultPageSpec())
-                    }
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = gutter)
-                .navigationBarsPadding()
-                .padding(bottom = 88.dp)
-                .height(52.dp)
-        )
     }
 }
 
@@ -343,9 +334,8 @@ private fun RecentSheet(
                 }
             }
         }
-        // Clears the floating Paste Link button and the nav bar at the end of the scroll
-        Spacer(Modifier.height(168.dp))
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        // The last row scrolls clear of the docked nav bar
+        Spacer(Modifier.height(LocalBottomBarHeight.current + 24.dp))
     }
 }
 

@@ -136,6 +136,7 @@ fun TestAndCleanCard(
     result: SanitizerResult?,
     onCopyClean: (String) -> Unit,
     onShare: (String) -> Unit,
+    onPaste: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -177,6 +178,8 @@ fun TestAndCleanCard(
 
                 Spacer(Modifier.height(14.dp))
                 LinkField(inputText = inputText, onInputChanged = onInputChanged)
+                Spacer(Modifier.height(10.dp))
+                PasteButton(emphasized = state == TestState.Empty, onPaste = onPaste)
 
                 // Everything below the field keeps what it showed while collapsing after Clear
                 val shownState = rememberExitingValue(state.takeIf { it != TestState.Empty }) ?: TestState.NoLink
@@ -525,6 +528,55 @@ private fun CleanLinkWell(link: String) {
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+    }
+}
+
+/**
+ * Paste Link, right under the field. The card's main action while it's empty (filled primary);
+ * once there's a result it steps back to tonal, so Copy is the one that stands out.
+ */
+@Composable
+private fun PasteButton(emphasized: Boolean, onPaste: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotionScheme.current
+    val container by animateColorAsState(
+        if (emphasized) scheme.primary else scheme.surfaceContainerLowest,
+        motion.defaultColorEffects,
+        label = "pasteContainer"
+    )
+    val content by animateColorAsState(
+        if (emphasized) scheme.onPrimary else scheme.primary,
+        motion.defaultColorEffects,
+        label = "pasteContent"
+    )
+    PressableSurface(
+        onClick = onPaste,
+        color = container,
+        contentColor = content,
+        restingCorner = 28,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_content_copy),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Paste link",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
