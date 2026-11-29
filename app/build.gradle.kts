@@ -76,6 +76,13 @@ android {
         }
     }
 
+    // No Google-encrypted dependency metadata in the APK or bundle: F-Droid rejects it, and
+    // nobody outside Google can read what it contains
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
