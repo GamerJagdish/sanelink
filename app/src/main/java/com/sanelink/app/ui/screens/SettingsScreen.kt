@@ -422,7 +422,7 @@ private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (sum
     AutoSanitizeState.PAUSED -> listOf("Paused")
 }
 
-/** Container, content, shape and icon colors per state: calm, inverse when a step is needed, grey when paused. */
+/** Container, content, shape and icon colors per state: filled while on, inverse when a step is needed, grey when paused. */
 private class CapsulePalette(val container: Color, val content: Color, val shape: Color, val icon: Color)
 
 @Composable
@@ -430,7 +430,7 @@ private fun capsulePalette(state: AutoSanitizeState): CapsulePalette {
     val scheme = MaterialTheme.colorScheme
     return when (state) {
         AutoSanitizeState.FULL, AutoSanitizeState.PARTIAL ->
-            CapsulePalette(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary, scheme.onPrimary)
+            CapsulePalette(scheme.primary, scheme.onPrimary, scheme.primaryContainer, scheme.onPrimaryContainer)
         AutoSanitizeState.NEEDS_SETUP ->
             CapsulePalette(scheme.inverseSurface, scheme.inverseOnSurface, scheme.inversePrimary, scheme.inverseSurface)
         AutoSanitizeState.PAUSED ->
@@ -745,12 +745,10 @@ private fun FeelPair(
                 icon = R.drawable.ic_notifications,
                 on = toast,
                 onShape = MaterialShapes.Bun,
-                // Tertiary: the toast reports trackers removed, the trackers' color everywhere
-                // else; secondary is too muted on some wallpapers to read as switched on
-                container = scheme.tertiaryContainer,
-                onContainer = scheme.onTertiaryContainer,
-                stamp = scheme.tertiary,
-                onStamp = scheme.onTertiary,
+                container = scheme.secondaryContainer,
+                onContainer = scheme.onSecondaryContainer,
+                stamp = scheme.secondary,
+                onStamp = scheme.onSecondary,
                 corners = corners,
                 stampAtStart = stacked,
                 stacked = stacked,
