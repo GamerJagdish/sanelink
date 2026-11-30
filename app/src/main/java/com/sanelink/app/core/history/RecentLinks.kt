@@ -43,13 +43,17 @@ object RecentLinks {
     val LIMIT_CHOICES = listOf(OFF, 10, 20, 50, UNLIMITED)
 
     /**
-     * Adds [entry] at the top (newest first) and applies [limit]. Cleaning the same original
-     * link again moves it to the top instead of adding a duplicate.
+     * Adds [entry] where its timestamp belongs (newest first, so usually the top) and applies
+     * [limit]. Links cleaned earlier and logged later (the Shizuku helper's queue) land at their
+     * own time. Cleaning the same original link again moves it instead of adding a duplicate;
+     * if that link already has a newer entry, [current] is kept as is.
      */
     fun add(current: List<RecentLink>, entry: RecentLink, limit: Int): List<RecentLink> {
         if (limit == OFF) return emptyList()
-        val withoutRepeat = current.filterNot { it.original == entry.original }
-        return trim(listOf(entry) + withoutRepeat, limit)
+        if (current.any { it.original == entry.original && it.timestamp > entry.timestamp }) return trim(current, limit)
+        val others = current.filterNot { it.original == entry.original }
+        val at = others.indexOfFirst { it.timestamp <= entry.timestamp }.let { if (it < 0) others.size else it }
+        return trim(others.take(at) + entry + others.drop(at), limit)
     }
 
     /**

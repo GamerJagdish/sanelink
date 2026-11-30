@@ -67,7 +67,7 @@ object ShizukuAutoClean {
         ClipboardMonitor.guard.recordOwnWrite(event.clean)
         scope.launch {
             val result = SanitizerResult(event.clean, event.removed, wasModified = true)
-            ClipboardCleaner.recordCleaned(event.original, result, CleanSource.AUTO)
+            ClipboardCleaner.recordCleaned(event.original, result, CleanSource.AUTO, at = event.at)
             // Feedback only for links cleaned just now, not for ones caught up on later
             if (System.currentTimeMillis() - event.at > FRESH_MS) return@launch
             context.performClickHapticIfEnabled()

@@ -45,6 +45,21 @@ class RecentLinksTest {
     }
 
     @Test
+    fun `a link cleaned earlier and logged later goes in at its own time`() {
+        val list = RecentLinks.add(listOf(link(9), link(5), link(1)), link(3), limit = 20)
+        assertEquals(listOf("id9", "id5", "id3", "id1"), list.map { it.id })
+        val oldest = RecentLinks.add(listOf(link(9), link(5)), link(2), limit = 20)
+        assertEquals(listOf("id9", "id5", "id2"), oldest.map { it.id })
+    }
+
+    @Test
+    fun `a late older clean of a link never replaces its newer entry`() {
+        val newer = link(1).copy(id = "newer", timestamp = 50)
+        val list = RecentLinks.add(listOf(link(60), newer), link(1), limit = 20)
+        assertEquals(listOf("id60", "newer"), list.map { it.id })
+    }
+
+    @Test
     fun `restore puts the entry back by timestamp`() {
         val list = RecentLinks.restore(listOf(link(5), link(3), link(1)), link(2), limit = 20)
         assertEquals(listOf("id5", "id3", "id2", "id1"), list.map { it.id })

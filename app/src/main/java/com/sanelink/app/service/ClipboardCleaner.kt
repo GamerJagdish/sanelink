@@ -63,9 +63,15 @@ object ClipboardCleaner {
 
     /**
      * Counts a cleaned link in the stats and adds it to the recent links log (if enabled).
-     * Shared by every entry point that cleans a link.
+     * Shared by every entry point that cleans a link. [at] is when it was cleaned, for links
+     * logged after the fact.
      */
-    suspend fun recordCleaned(original: String, result: SanitizerResult, source: CleanSource) {
+    suspend fun recordCleaned(
+        original: String,
+        result: SanitizerResult,
+        source: CleanSource,
+        at: Long = System.currentTimeMillis()
+    ) {
         val prefs = SaneLinkApp.instance.preferences
         prefs.recordSanitization(result.removedParameters.size)
         prefs.addRecentLink(
@@ -73,7 +79,8 @@ object ClipboardCleaner {
                 original = original,
                 clean = result.cleanText,
                 removed = result.removedParameters,
-                source = source
+                source = source,
+                timestamp = at
             )
         )
     }
