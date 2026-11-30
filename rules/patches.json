@@ -33,7 +33,7 @@
         "utm_campaign"
       ]
     },
-    "tiktok": {
+    "tiktok.com": {
       "addRules": ["_r", "_t", "checksum", "sec_user_id"]
     },
     "youtube": {
