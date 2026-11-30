@@ -17,7 +17,9 @@ internal class ProviderMatcher(
     val paramRules: List<Regex>,
     val frontendSwaps: List<DomainSwap>,
     /** Every site [pattern] names, so a swap covers all of them (see [DomainSwapper.guessDomains]). */
-    val swapSites: List<String>
+    val swapSites: List<String>,
+    /** Lower-cased parameter names the user keeps on this provider's links (plain names only). */
+    val keptNames: Set<String> = emptySet()
 ) {
     fun appliesTo(url: String): Boolean =
         pattern.containsMatchIn(url) && exceptions.none { it.containsMatchIn(url) }
@@ -34,7 +36,9 @@ internal class ProviderMatcher(
                 rawRules = rule.rawRules.mapNotNull(::compileOrNull),
                 paramRules = (rule.rules + rule.referralMarketing).mapNotNull(::compileParamRule),
                 frontendSwaps = rule.frontendSwaps,
-                swapSites = if (rule.frontendSwaps.isEmpty()) emptyList() else DomainSwapper.guessDomains(rule.urlPattern)
+                swapSites = if (rule.frontendSwaps.isEmpty()) emptyList() else DomainSwapper.guessDomains(rule.urlPattern),
+                // A kept pattern rule is just dropped from the rules; only plain names are kept outright
+                keptNames = rule.keptParams.filter { kept -> kept.none { it in REGEX_META } }.map { it.lowercase() }.toSet()
             )
         }
     }
@@ -49,6 +53,9 @@ internal fun compileOrNull(pattern: String?): Regex? {
         null
     }
 }
+
+/** Characters that make a parameter rule a pattern rather than one plain name. */
+internal const val REGEX_META = "\\^$.|?*+()[]{}"
 
 /** A parameter rule must match the whole parameter name, as in ClearURLs. */
 internal fun compileParamRule(rule: String): Regex? = compileOrNull("^(?:$rule)$")

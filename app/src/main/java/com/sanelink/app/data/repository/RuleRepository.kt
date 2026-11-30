@@ -178,12 +178,7 @@ class RuleRepository(
         for ((id, patch) in userPatches) {
             if (!patch.isEnabled) continue
             val current = merged[id] ?: continue
-            merged[id] = current.copy(
-                rules = (current.rules + patch.addedRules).filterNot { it in patch.removedRules }.distinct(),
-                // "Kept" parameters can come from either list; the patch editor shows both.
-                referralMarketing = current.referralMarketing.filterNot { it in patch.removedRules },
-                frontendSwaps = (patch.frontendSwaps + current.frontendSwaps).distinct()
-            )
+            merged[id] = patch.applyTo(current)
             userPatched.add(id)
         }
 

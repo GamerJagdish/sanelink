@@ -174,13 +174,18 @@ class UrlSanitizer private constructor(
                 }
             }
 
-            // 5. Query parameters: global rules (unless excepted) + matching providers
+            // 5. Query parameters: global rules (unless excepted) + matching providers. A name the
+            //    user keeps on a matching provider stays, whichever rule would strip it.
+            val global = globalProvider?.takeIf { it.appliesTo(currentUrl) }
             val paramRules = buildList {
-                globalProvider?.takeIf { it.appliesTo(currentUrl) }?.let { addAll(it.paramRules) }
+                global?.let { addAll(it.paramRules) }
                 matching.forEach { addAll(it.paramRules) }
             }
+            val kept = (listOfNotNull(global) + matching).flatMapTo(HashSet()) { it.keptNames }
             if (paramRules.isNotEmpty()) {
-                val (stripped, removed) = QueryStripper.strip(currentUrl) { key -> paramRules.any { it.matches(key) } }
+                val (stripped, removed) = QueryStripper.strip(currentUrl) { key ->
+                    key.lowercase() !in kept && paramRules.any { it.matches(key) }
+                }
                 currentUrl = stripped
                 removedParams.addAll(removed)
             }

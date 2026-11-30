@@ -18,7 +18,12 @@ data class ProviderRule(
     val redirections: List<String> = emptyList(),
     val forceRedirection: Boolean = false,
     /** SaneLink extension: open matching links on an alternative frontend domain. */
-    val frontendSwaps: List<DomainSwap> = emptyList()
+    val frontendSwaps: List<DomainSwap> = emptyList(),
+    /**
+     * SaneLink extension: parameter names the user keeps on this provider's links, even where
+     * another rule (globalRules, or one of this provider's patterns) would strip them.
+     */
+    val keptParams: List<String> = emptyList()
 )
 
 /**
@@ -73,7 +78,16 @@ data class UserPatch(
     val removedRules: List<String> = emptyList(),
     /** Open this site's links on another domain after trackers are stripped. */
     val frontendSwaps: List<DomainSwap> = emptyList()
-)
+) {
+    /** [rule] with this patch on top. Kept parameters stay on the link whatever else matches them. */
+    fun applyTo(rule: ProviderRule): ProviderRule = rule.copy(
+        rules = (rule.rules + addedRules).filterNot { it in removedRules }.distinct(),
+        // "Kept" parameters can come from either list; the patch editor shows both.
+        referralMarketing = rule.referralMarketing.filterNot { it in removedRules },
+        frontendSwaps = (frontendSwaps + rule.frontendSwaps).distinct(),
+        keptParams = (rule.keptParams + removedRules).distinct()
+    )
+}
 
 @Serializable
 data class CustomRule(

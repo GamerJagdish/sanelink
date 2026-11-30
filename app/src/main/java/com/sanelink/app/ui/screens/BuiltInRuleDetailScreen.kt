@@ -359,6 +359,7 @@ fun BuiltInRuleDetailScreen(
             return@produceState
         }
         val params = activePatchParams
+        val kept = removedRules.toList()
         val swaps = listOfNotNull(draftSwap)
         val base = unpatchedRule
         val providers = clearUrlsData.providers
@@ -371,7 +372,8 @@ fun BuiltInRuleDetailScreen(
             val edited = base.copy(
                 rules = params,
                 referralMarketing = emptyList(),
-                frontendSwaps = swaps + base.frontendSwaps
+                frontendSwaps = swaps + base.frontendSwaps,
+                keptParams = kept
             )
             UrlSanitizer(ClearUrlsData(providers + (providerId to edited)), customs, disabled)
         }

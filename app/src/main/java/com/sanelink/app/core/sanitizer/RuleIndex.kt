@@ -108,7 +108,6 @@ class RuleIndex(data: ClearUrlsData) {
 
     companion object {
         private const val GLOBAL_RULES = UrlSanitizer.GLOBAL_RULES
-        private const val REGEX_META = "\\^$.|?*+()[]{}"
         private val WHITESPACE = Regex("\\s")
 
         fun isLink(q: String): Boolean {
