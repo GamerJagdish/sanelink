@@ -453,6 +453,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                             1 -> RulesScreen(
                                                 subTabPagerState = rulesPagerState,
+                                                parentPagerState = mainPagerState,
                                                 onAddCustomRule = { openPage(PageOriginKeys.ADD_CUSTOM_RULE) { isAddingCustomRule = true } },
                                                 onEditCustomRule = { rule ->
                                                     openPage(PageOriginKeys.customRule(rule.id)) { editingCustomRuleId = rule.id }

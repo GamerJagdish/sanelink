@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.screens
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.sanelink.app.ui.components.rememberOuterPagerHandoff
+import com.sanelink.app.ui.components.rememberEdgeReleasingFling
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.onFocusChanged
@@ -171,6 +174,8 @@ fun RulesScreen(
     customListState: LazyListState = rememberLazyListState(),
     // The page open over this tab, so its row's monogram can stay turned while it's open
     openedOriginKey: String? = null,
+    // The main screens' pager, which a flick past Built-in or Custom hands over to
+    parentPagerState: PagerState? = null,
     modifier: Modifier = Modifier
 ) {
     val app = SaneLinkApp.instance
@@ -535,12 +540,19 @@ fun RulesScreen(
             HorizontalPager(
                 state = subTabPagerState,
                 beyondViewportPageCount = 1,
-                flingBehavior = PagerDefaults.flingBehavior(
-                    state = subTabPagerState,
-                    snapAnimationSpec = motion.defaultPageSpec()
+                // At either edge a flick carries on to Dashboard or Settings as easily as a
+                // flick on those screens does
+                flingBehavior = rememberEdgeReleasingFling(
+                    subTabPagerState,
+                    PagerDefaults.flingBehavior(
+                        state = subTabPagerState,
+                        snapAnimationSpec = motion.defaultPageSpec()
+                    )
                 ),
                 verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(rememberOuterPagerHandoff(subTabPagerState, parentPagerState, motion.defaultPageSpec()))
             ) { page ->
                 val overscroll = rememberOverscrollEffect()
                 if (page == 0) {
