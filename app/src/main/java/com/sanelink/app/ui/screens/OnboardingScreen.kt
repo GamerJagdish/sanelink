@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import androidx.compose.ui.graphics.CompositingStrategy
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
@@ -298,6 +299,16 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
             MaterialShapes.VerySunny
         )
     }
+    // Each page's shapes scaled so they stay inside their square at any turn: the clover's
+    // leaves, turned onto the axes, would otherwise reach well past it
+    val pageFits = remember {
+        listOf(
+            fitInSquare(MaterialShapes.Boom, MaterialShapes.Cookie12Sided),
+            fitInSquare(MaterialShapes.Clover4Leaf),
+            fitInSquare(MaterialShapes.Puffy, MaterialShapes.Cookie12Sided),
+            fitInSquare(MaterialShapes.VerySunny)
+        )
+    }
     val poseMorphs = remember {
         listOf(
             Morph(MaterialShapes.Boom, MaterialShapes.Cookie12Sided),
@@ -336,6 +347,7 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
                         pagerState = pagerState,
                         heroHeightPx = { pagerState.lerpOver(heroHeights) },
                         restPolygons = restPolygons,
+                        fits = pageFits,
                         poseMorphs = poseMorphs,
                         poses = listOf(pose0, null, pose2, null),
                         color = { i ->
@@ -364,6 +376,7 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
                         GuidePage(
                             page = page,
                             pagerState = pagerState,
+                            fit = pageFits[page],
                             onStageHeight = {
                                 heroHeights[page] = it
                                 stageMeasured[page] = true
@@ -467,6 +480,7 @@ private fun OnboardingTopBar(isLastPage: Boolean, onSkip: () -> Unit) {
 private fun GuidePage(
     page: Int,
     pagerState: PagerState,
+    fit: Float,
     onStageHeight: (Float) -> Unit,
     barHeightPx: Int,
     stage: @Composable BoxScope.(side: Dp) -> Unit,
@@ -499,7 +513,7 @@ private fun GuidePage(
                         scaleY = 0.85f + 0.15f * visibility
                     }
             ) {
-                BlobSized(stage)
+                BlobSized(fit, stage)
             }
             Column(
                 modifier = Modifier
@@ -518,18 +532,50 @@ private fun GuidePage(
 
 /** Gives [content] the side of the stage shape, worked out the same way the shape is sized. */
 @Composable
-private fun BlobSized(content: @Composable BoxScope.(side: Dp) -> Unit) {
+private fun BlobSized(fit: Float, content: @Composable BoxScope.(side: Dp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val side = min(maxHeight * 0.92f, MAX_BLOB).coerceAtLeast(0.dp)
+        // The page's art sits on the shape, so it shrinks with it
+        val side = (min(maxHeight * 0.92f, MAX_BLOB) * fit).coerceAtLeast(0.dp)
         Box(
             modifier = Modifier
                 .size(side)
-                .graphicsLayer { alpha = ((side - 80.dp) / 40.dp).coerceIn(0f, 1f) },
+                .graphicsLayer {
+                    alpha = blobAlpha(side)
+                    // Faded without an offscreen buffer, which would cut off anything past the box
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
             contentAlignment = Alignment.Center
         ) {
             content(side)
         }
     }
+}
+
+/** A stage shape's opacity at side [side]: whole from 88dp, faded out below 56dp. */
+private fun blobAlpha(side: Dp): Float = ((side - 56.dp) / 32.dp).coerceIn(0f, 1f)
+
+/**
+ * How much to scale [shapes] (normalized to the unit square) so that, turned to any angle,
+ * they still fit their square: half the side over their furthest point from the center.
+ */
+internal fun fitInSquare(vararg shapes: RoundedPolygon): Float {
+    var reach = 0.5f
+    for (shape in shapes) {
+        // The middle of its bounds: where the drawing centers it
+        val bounds = shape.calculateBounds()
+        val cx = (bounds[0] + bounds[2]) / 2f
+        val cy = (bounds[1] + bounds[3]) / 2f
+        for (c in shape.cubics) {
+            for (i in 0..8) {
+                val t = i / 8f
+                val u = 1f - t
+                val x = u * u * u * c.anchor0X + 3 * u * u * t * c.control0X + 3 * u * t * t * c.control1X + t * t * t * c.anchor1X
+                val y = u * u * u * c.anchor0Y + 3 * u * u * t * c.control0Y + 3 * u * t * t * c.control1Y + t * t * t * c.anchor1Y
+                reach = kotlin.math.max(reach, kotlin.math.hypot(x - cx, y - cy))
+            }
+        }
+    }
+    return 0.5f / reach
 }
 
 /** What each page reserves under its sheet for the bar until the bar has been measured. */
@@ -617,6 +663,7 @@ private fun MorphingBlob(
     pagerState: PagerState,
     heroHeightPx: () -> Float,
     restPolygons: List<RoundedPolygon>,
+    fits: List<Float>,
     poseMorphs: List<Morph?>,
     poses: List<BlobPose?>,
     color: (Int) -> Color,
@@ -635,8 +682,10 @@ private fun MorphingBlob(
                 val placeable = measurable.measure(Constraints.fixed(side, side))
                 layout(constraints.maxWidth, area.toInt().coerceAtLeast(0)) {
                     placeable.placeWithLayer((constraints.maxWidth - side) / 2, ((area - side) / 2).toInt()) {
-                        // Too small to be a shape worth showing: fade it out
-                        alpha = ((side.toDp() - 80.dp) / 40.dp).coerceIn(0f, 1f)
+                        // Too small to be a shape worth showing: fade it out. Without an offscreen
+                        // buffer, so a turned shape is never cut off at the box's edges
+                        alpha = blobAlpha(side.toDp())
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                 }
             }
@@ -645,6 +694,9 @@ private fun MorphingBlob(
                 val index = floor(position).toInt().coerceAtMost(PAGE_COUNT - 2)
                 val fraction = position - index
                 rotationZ = turn(index) + (turn(index + 1) - turn(index)) * fraction
+                val scale = fits[index] + (fits[index + 1] - fits[index]) * fraction
+                scaleX = scale
+                scaleY = scale
             }
             .drawBehind {
                 val position = pagerState.position()
