@@ -37,6 +37,19 @@ fun MorphingShape(
     modifier: Modifier = Modifier,
     turnDegrees: Float = 60f,
     content: @Composable BoxScope.() -> Unit = {}
+) = MorphingShape(shape = shape, color = { color }, modifier = modifier, turnDegrees = turnDegrees, content = content)
+
+/**
+ * [MorphingShape] with its fill read while drawing, so an animated [color] repaints the shape
+ * without recomposing it (or its [content]) every frame.
+ */
+@Composable
+fun MorphingShape(
+    shape: RoundedPolygon,
+    color: () -> Color,
+    modifier: Modifier = Modifier,
+    turnDegrees: Float = 60f,
+    content: @Composable BoxScope.() -> Unit = {}
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -70,7 +83,7 @@ fun MorphingShape(
                 .fillMaxSize()
                 .graphicsLayer { rotationZ = turn.value }
         ) {
-            drawMorph(morph, progress.value.coerceIn(0f, 1f), path, color)
+            drawMorph(morph, progress.value.coerceIn(0f, 1f), path, color())
         }
         content()
     }

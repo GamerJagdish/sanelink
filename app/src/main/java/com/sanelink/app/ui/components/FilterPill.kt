@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -48,7 +49,9 @@ fun FilterPill(
     onClick: () -> Unit,
     spoken: String,
     modifier: Modifier = Modifier,
-    monogram: String? = null
+    monogram: String? = null,
+    // Sharing a row equally with its siblings: the label centres and the side padding tightens
+    equalWidth: Boolean = false
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -99,8 +102,12 @@ fun FilterPill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (equalWidth) Arrangement.Center else Arrangement.Start,
             modifier = Modifier
-                .padding(start = if (monogram != null) 6.dp else 18.dp, end = if (count != null) 16.dp else 18.dp)
+                .padding(
+                    start = if (equalWidth) 8.dp else if (monogram != null) 6.dp else 18.dp,
+                    end = if (equalWidth) 8.dp else if (count != null) 16.dp else 18.dp
+                )
                 .clearAndSetSemantics { }
         ) {
             if (monogram != null) {

@@ -1,58 +1,166 @@
 package com.sanelink.app.ui.screens
 
-import com.sanelink.app.ui.components.LocalBottomBarHeight
-import com.sanelink.app.ui.components.PageOriginKeys
-import com.sanelink.app.ui.components.pageOrigin
-import com.sanelink.app.ui.components.ExpressiveConnectedButtonGroup
-import com.sanelink.app.core.history.RecentLinks
-import com.sanelink.app.ui.components.ExpressiveTactileButton
-import com.sanelink.app.util.performClickHaptic
+import kotlin.math.min
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
-import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.withoutVisualEffect
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.RoundedPolygon
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
-import com.sanelink.app.ui.components.ExpressiveLeadingBadge
-import com.sanelink.app.ui.components.ExpressiveSegmentedListItem
+import com.sanelink.app.core.history.RecentLinks
+import com.sanelink.app.service.ClipboardMonitor
+import com.sanelink.app.shizuku.ShizukuManager
+import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.ExpressiveSwitch
+import com.sanelink.app.ui.components.FilterPill
+import com.sanelink.app.ui.components.ListSheetCorner
+import com.sanelink.app.ui.components.ListSheetLead
+import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
+import com.sanelink.app.ui.components.MorphingShape
+import com.sanelink.app.ui.components.NotOff
+import com.sanelink.app.ui.components.PageOriginKeys
+import com.sanelink.app.ui.components.PressableSurface
+import com.sanelink.app.ui.components.RuleOuterCorner
+import com.sanelink.app.ui.components.RuleRowShell
+import com.sanelink.app.ui.components.ShapeBadge
+import com.sanelink.app.ui.components.SheetDialog
+import com.sanelink.app.ui.components.SheetOptionRow
+import com.sanelink.app.ui.components.SheetSectionHead
+import com.sanelink.app.ui.components.SquareAction
+import com.sanelink.app.ui.components.TrackerChip
+import com.sanelink.app.ui.components.expressiveSegmentShape
+import com.sanelink.app.ui.components.listSheet
+import com.sanelink.app.ui.components.pageOrigin
+import com.sanelink.app.ui.components.rememberOff
+import com.sanelink.app.ui.components.sheetTop
+import com.sanelink.app.ui.theme.DisplayFont
+import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.performClickHaptic
+import com.sanelink.app.util.performClickHapticIfEnabled
+import com.sanelink.app.util.performConfirmHapticIfEnabled
 import dev.chrisbanes.haze.hazeSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+/** The item that marks the raised sheet's top edge, and its position (after "auto" and "feel"). */
+private const val SHEET_TOP_KEY = "sheet-top"
+private const val SHEET_TOP_INDEX = 2
+
+private const val SOURCE_URL = "https://github.com/GamerJagdish/sanelink"
+
+/**
+ * Settings: a status capsule for Auto-Sanitize and a pair of feel tiles on the background,
+ * then a raised sheet of rows for your data (recent links, backup) and the app itself.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     onOpenAutoSanitize: () -> Unit,
@@ -64,12 +172,24 @@ fun SettingsScreen(
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
     val hazeState = LocalHazeState.current
-    val motionScheme = LocalMotionScheme.current
+    val scheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val bottomBar = LocalBottomBarHeight.current
 
-    var showAboutDialog by remember { mutableStateOf(false) }
+    // All null until loaded: no stamp morph or badge turn on the first value, no false "None saved yet"
+    val hapticEnabled by app.preferences.hapticFeedbackEnabled.collectAsState(initial = null)
+    val toastEnabled by app.preferences.showToastEnabled.collectAsState(initial = null)
+    val limit by app.preferences.historyLimit.collectAsState(initial = null)
+    val savedFlow = remember(app) { app.preferences.recentLinks.map { it.size } }
+    val saved by savedFlow.collectAsState(initial = null)
+    val summary = rememberAutoSanitizeSummary()
 
-    val hapticEnabled by app.preferences.hapticFeedbackEnabled.collectAsState(initial = true)
-    val toastEnabled by app.preferences.showToastEnabled.collectAsState(initial = true)
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    // A lower limit that would delete saved links, waiting for a yes
+    var pendingLimit by remember { mutableStateOf<Int?>(null) }
 
     val versionName = remember(context) {
         try {
@@ -88,452 +208,1239 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        // Group 1: System Background Protection (Material 3 Expressive Segmented Container)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "System",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-
-            AutoSanitizeSettingsEntry(
-                onClick = onOpenAutoSanitize,
-                modifier = Modifier.pageOrigin(
-                    PageOriginKeys.AUTO_SANITIZE,
-                    cornerRadius = 24.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
+    val onHaptic: (Boolean) -> Unit = { enabled ->
+        scope.launch { app.preferences.setHapticFeedback(enabled) }
+        // Straight away: the stored preference still says off, so the IfEnabled helper would stay silent
+        if (enabled) context.performClickHaptic()
+    }
+    val onToast: (Boolean) -> Unit = { enabled ->
+        scope.launch {
+            app.preferences.setShowToast(enabled)
+            context.performClickHapticIfEnabled()
         }
-
-        // Group 2: Preferences (Material 3 Expressive Segmented Container)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Preferences",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val onToggleHaptic: (Boolean) -> Unit = { enabled ->
-                    scope.launch { app.preferences.setHapticFeedback(enabled) }
-                    if (enabled) {
-                        context.performClickHaptic()
-                    }
-                }
-
-                // Haptic Feedback Row
-                ExpressiveSegmentedListItem(
-                    index = 0,
-                    count = 2,
-                    leading = {
-                        ExpressiveLeadingBadge(
-                            icon = painterResource(R.drawable.ic_vibration)
-                        )
-                    },
-                    headline = {
-                        Text(
-                            text = "Haptic feedback",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    supporting = {
-                        Text(
-                            text = "Vibrate when tracking parameters are stripped",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        ExpressiveSwitch(
-                            checked = hapticEnabled,
-                            onCheckedChange = onToggleHaptic
-                        )
-                    },
-                    onClick = {
-                        onToggleHaptic(!hapticEnabled)
-                    }
-                )
-
-                // Toast Notification Row
-                ExpressiveSegmentedListItem(
-                    index = 1,
-                    count = 2,
-                    leading = {
-                        ExpressiveLeadingBadge(
-                            icon = painterResource(R.drawable.ic_notifications)
-                        )
-                    },
-                    headline = {
-                        Text(
-                            text = "Toast notification",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    supporting = {
-                        Text(
-                            text = "Show on-screen alert when a link is cleaned",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    trailing = {
-                        ExpressiveSwitch(
-                            checked = toastEnabled,
-                            onCheckedChange = { scope.launch { app.preferences.setShowToast(it) } }
-                        )
-                    },
-                    onClick = {
-                        scope.launch { app.preferences.setShowToast(!toastEnabled) }
-                    }
-                )
+        // A real one, so turning it on shows what it does
+        if (enabled) Toast.makeText(context, "Toasts on", Toast.LENGTH_SHORT).show()
+    }
+    val onPickLimit: (Int) -> Unit = pick@{ new ->
+        val current = limit ?: RecentLinks.DEFAULT_LIMIT
+        // Until the log has loaded there's no telling what a lower limit would delete
+        val count = saved ?: return@pick
+        if (new == current) return@pick
+        if (linksLost(new, count) > 0) {
+            pendingLimit = new
+        } else {
+            scope.launch {
+                app.preferences.setHistoryLimit(new)
+                context.performClickHapticIfEnabled()
             }
         }
-
-        // Group 3: Your data (recent links, backup)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Your data",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                RecentLinksSettingRow(
-                    index = 0,
-                    count = 2,
-                    onOpen = onOpenRecentLinks,
-                    modifier = Modifier.pageOrigin(
-                        PageOriginKeys.SETTINGS_RECENT_LINKS,
-                        cornerRadius = 24.dp,
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    )
-                )
-                BackupSettingRow(index = 1, count = 2)
-            }
-        }
-
-        // Group 4: About & Info (Material 3 Expressive Segmented Container)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "About",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp)
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                // Welcome guide Row
-                ExpressiveSegmentedListItem(
-                    index = 0,
-                    count = 3,
-                    modifier = Modifier.pageOrigin(
-                        PageOriginKeys.SETTINGS_ONBOARDING,
-                        cornerRadius = 24.dp,
-                        color = MaterialTheme.colorScheme.surfaceContainer
-                    ),
-                    leading = {
-                        ExpressiveLeadingBadge(
-                            icon = painterResource(R.drawable.ic_auto_fix_high)
-                        )
-                    },
-                    headline = {
-                        Text(
-                            text = "Welcome guide",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_chevron_right),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = onOpenOnboarding
-                )
-
-                // About SaneLink Row
-                ExpressiveSegmentedListItem(
-                    index = 1,
-                    count = 3,
-                    leading = {
-                        ExpressiveLeadingBadge(
-                            icon = painterResource(R.drawable.ic_info)
-                        )
-                    },
-                    headline = {
-                        Text(
-                            text = "About SaneLink",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    trailing = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_chevron_right),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    onClick = { showAboutDialog = true }
-                )
-
-                // Version Row
-                ExpressiveSegmentedListItem(
-                    index = 2,
-                    count = 3,
-                    leading = {
-                        ExpressiveLeadingBadge(
-                            icon = painterResource(R.drawable.ic_code)
-                        )
-                    },
-                    headline = {
-                        Text(
-                            text = "Version",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    trailing = {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                        ) {
-                            Text(
-                                text = "v$versionName",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                )
-            }
-        }
-
-        // Ends above the docked nav bar
-        Spacer(modifier = Modifier.height(LocalBottomBarHeight.current + 24.dp))
     }
 
-    // About Popup Dialog
-    if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_info),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
+    val listState = rememberLazyListState()
+    val leadPx = with(density) { ListSheetLead.toPx() }
+    val cornerPx = with(density) { ListSheetCorner.toPx() }
+    val sheetTop: () -> Float? = remember(listState, leadPx, cornerPx) {
+        { listState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, leadPx, cornerPx) }
+    }
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
+    ) {
+        val overscroll = rememberOverscrollEffect()
+        LazyColumn(
+            state = listState,
+            // The stretch moves the painted sheet with the rows, so its curve never steps
+            overscrollEffect = overscroll?.withoutVisualEffect(),
+            contentPadding = PaddingValues(bottom = bottomBar + 24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                .listSheet(top = sheetTop, color = scheme.surfaceContainerHigh)
+        ) {
+            item(key = "auto", contentType = "auto") {
+                // Appears in its real state once known, instead of morphing out of a guess
+                key(summary != null) {
+                    AutoSanitizeCapsule(
+                        summary = summary ?: AutoSanitizeSummary(AutoSanitizeState.FULL, Detection.DIRECT, false),
+                        compact = compact,
+                        onOpen = onOpenAutoSanitize,
+                        modifier = Modifier
+                            .padding(horizontal = gutter)
+                            .padding(top = 4.dp)
+                    )
+                }
+            }
+            item(key = "feel", contentType = "feel") {
+                // Shows the stored values as they are once loaded (both default to on until then)
+                key(hapticEnabled != null && toastEnabled != null) {
+                    FeelPair(
+                        haptic = hapticEnabled ?: true,
+                        toast = toastEnabled ?: true,
+                        onHaptic = onHaptic,
+                        onToast = onToast,
+                        modifier = Modifier.padding(start = gutter, end = gutter, top = 12.dp, bottom = 20.dp)
+                    )
+                }
+            }
+            item(key = SHEET_TOP_KEY, contentType = "sheet-top") {
+                // The sheet's top edge; the list paints the sheet itself
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(ListSheetLead)
                 )
-            },
-            title = {
-                Text(
-                    text = "About SaneLink",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+            }
+            item(key = "head-data", contentType = "head") {
+                SheetSectionHead("Your data", first = true, gutter = gutter)
+            }
+            item(key = "recent", contentType = "recent") {
+                RecentLinksRow(
+                    limit = limit,
+                    saved = saved,
+                    compact = compact,
+                    onOpen = onOpenRecentLinks,
+                    onPick = onPickLimit,
+                    modifier = Modifier
+                        .padding(horizontal = gutter)
+                        .padding(bottom = 3.dp)
                 )
+            }
+            item(key = "backup", contentType = "backup") {
+                BackupSettingRow(index = 1, count = 2, compact = compact, modifier = Modifier.padding(horizontal = gutter))
+            }
+            item(key = "head-about", contentType = "head") {
+                SheetSectionHead("About", first = false, gutter = gutter)
+            }
+            item(key = "guide", contentType = "nav") {
+                NavRow(
+                    index = 0,
+                    count = 2,
+                    polygon = MaterialShapes.VerySunny,
+                    badge = scheme.secondaryContainer,
+                    onBadge = scheme.onSecondaryContainer,
+                    icon = R.drawable.ic_auto_fix_high,
+                    title = "Welcome guide",
+                    subline = null,
+                    compact = compact,
+                    onClickLabel = "Open guide",
+                    onClick = onOpenOnboarding,
+                    modifier = Modifier
+                        .padding(horizontal = gutter)
+                        .padding(bottom = 3.dp)
+                        // The guide grows out of the row (container transform)
+                        .pageOrigin(PageOriginKeys.SETTINGS_ONBOARDING, cornerRadius = RuleOuterCorner, color = scheme.surfaceBright)
+                )
+            }
+            item(key = "about", contentType = "nav") {
+                NavRow(
+                    index = 1,
+                    count = 2,
+                    polygon = MaterialShapes.Cookie12Sided,
+                    badge = scheme.primaryContainer,
+                    onBadge = scheme.onPrimaryContainer,
+                    icon = R.drawable.ic_sentiment_calm,
+                    title = "About SaneLink",
+                    subline = "v$versionName",
+                    compact = compact,
+                    onClickLabel = "Show details",
+                    onClick = { showAbout = true },
+                    modifier = Modifier.padding(horizontal = gutter)
+                )
+            }
+        }
+    }
+
+    pendingLimit?.let { newLimit ->
+        KeepGuardDialog(
+            newLimit = newLimit,
+            saved = saved ?: 0,
+            onConfirm = {
+                pendingLimit = null
+                scope.launch {
+                    app.preferences.setHistoryLimit(newLimit)
+                    context.performConfirmHapticIfEnabled()
+                }
             },
-            text = {
+            onDismiss = { pendingLimit = null }
+        )
+    }
+
+    if (showAbout) {
+        AboutSaneLinkDialog(onDismiss = { showAbout = false })
+    }
+}
+
+/** How many saved links going to [limit] would delete, out of [saved]. */
+private fun linksLost(limit: Int, saved: Int): Int = when (limit) {
+    RecentLinks.OFF -> saved
+    RecentLinks.UNLIMITED -> 0
+    else -> (saved - limit).coerceAtLeast(0)
+}
+
+// ---- Auto-Sanitize capsule ----------------------------------------------------------------
+
+/** How copies are detected right now, as far as the Settings line tells it. */
+private enum class Detection { DIRECT, SHIZUKU, ADB, COPY_BUTTONS }
+
+private data class AutoSanitizeSummary(val state: AutoSanitizeState, val method: Detection, val verified: Boolean)
+
+/**
+ * The live auto-sanitize state with how copies are detected; null until the toggle has loaded.
+ * The method only shows while cleaning works, so it follows the Auto-Sanitize page's order:
+ * direct below Android 10, then Shizuku, then the log access grant.
+ */
+@Composable
+private fun rememberAutoSanitizeSummary(): AutoSanitizeSummary? {
+    val state = rememberAutoSanitizeState()
+    val status by ClipboardMonitor.status.collectAsState()
+    val shizuku by ShizukuManager.state.collectAsState()
+    if (state == null) return null
+    val method = when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> Detection.DIRECT
+        status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> Detection.SHIZUKU
+        status.logAccessGranted && !status.logAccessDenied -> Detection.ADB
+        else -> Detection.COPY_BUTTONS
+    }
+    return AutoSanitizeSummary(state, method, status.logStreamVerified)
+}
+
+/** The words of the capsule's line: what only Settings tells, never the dashboard's sentences. */
+private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (summary.state) {
+    AutoSanitizeState.FULL -> buildList {
+        add("Every copy")
+        when (summary.method) {
+            Detection.SHIZUKU -> add("Shizuku")
+            Detection.ADB -> add("log access")
+            Detection.DIRECT, Detection.COPY_BUTTONS -> Unit
+        }
+        if (summary.verified && (summary.method == Detection.SHIZUKU || summary.method == Detection.ADB)) add("verified")
+    }
+    AutoSanitizeState.PARTIAL -> listOf("Copy buttons only")
+    AutoSanitizeState.NEEDS_SETUP -> listOf("Accessibility service off")
+    AutoSanitizeState.PAUSED -> listOf("Paused")
+}
+
+/** Container, content, shape and icon colors per state: calm, inverse when a step is needed, grey when paused. */
+private class CapsulePalette(val container: Color, val content: Color, val shape: Color, val icon: Color)
+
+@Composable
+private fun capsulePalette(state: AutoSanitizeState): CapsulePalette {
+    val scheme = MaterialTheme.colorScheme
+    return when (state) {
+        AutoSanitizeState.FULL, AutoSanitizeState.PARTIAL ->
+            CapsulePalette(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary, scheme.onPrimary)
+        AutoSanitizeState.NEEDS_SETUP ->
+            CapsulePalette(scheme.inverseSurface, scheme.inverseOnSurface, scheme.inversePrimary, scheme.inverseSurface)
+        AutoSanitizeState.PAUSED ->
+            CapsulePalette(scheme.surfaceContainerHigh, scheme.onSurface, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
+    }
+}
+
+/** The dashboard hero's four status shapes, so both places read as one status. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun statusShape(state: AutoSanitizeState): RoundedPolygon = when (state) {
+    AutoSanitizeState.FULL -> MaterialShapes.Cookie12Sided
+    AutoSanitizeState.PARTIAL -> MaterialShapes.Cookie9Sided
+    AutoSanitizeState.NEEDS_SETUP -> MaterialShapes.Sunny
+    AutoSanitizeState.PAUSED -> MaterialShapes.Boom
+}
+
+/**
+ * Auto-Sanitize as a status capsule: the hero's morphing status shape, the name and how copies
+ * are detected. Tap opens its page, which grows out of the capsule. No switch: the dashboard
+ * hero owns turning it on and off.
+ */
+@Composable
+private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val fontScale = LocalDensity.current.fontScale
+    val state = summary.state
+    val palette = capsulePalette(state)
+    val container = animateColorAsState(palette.container, motion.defaultColorEffects, label = "capsuleContainer")
+    val content = animateColorAsState(palette.content, motion.defaultColorEffects, label = "capsuleContent")
+    val shapeColor = animateColorAsState(palette.shape, motion.defaultColorEffects, label = "capsuleShape")
+    val iconColor = animateColorAsState(palette.icon, motion.defaultColorEffects, label = "capsuleIcon")
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val corner = animateDpAsState(if (pressed) 24.dp else 32.dp, motion.fastSpatialSpec(), label = "capsuleCorner")
+    val scale = animateFloatAsState(if (pressed) 0.98f else 1f, motion.fastSpatial, label = "capsuleScale")
+    val words = remember(summary) { capsuleWords(summary) }
+    val spoken = words.joinToString(", ")
+    val needsSetup = state == AutoSanitizeState.NEEDS_SETUP
+    val paused = state == AutoSanitizeState.PAUSED
+    val outlineColor = scheme.outlineVariant.copy(alpha = 0.35f)
+
+    // The corners, fill and edge are all read while drawing, so a press or a state change
+    // repaints the capsule without recomposing it every frame
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 88.dp)
+            // Its page grows out of the capsule (container transform). It takes the target color,
+            // so the crossing tones don't recompose the capsule
+            .pageOrigin(PageOriginKeys.AUTO_SANITIZE, cornerRadius = 32.dp, color = palette.container)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                shape = RoundedCornerShape(corner.value)
+                clip = true
+            }
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = "Auto-Sanitize"
+                stateDescription = spoken
+                onClick(label = "Open setup") { onOpen(); true }
+            }
+            .drawBehind {
+                drawRect(container.value)
+                if (paused) {
+                    // A hairline while paused, so the grey capsule keeps an edge: the clip keeps
+                    // the inner half of a 2dp stroke
+                    drawOutline(
+                        outline = RoundedCornerShape(corner.value).createOutline(size, layoutDirection, this),
+                        color = outlineColor,
+                        style = Stroke(2.dp.toPx())
+                    )
+                }
+            }
+            .clickable(interactionSource = interaction, indication = ripple(), onClick = onOpen)
+    ) {
+        val titleCap = min(fontScale, 1.3f) / fontScale
+        // The title: one line, capped at 1.3x, stepping down rather than breaking mid-word
+        val capsuleTitle: @Composable () -> Unit = {
+            BasicText(
+                text = "Auto-Sanitize",
+                style = TextStyle(
+                    fontFamily = DisplayFont,
+                    fontWeight = FontWeight(900),
+                    fontSize = (22f * titleCap).sp,
+                    lineHeight = (26f / 22f).em,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = { content.value },
+                softWrap = false,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = (22f * titleCap).sp)
+            )
+        }
+        // Swaps only when the words do; each line keeps its own state's color while it fades
+        val capsuleStatus: @Composable () -> Unit = {
+            AnimatedContent(
+                targetState = state to words,
+                transitionSpec = { motion.fadeThrough(reducedMotion) },
+                label = "capsuleLine"
+            ) { (lineState, lineWords) ->
+                val lineColor = capsulePalette(lineState).content
+                val line = remember(lineWords, lineColor) { capsuleLine(lineWords, lineColor) }
+                Text(text = line, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (fontScale > 1.3f) {
+            // Large text: the shape and the way in share the top row; the words get the full width
+            Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MorphingShape(
+                        shape = statusShape(state),
+                        color = { shapeColor.value },
+                        modifier = Modifier.size(48.dp),
+                        turnDegrees = 60f
+                    ) {
+                        DrawnIcon(
+                            painter = painterResource(R.drawable.ic_shield),
+                            tint = { iconColor.value },
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .drawBehind { drawCircle(content.value.copy(alpha = 0.12f)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DrawnIcon(
+                            painter = painterResource(R.drawable.ic_chevron_right),
+                            tint = { content.value },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                capsuleTitle()
+                Spacer(Modifier.height(2.dp))
+                capsuleStatus()
+                AnimatedVisibility(
+                    visible = needsSetup,
+                    enter = motion.expandIn(reducedMotion),
+                    exit = motion.collapseOut(reducedMotion)
+                ) {
+                    SetUpPill(container = container, content = content, modifier = Modifier.padding(top = 12.dp))
+                }
+            }
+        } else Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)
+        ) {
+            MorphingShape(
+                shape = statusShape(state),
+                color = { shapeColor.value },
+                modifier = Modifier.size(if (compact) 48.dp else 56.dp),
+                turnDegrees = 60f
+            ) {
+                DrawnIcon(
+                    painter = painterResource(R.drawable.ic_shield),
+                    tint = { iconColor.value },
+                    modifier = Modifier.size(if (compact) 22.dp else 26.dp)
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                capsuleTitle()
+                Spacer(Modifier.height(2.dp))
+                capsuleStatus()
+                if (compact) {
+                    // Large text: the step moves under the line, where it has the width
+                    AnimatedVisibility(
+                        visible = needsSetup,
+                        enter = motion.expandIn(reducedMotion),
+                        exit = motion.collapseOut(reducedMotion)
+                    ) {
+                        SetUpPill(container = container, content = content, modifier = Modifier.padding(top = 12.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            AnimatedContent(
+                targetState = needsSetup && !compact,
+                transitionSpec = { motion.fadeThrough(reducedMotion) },
+                contentAlignment = Alignment.Center,
+                label = "capsuleTrailing"
+            ) { pill ->
+                if (pill) {
+                    SetUpPill(container = container, content = content)
+                } else {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .drawBehind { drawCircle(content.value.copy(alpha = 0.12f)) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DrawnIcon(
+                            painter = painterResource(R.drawable.ic_chevron_right),
+                            tint = { content.value },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The capsule's line: the first word strong, the rest a shade quieter. */
+private fun capsuleLine(words: List<String>, color: Color): AnnotatedString = buildAnnotatedString {
+    words.forEachIndexed { i, word ->
+        if (i == 0) {
+            withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(word) }
+        } else {
+            withStyle(SpanStyle(color = color.copy(alpha = 0.8f))) { append(" · $word") }
+        }
+    }
+}
+
+/**
+ * "Set up", in the capsule's colors swapped. Not a target of its own: the capsule takes the tap.
+ * Both colors are read while drawing, so the capsule's crossing tones don't recompose it.
+ */
+@Composable
+private fun SetUpPill(container: State<Color>, content: State<Color>, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .drawBehind {
+                val radius = 20.dp.toPx().coerceAtMost(size.minDimension / 2)
+                drawRoundRect(content.value, cornerRadius = CornerRadius(radius))
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        BasicText("Set up", style = style, color = { container.value })
+    }
+}
+
+/**
+ * An icon tinted while drawing rather than while composing, for icons whose tint animates: the
+ * painter is drawn through a tint filter built from [tint] on each frame.
+ */
+@Composable
+private fun DrawnIcon(painter: Painter, tint: () -> Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .clearAndSetSemantics { }
+            .drawBehind { with(painter) { draw(size, colorFilter = ColorFilter.tint(tint())) } }
+    )
+}
+
+// ---- Feel pair ----------------------------------------------------------------------------
+
+/** Which corners of a feel tile face outward (32dp) rather than the seam (10dp). */
+private class TileCorners(val topStart: Boolean, val topEnd: Boolean, val bottomEnd: Boolean, val bottomStart: Boolean)
+
+/**
+ * A feel tile's title as it's set: one word per line ("Toast notification" becomes
+ * "Toast\nnotification"), so a long word shrinks to fit rather than breaking mid-word.
+ */
+internal fun feelTitleLines(title: String): String =
+    title.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("\n")
+
+/**
+ * Haptic feedback | Toast notification as a joined pair of toggle tiles, built like the
+ * dashboard totals: a shape stamp bleeds off each outer corner, takes the setting's own shape
+ * when on and sinks to a grey circle when off. Narrow screens and large text stack them.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FeelPair(
+    haptic: Boolean,
+    toast: Boolean,
+    onHaptic: (Boolean) -> Unit,
+    onToast: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val fullWidth = maxWidth
+        val tileWidth = (fullWidth - 6.dp) / 2
+        val stacked = tileWidth < 140.dp || fontScale >= 1.5f
+        val hapticTile: @Composable (Modifier, TileCorners, Dp) -> Unit = { m, corners, width ->
+            FeelTile(
+                title = "Haptic feedback",
+                icon = R.drawable.ic_vibration,
+                on = haptic,
+                onShape = MaterialShapes.SoftBoom,
+                container = scheme.primaryContainer,
+                onContainer = scheme.onPrimaryContainer,
+                stamp = scheme.primary,
+                onStamp = scheme.onPrimary,
+                corners = corners,
+                stampAtStart = true,
+                stacked = stacked,
+                tileWidth = width,
+                wiggle = true,
+                onToggle = onHaptic,
+                modifier = m
+            )
+        }
+        val toastTile: @Composable (Modifier, TileCorners, Dp) -> Unit = { m, corners, width ->
+            FeelTile(
+                title = "Toast notification",
+                icon = R.drawable.ic_notifications,
+                on = toast,
+                onShape = MaterialShapes.Bun,
+                // Tertiary: the toast reports trackers removed, the trackers' color everywhere
+                // else; secondary is too muted on some wallpapers to read as switched on
+                container = scheme.tertiaryContainer,
+                onContainer = scheme.onTertiaryContainer,
+                stamp = scheme.tertiary,
+                onStamp = scheme.onTertiary,
+                corners = corners,
+                stampAtStart = stacked,
+                stacked = stacked,
+                tileWidth = width,
+                wiggle = false,
+                onToggle = onToast,
+                modifier = m
+            )
+        }
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                hapticTile(Modifier.fillMaxWidth(), TileCorners(true, true, false, false), fullWidth)
+                toastTile(Modifier.fillMaxWidth(), TileCorners(false, false, true, true), fullWidth)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                hapticTile(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    TileCorners(topStart = true, topEnd = false, bottomEnd = false, bottomStart = true),
+                    tileWidth
+                )
+                toastTile(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    TileCorners(topStart = false, topEnd = true, bottomEnd = true, bottomStart = false),
+                    tileWidth
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One feel tile: the whole tile is the switch. On, it fills with its color and the stamp takes
+ * [onShape]; off, it sinks to the surface and the stamp morphs back to a circle. All the tones
+ * are read while drawing, so a toggle doesn't recompose the text every frame.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FeelTile(
+    title: String,
+    @DrawableRes icon: Int,
+    on: Boolean,
+    onShape: RoundedPolygon,
+    container: Color,
+    onContainer: Color,
+    stamp: Color,
+    onStamp: Color,
+    corners: TileCorners,
+    stampAtStart: Boolean,
+    stacked: Boolean,
+    tileWidth: Dp,
+    wiggle: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val fontScale = LocalDensity.current.fontScale
+    val off = animateFloatAsState(if (on) 0f else 1f, motion.defaultEffects, label = "feelOff")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale = animateFloatAsState(if (pressed) 0.97f else 1f, motion.fastSpatial, label = "feelScale")
+    val outer = animateDpAsState(if (pressed) 26.dp else 32.dp, motion.fastSpatialSpec(), label = "feelOuter")
+    val inner = animateDpAsState(if (pressed) 16.dp else 10.dp, motion.fastSpatialSpec(), label = "feelInner")
+    val stampColor = animateColorAsState(if (on) stamp else scheme.surfaceContainerHighest, motion.defaultColorEffects, label = "feelStamp")
+    val stampIcon = animateColorAsState(if (on) onStamp else scheme.onSurfaceVariant, motion.defaultColorEffects, label = "feelStampIcon")
+    val offContainer = scheme.surfaceContainerHigh
+    val outlineColor = scheme.outlineVariant
+    val offTitle = scheme.onSurface
+
+    // The buzz shows: a quick wiggle as it turns on (never on first show)
+    val wiggleTurn = remember { Animatable(0f) }
+    var firstRun by remember { mutableStateOf(true) }
+    LaunchedEffect(on) {
+        if (firstRun) {
+            firstRun = false
+            return@LaunchedEffect
+        }
+        if (!wiggle || !on || reducedMotion) return@LaunchedEffect
+        wiggleTurn.animateTo(12f, motion.fastSpatial)
+        wiggleTurn.animateTo(-8f, motion.fastSpatial)
+        wiggleTurn.animateTo(0f, motion.fastSpatial)
+    }
+
+    fun shapeNow(): RoundedCornerShape {
+        fun c(isOuter: Boolean) = if (isOuter) outer.value else inner.value
+        return RoundedCornerShape(c(corners.topStart), c(corners.topEnd), c(corners.bottomEnd), c(corners.bottomStart))
+    }
+
+    val stampSize = if (stacked) 72.dp else (tileWidth * 0.5f).coerceIn(72.dp, 88.dp)
+    val bleed = if (stacked) 16.dp else stampSize * 0.22f
+
+    Box(
+        modifier = modifier
+            .heightIn(min = if (stacked) 88.dp else 132.dp)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                shape = shapeNow()
+                clip = true
+            }
+            .drawBehind {
+                drawRect(lerp(container, offContainer, off.value))
+                if (off.value > 0f) {
+                    // A hairline while off, so the grey tile keeps an edge on the background: the
+                    // clip keeps the inner half of a 2dp stroke
+                    drawOutline(
+                        outline = shapeNow().createOutline(size, layoutDirection, this),
+                        color = outlineColor.copy(alpha = 0.35f * off.value),
+                        style = Stroke(2.dp.toPx())
+                    )
+                }
+            }
+            .toggleable(value = on, interactionSource = interaction, indication = ripple(), role = Role.Switch, onValueChange = onToggle)
+            .semantics { contentDescription = title }
+    ) {
+        Box(
+            Modifier
+                .align(if (stampAtStart) Alignment.TopStart else Alignment.TopEnd)
+                .offset(x = if (stampAtStart) -bleed else bleed, y = -bleed)
+                .size(stampSize)
+                .graphicsLayer { rotationZ = wiggleTurn.value }
+        ) {
+            MorphingShape(
+                shape = if (on) onShape else MaterialShapes.Circle,
+                color = { stampColor.value },
+                modifier = Modifier.matchParentSize(),
+                turnDegrees = 45f
+            ) {
+                DrawnIcon(
+                    painter = painterResource(icon),
+                    tint = { stampIcon.value },
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        val switch: @Composable (Modifier) -> Unit = { m ->
+            ExpressiveSwitch(
+                checked = on,
+                onCheckedChange = null,
+                filledContainer = if (on) container to onContainer else null,
+                modifier = m.clearAndSetSemantics { }
+            )
+        }
+
+        // Capped at 1.3x like the other display heads, so large text grows it without crowding
+        val titleCap = min(fontScale, 1.3f) / fontScale
+        val titleStyle = TextStyle(
+            fontFamily = DisplayFont,
+            fontWeight = FontWeight(900),
+            fontSize = (22f * titleCap).sp,
+            // In em so the lines tighten with the text when autoSize steps it down
+            lineHeight = (26f / 22f).em,
+            letterSpacing = (-0.5).sp
+        )
+        // One word per line and no soft wrapping: a word too wide for the tile overflows, so
+        // autoSize steps the size down instead of the line breaker splitting it mid-word
+        val shownTitle = remember(title) { feelTitleLines(title) }
+        val titleText: @Composable (Modifier) -> Unit = { m ->
+            BasicText(
+                text = shownTitle,
+                style = titleStyle,
+                color = { lerp(onContainer, offTitle, off.value) },
+                softWrap = false,
+                maxLines = 2,
+                // Not Ellipsis: with soft wrap off, Ellipsis caps the text at one line. autoSize
+                // already shrinks a word that doesn't fit, so nothing is cut at the sizes it allows
+                overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = (22f * titleCap).sp),
+                modifier = m.clearAndSetSemantics { }
+            )
+        }
+        if (stacked && fontScale > 1.3f) {
+            // Large text: the switch rides the stamp's row and the title takes the tile's whole
+            // width below them, so no word is squeezed beside the stamp
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 16.dp)
+            ) {
+                Row {
+                    Spacer(Modifier.weight(1f))
+                    switch(Modifier)
+                }
+                Spacer(Modifier.height(16.dp))
+                titleText(Modifier.fillMaxWidth())
+            }
+        } else if (stacked) {
+            // The switch sits in line after the title, so the title takes all the width the
+            // stamp and switch leave
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth()
+                    .padding(start = 68.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)
+            ) {
+                titleText(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                switch(Modifier)
+            }
+        } else {
+            switch(
+                Modifier
+                    .align(if (stampAtStart) Alignment.TopEnd else Alignment.TopStart)
+                    .padding(14.dp)
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(18.dp)
+            ) {
+                // The title starts below the stamp's visible edge and sits at the bottom
+                Spacer(Modifier.height(stampSize * 0.78f + 6.dp))
+                Spacer(Modifier.weight(1f))
+                titleText(Modifier)
+            }
+        }
+    }
+}
+
+// ---- Recent links -------------------------------------------------------------------------
+
+/**
+ * Recent links: a header that opens the log, and under it (siblings, not inside the header's
+ * target) the Keep pills. Off, the row sinks toward the sheet and its badge greys; the badge
+ * turns a leaf forward when the limit goes up and back when it goes down.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun RecentLinksRow(
+    limit: Int?,
+    saved: Int?,
+    compact: Boolean,
+    onOpen: () -> Unit,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val fontScale = LocalDensity.current.fontScale
+    val shown = limit ?: RecentLinks.DEFAULT_LIMIT
+    val isOff = shown == RecentLinks.OFF
+    val off = rememberOff(!isOff)
+    val interaction = remember { MutableInteractionSource() }
+
+    val turn = remember { Animatable(0f) }
+    var lastLimit by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(limit) {
+        val previous = lastLimit
+        lastLimit = limit
+        if (previous == null || limit == null || previous == limit || reducedMotion) return@LaunchedEffect
+        fun rank(v: Int) = if (v == RecentLinks.UNLIMITED) Int.MAX_VALUE else v
+        val step = if (rank(limit) > rank(previous)) 90f else -90f
+        turn.animateTo(turn.targetValue + step, motion.defaultSpatial)
+    }
+
+    val showCount = saved != null && !isOff
+    val spoken = when {
+        isOff -> "Recent links, off"
+        saved == null -> "Recent links"
+        saved == 0 -> "Recent links, none saved yet"
+        else -> "Recent links, $saved saved"
+    }
+    val side = if (compact) 12.dp else 16.dp
+
+    RuleRowShell(
+        index = 0,
+        count = 2,
+        off = off,
+        interaction = interaction,
+        action = Modifier,
+        // The log grows out of the whole row (container transform)
+        modifier = modifier.pageOrigin(PageOriginKeys.SETTINGS_RECENT_LINKS, cornerRadius = RuleOuterCorner, color = scheme.surfaceBright)
+    ) {
+        Column(Modifier.weight(1f)) {
+            // Shares the shell's interaction, so the whole row squashes while it's pressed
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(interaction, ripple(), role = Role.Button, onClickLabel = "Open recent links", onClick = onOpen)
+                    .semantics { contentDescription = spoken }
+                    .padding(start = side, end = 12.dp, top = if (compact) 12.dp else 14.dp, bottom = 8.dp)
+            ) {
+                ShapeBadge(
+                    polygon = MaterialShapes.Clover4Leaf,
+                    container = scheme.secondaryContainer,
+                    content = scheme.onSecondaryContainer,
+                    icon = R.drawable.ic_history,
+                    size = if (compact) 40.dp else 48.dp,
+                    turn = { turn.value },
+                    muted = { off.value }
+                )
+                Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Modifier
+                        .weight(1f)
+                        .graphicsLayer { alpha = 1f - 0.4f * off.value }
+                        .clearAndSetSemantics { }
                 ) {
                     Text(
-                        text = "A privacy-first, 100% offline link sanitizer for Android. Strips tracking parameters, referral tokens, and surveillance redirects completely on-device.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Recent links",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                        maxLines = if (compact) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Developer",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "GamerJagdish",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "License",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "MIT License",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Rule Catalog",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "ClearURLs Ruleset",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    ExpressiveTactileButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/GamerJagdish/sanelink"))
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_code),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
+                    if (showCount) {
+                        val n = saved
                         Text(
-                            text = "Source Code on GitHub",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Icon(
-                            painter = painterResource(R.drawable.ic_open_in_new),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            text = if (n == 0) "None saved yet" else "$n saved",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (n == 0) FontWeight.Normal else FontWeight.SemiBold,
+                            color = if (n == 0) scheme.onSurfaceVariant else scheme.secondary
                         )
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showAboutDialog = false }
-                ) {
-                    Text("Close")
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = "Keep",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = side, bottom = 6.dp)
+                    .clearAndSetSemantics { }
+            )
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = side, end = side, bottom = if (compact) 12.dp else 14.dp)
+            ) {
+                val equal = (maxWidth - 24.dp) / 5 >= 44.dp && fontScale <= 1.3f
+                val pill: @Composable (Int, Modifier) -> Unit = { choice, m ->
+                    FilterPill(
+                        label = keepLabel(choice),
+                        count = null,
+                        selected = choice == shown,
+                        onClick = { onPick(choice) },
+                        spoken = keepSpoken(choice),
+                        modifier = m,
+                        equalWidth = equal
+                    )
                 }
-            },
-            shape = RoundedCornerShape(32.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                if (equal) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup()
+                    ) {
+                        RecentLinks.LIMIT_CHOICES.forEach { choice -> pill(choice, Modifier.weight(1f)) }
+                    }
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.selectableGroup()
+                    ) {
+                        RecentLinks.LIMIT_CHOICES.forEach { choice -> pill(choice, Modifier) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun keepLabel(choice: Int): String = when (choice) {
+    RecentLinks.OFF -> "Off"
+    RecentLinks.UNLIMITED -> "All"
+    else -> choice.toString()
+}
+
+private fun keepSpoken(choice: Int): String = when (choice) {
+    RecentLinks.OFF -> "Keep none"
+    RecentLinks.UNLIMITED -> "Keep all"
+    else -> "Keep the last $choice"
+}
+
+/** Asks before a lower limit (or Off) deletes saved links; Cancel keeps the old limit. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun KeepGuardDialog(newLimit: Int, saved: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val stopping = newLimit == RecentLinks.OFF
+    val lost = linksLost(newLimit, saved)
+    SheetDialog(
+        title = if (stopping) "Stop saving links?" else "Keep only the last $newLimit?",
+        onDismiss = onDismiss,
+        body = when {
+            stopping && saved == 1 -> "The saved link will be deleted."
+            stopping -> "All $saved saved links will be deleted."
+            lost == 1 -> "1 older link will be deleted."
+            else -> "$lost older links will be deleted."
+        },
+        footer = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    ) {
+        SheetOptionRow(
+            index = 0,
+            count = 1,
+            polygon = MaterialShapes.Slanted,
+            badge = scheme.errorContainer,
+            onBadge = scheme.onErrorContainer,
+            icon = R.drawable.ic_delete,
+            title = if (stopping) "Delete and stop saving" else "Delete older links",
+            line = null,
+            titleColor = scheme.error,
+            onClick = onConfirm
         )
     }
 }
 
-/** Recent links log: how many to keep (Off / 10 / 20 / 50 / All), and a way to open it. */
+// ---- Rows that open something -------------------------------------------------------------
+
+/** A sheet row that opens a page or a dialog: badge, title, optional line and a chevron. */
 @Composable
-private fun RecentLinksSettingRow(index: Int, count: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val app = SaneLinkApp.instance
-    val scope = rememberCoroutineScope()
-    val limit by app.preferences.historyLimit.collectAsState(initial = RecentLinks.DEFAULT_LIMIT)
-    val choices = RecentLinks.LIMIT_CHOICES
-    val labels = choices.map {
-        when (it) {
-            RecentLinks.OFF -> "Off"
-            RecentLinks.UNLIMITED -> "All"
-            else -> it.toString()
-        }
-    }
-    ExpressiveSegmentedListItem(
-        modifier = modifier,
+private fun NavRow(
+    index: Int,
+    count: Int,
+    polygon: RoundedPolygon,
+    badge: Color,
+    onBadge: Color,
+    @DrawableRes icon: Int,
+    title: String,
+    subline: String?,
+    compact: Boolean,
+    onClickLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    RuleRowShell(
         index = index,
         count = count,
-        leading = { ExpressiveLeadingBadge(icon = painterResource(R.drawable.ic_history)) },
-        headline = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        off = NotOff,
+        interaction = interaction,
+        action = Modifier
+            .clickable(interaction, ripple(), role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 12.dp else 14.dp),
+        modifier = modifier
+    ) {
+        ShapeBadge(polygon, badge, onBadge, icon, if (compact) 40.dp else 48.dp)
+        Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = if (compact) 2 else 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subline != null) {
                 Text(
-                    text = "Recent links",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_right),
-                    contentDescription = "Open recent links",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    text = subline,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansCode),
+                    color = scheme.onSurfaceVariant
                 )
             }
-        },
-        supporting = {
-            Column {
-                Text(
-                    text = if (limit == RecentLinks.OFF) {
-                        "Off. Cleaned links aren't saved."
-                    } else {
-                        "Saved only on this phone, to copy a link again or get its original back."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                ExpressiveConnectedButtonGroup(
-                    options = labels,
-                    selectedIndex = choices.indexOf(limit).coerceAtLeast(0),
-                    onSelect = { i -> scope.launch { app.preferences.setHistoryLimit(choices[i]) } },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        onClick = onOpen
+        }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+// ---- About --------------------------------------------------------------------------------
+
+/**
+ * About SaneLink as a sheet dialog: a mark that morphs from an upset Boom to a calm cookie
+ * ("insane to sane", tap to see it again), the wordmark, what it never does as struck
+ * trackers, three facts and the source code.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val fontScale = LocalDensity.current.fontScale
+
+    var sane by remember { mutableStateOf(reducedMotion) }
+    // Lets the dialog window settle before the morph runs
+    LaunchedEffect(Unit) {
+        if (!sane) {
+            delay(180)
+            sane = true
+        }
+    }
+    var replay by remember { mutableStateOf<Job?>(null) }
+    val markColor by animateColorAsState(
+        if (sane) scheme.primaryContainer else scheme.surfaceContainerHighest, motion.defaultColorEffects, label = "aboutMark"
     )
+
+    val openSource = {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            // No browser: nothing to open it with
+        }
+    }
+
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(ListSheetCorner), color = scheme.surfaceContainerHigh) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp)
+            ) {
+                MorphingShape(
+                    shape = if (sane) MaterialShapes.Cookie12Sided else MaterialShapes.Boom,
+                    color = { markColor },
+                    turnDegrees = 60f,
+                    modifier = Modifier
+                        .size(if (fontScale > 1.3f) 80.dp else 96.dp)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            scope.launch { context.performClickHapticIfEnabled() }
+                            replay?.cancel()
+                            replay = scope.launch {
+                                sane = false
+                                delay(400)
+                                sane = true
+                            }
+                        }
+                        .clearAndSetSemantics { }
+                ) {
+                    AnimatedContent(
+                        targetState = sane,
+                        transitionSpec = { motion.fadeThrough(reducedMotion) },
+                        label = "aboutFace"
+                    ) { calm ->
+                        Icon(
+                            painter = painterResource(if (calm) R.drawable.ic_sentiment_calm else R.drawable.ic_sentiment_extremely_dissatisfied),
+                            contentDescription = null,
+                            tint = if (calm) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                AutoFitTitleText(
+                    text = "SaneLink",
+                    targetFontSize = 34.sp,
+                    minFontSize = 20.sp,
+                    color = scheme.onSurface,
+                    autoScroll = false,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Cleans trackers out of links, on your phone.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(16.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics { contentDescription = "No analytics, telemetry, ads or accounts" }
+                ) {
+                    listOf("analytics", "telemetry", "ads", "accounts").forEach { TrackerChip(it) }
+                }
+                Spacer(Modifier.height(20.dp))
+                val facts = listOf("Made by" to "GamerJagdish", "License" to "MIT", "Rules from" to "ClearURLs")
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    facts.forEachIndexed { i, (label, value) ->
+                        Surface(
+                            shape = expressiveSegmentShape(i, facts.size, 6.dp, RuleOuterCorner),
+                            color = scheme.surfaceBright,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clearAndSetSemantics { contentDescription = "$label $value" }
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 12.dp)
+                                )
+                                Text(
+                                    text = value,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = scheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                val sourceButton: @Composable (Modifier) -> Unit = { m ->
+                    PressableSurface(
+                        onClick = openSource,
+                        color = scheme.primary,
+                        contentColor = scheme.onPrimary,
+                        restingCorner = 28,
+                        modifier = m
+                            .heightIn(min = 56.dp)
+                            .clearAndSetSemantics {
+                                role = Role.Button
+                                contentDescription = "Source code on GitHub"
+                                onClick(label = "Open in browser") { openSource(); true }
+                            }
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Icon(painterResource(R.drawable.ic_code), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Source code on GitHub",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                val close: @Composable () -> Unit = {
+                    SquareAction(
+                        iconRes = R.drawable.ic_close,
+                        description = "Close",
+                        container = scheme.surfaceContainerHighest,
+                        content = scheme.onSurfaceVariant,
+                        onClick = onDismiss
+                    )
+                }
+                if (fontScale >= 1.6f) {
+                    sourceButton(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { close() }
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                    ) {
+                        sourceButton(Modifier.weight(1f))
+                        close()
+                    }
+                }
+            }
+        }
+    }
 }
