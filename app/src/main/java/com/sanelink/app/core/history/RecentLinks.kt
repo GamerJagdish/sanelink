@@ -1,5 +1,7 @@
 package com.sanelink.app.core.history
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /** Where a cleaned link came from. */
@@ -12,14 +14,22 @@ enum class CleanSource(val label: String) {
     OPENED("Opened")
 }
 
-/** One cleaned link, kept only on this device. */
+/**
+ * One cleaned link, kept only on this device.
+ *
+ * [id] and [timestamp] are always written: their defaults change on every call, so a link
+ * saved in the same millisecond it was made would otherwise lose its time.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class RecentLink(
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val id: String = java.util.UUID.randomUUID().toString(),
     val original: String,
     val clean: String,
     val removed: List<String> = emptyList(),
     val source: CleanSource,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val timestamp: Long = System.currentTimeMillis()
 )
 
