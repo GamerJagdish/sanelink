@@ -1,6 +1,8 @@
 package com.sanelink.app.ui.components
 
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.semantics.onClick
@@ -125,11 +127,27 @@ private val MonogramShapes = listOf(
     MaterialShapes.Arch to 0f
 )
 
-private val MonogramFont = googleSansFlex(weight = 900, width = 110f, roundness = 100f, opticalSize = 24f)
+internal val MonogramFont = googleSansFlex(weight = 900, width = 110f, roundness = 100f, opticalSize = 24f)
 
 /** How far [domain]'s monogram shape turns to land on the same pose; 0 when it can only pop. */
 internal fun monogramNotch(domain: String): Float =
     MonogramShapes[Math.floorMod(domain.hashCode(), MonogramShapes.size)].second
+
+/** [domain]'s monogram shape, as [DomainMonogram] draws it (for badges that morph into it). */
+internal fun monogramPolygon(domain: String): RoundedPolygon =
+    MonogramShapes[Math.floorMod(domain.hashCode(), MonogramShapes.size)].first
+
+/** [domain]'s monogram tone: its container color and the color on it, as [DomainMonogram] paints it. */
+@Composable
+internal fun monogramTone(domain: String): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    // Shape and tone come from independent bits of the hash: 24 looks
+    return when (Math.floorMod(Math.floorDiv(domain.hashCode(), MonogramShapes.size), 3)) {
+        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+    }
+}
 
 /**
  * Letter avatar for a site, in a library shape and a tone (primary, secondary or tertiary
@@ -149,15 +167,8 @@ fun DomainMonogram(
     muted: () -> Float = { 0f }
 ) {
     val scheme = MaterialTheme.colorScheme
-    val hash = domain.hashCode()
-    // Shape and tone come from independent bits of the hash: 24 looks
-    val polygon = MonogramShapes[Math.floorMod(hash, MonogramShapes.size)].first
-    val (container, content) = when (Math.floorMod(Math.floorDiv(hash, MonogramShapes.size), 3)) {
-        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
-        1 -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-    }
-    val shape = polygon.toShape()
+    val (container, content) = monogramTone(domain)
+    val shape = monogramPolygon(domain).toShape()
     val mutedContainer = scheme.surfaceContainerHighest
     val mutedContent = scheme.onSurfaceVariant
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {

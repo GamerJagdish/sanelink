@@ -43,5 +43,26 @@ object CustomRuleValidator {
     fun isNoOpSimpleRule(keepBuiltIn: Boolean, paramCount: Int, hasSwap: Boolean): Boolean =
         keepBuiltIn && paramCount == 0 && !hasSwap
 
+    /**
+     * The one calm line that says what a rule still needs before it can be saved, or null when
+     * nothing (or a real field error, shown on the field itself) stands in the way. [swapTyped]:
+     * a site to open on is typed (if it isn't a usable one, its field says so).
+     */
+    fun saveHint(
+        simple: Boolean,
+        domainValid: Boolean,
+        isNoOp: Boolean,
+        name: String,
+        pattern: String,
+        patternError: String?,
+        rewriteError: String?,
+        swapTyped: Boolean = false
+    ): String? = when {
+        simple && domainValid && isNoOp && !swapTyped -> "Add a tracker or a site to open on"
+        !simple && pattern.isNotBlank() && patternError == null && rewriteError == null && name.isBlank() ->
+            "Name this rule to save"
+        else -> null
+    }
+
     private val GROUP_REF = Regex("(?<!\\\\)\\$(\\d+)")
 }

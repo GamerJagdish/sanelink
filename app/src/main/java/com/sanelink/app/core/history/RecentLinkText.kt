@@ -62,6 +62,21 @@ fun unplacedTrackers(removed: List<String>, ranges: List<IntRange>, original: St
 fun redirectChipLabel(entry: String): String =
     "Unwrapped from " + entry.removePrefix(REDIRECT_PREFIX).replaceFirstChar { it.titlecase() }
 
+/**
+ * The query parameter names of [url], in order, each once: the part after the first '?' and
+ * before '#', split on '&', each name taken before its '='. Blank names are skipped.
+ */
+fun queryNames(url: String): List<String> {
+    val query = url.substringBefore('#')
+    val start = query.indexOf('?')
+    if (start < 0) return emptyList()
+    return query.substring(start + 1)
+        .split('&')
+        .map { it.substringBefore('=') }
+        .filter { it.isNotBlank() }
+        .distinct()
+}
+
 /** Lowercased host of an http(s) [url] without "www." or port, or null if it isn't one. */
 fun linkHost(url: String): String? =
     HOST.find(url)?.groupValues?.get(1)?.lowercase()

@@ -1,5 +1,6 @@
 package com.sanelink.app.core.sanitizer
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -42,5 +43,36 @@ class CustomRuleValidatorTest {
         assertFalse(CustomRuleValidator.isNoOpSimpleRule(keepBuiltIn = false, paramCount = 0, hasSwap = false))
         assertFalse(CustomRuleValidator.isNoOpSimpleRule(keepBuiltIn = true, paramCount = 1, hasSwap = false))
         assertFalse(CustomRuleValidator.isNoOpSimpleRule(keepBuiltIn = true, paramCount = 0, hasSwap = true))
+    }
+
+    private fun hint(
+        simple: Boolean,
+        domainValid: Boolean = true,
+        isNoOp: Boolean = false,
+        name: String = "",
+        pattern: String = "",
+        patternError: String? = null,
+        rewriteError: String? = null
+    ) = CustomRuleValidator.saveHint(simple, domainValid, isNoOp, name, pattern, patternError, rewriteError)
+
+    @Test
+    fun `simple rule that changes nothing asks for a tracker or a site`() {
+        assertEquals("Add a tracker or a site to open on", hint(simple = true, isNoOp = true))
+        assertNull(hint(simple = true, domainValid = false, isNoOp = true))
+        assertNull(hint(simple = true, isNoOp = false))
+    }
+
+    @Test
+    fun `a typed site to open on leaves the message to its own field`() {
+        assertNull(CustomRuleValidator.saveHint(true, true, true, "", "", null, null, swapTyped = true))
+    }
+
+    @Test
+    fun `valid regex rule without a name asks for one`() {
+        assertEquals("Name this rule to save", hint(simple = false, pattern = "^https://a\\.com"))
+        assertNull(hint(simple = false, pattern = "^https://a\\.com", name = "A"))
+        assertNull(hint(simple = false, pattern = ""))
+        assertNull(hint(simple = false, pattern = "(", patternError = "Not a valid pattern"))
+        assertNull(hint(simple = false, pattern = "^https://a\\.com", rewriteError = "Add a match pattern"))
     }
 }

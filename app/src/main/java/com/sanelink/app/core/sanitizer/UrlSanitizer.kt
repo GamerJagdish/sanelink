@@ -95,10 +95,26 @@ class UrlSanitizer private constructor(
      */
     fun sanitizeSingleUrl(rawUrl: String): SanitizerResult = sanitizeSingleUrl(rawUrl, depth = 0)
 
-    private fun sanitizeSingleUrl(rawUrl: String, depth: Int): SanitizerResult {
+    /**
+     * [sanitizeSingleUrl] that also says what each custom rule did, at any redirect depth (for a
+     * rule editor's live test). With a [budget], the custom rules' own regexes read the URL
+     * through it, so a runaway pattern stops with [RegexStoppedException] instead of hanging.
+     */
+    fun sanitizeSingleUrlTraced(rawUrl: String, budget: RegexBudget? = null): Pair<SanitizerResult, CustomRuleTrace> {
+        val trace = CustomRuleTrace()
+        return sanitizeSingleUrl(rawUrl, depth = 0, trace = trace, budget = budget) to trace
+    }
+
+    private fun sanitizeSingleUrl(
+        rawUrl: String,
+        depth: Int,
+        trace: CustomRuleTrace? = null,
+        budget: RegexBudget? = null
+    ): SanitizerResult {
         val original = rawUrl.trim()
         var currentUrl = original
         val removedParams = mutableListOf<String>()
+        fun userText(text: String): CharSequence = budget?.guard(text) ?: text
 
         // 1. Custom rules (priority 1). Unless a rule keeps built-in cleaning, it is the only
         //    thing applied to matching URLs.
@@ -106,8 +122,9 @@ class UrlSanitizer private constructor(
         // Domain swaps run last, so built-in rules still match the original domain.
         val customSwaps = mutableListOf<DomainSwap>()
         for (custom in customs) {
-            if (!custom.pattern.containsMatchIn(currentUrl)) continue
+            if (!custom.pattern.containsMatchIn(userText(currentUrl))) continue
             val rule = custom.rule
+            trace?.matched(rule.id)
             if (!rule.keepBuiltInCleaning) stopAfterCustom = true
             if (!rule.matchDomain.isNullOrBlank() && !rule.swapToDomain.isNullOrBlank()) {
                 customSwaps.add(DomainSwap(rule.matchDomain, rule.swapToDomain))
@@ -117,11 +134,14 @@ class UrlSanitizer private constructor(
                 val (stripped, removed) = QueryStripper.strip(currentUrl) { it.lowercase() in names }
                 currentUrl = stripped
                 removedParams.addAll(removed)
+                trace?.removed(rule.id, removed)
             }
             val rewrite = custom.rewrite
-            if (rewrite != null && rewrite.containsMatchIn(currentUrl)) {
+            if (rewrite != null && rewrite.containsMatchIn(userText(currentUrl))) {
                 try {
-                    currentUrl = currentUrl.replace(rewrite, rule.rewriteReplacement!!)
+                    currentUrl = rewrite.replace(userText(currentUrl), rule.rewriteReplacement!!)
+                } catch (stopped: RegexStoppedException) {
+                    throw stopped
                 } catch (_: Exception) {
                     // Invalid group reference in the replacement: leave the URL as is
                 }
@@ -137,7 +157,7 @@ class UrlSanitizer private constructor(
                 for (provider in matching) {
                     val target = provider.redirections.firstNotNullOfOrNull { extractRedirectTarget(it, currentUrl) }
                         ?: continue
-                    val nested = sanitizeSingleUrl(target, depth + 1)
+                    val nested = sanitizeSingleUrl(target, depth + 1, trace, budget)
                     val finalUrl = DomainSwapper.applyFirst(nested.cleanText, customSwaps) ?: nested.cleanText
                     return SanitizerResult(
                         cleanText = finalUrl,
@@ -263,6 +283,26 @@ class UrlSanitizer private constructor(
             }
             return end
         }
+    }
+}
+
+/** What the custom rules did to one URL, redirect targets included (see [UrlSanitizer.sanitizeSingleUrlTraced]). */
+class CustomRuleTrace internal constructor() {
+    private val matchedIds = linkedSetOf<String>()
+    private val removedById = linkedMapOf<String, MutableList<String>>()
+
+    /** Ids of the custom rules whose pattern matched the URL or a target unwrapped from it. */
+    val matched: Set<String> get() = matchedIds
+
+    /** The parameters the custom rule [ruleId] removed, as they were spelled in the URL. */
+    fun removedBy(ruleId: String): List<String> = removedById[ruleId].orEmpty()
+
+    internal fun matched(ruleId: String) {
+        matchedIds += ruleId
+    }
+
+    internal fun removed(ruleId: String, params: List<String>) {
+        if (params.isNotEmpty()) removedById.getOrPut(ruleId) { mutableListOf() } += params
     }
 }
 

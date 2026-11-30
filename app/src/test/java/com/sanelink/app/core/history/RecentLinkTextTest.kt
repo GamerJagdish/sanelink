@@ -97,4 +97,22 @@ class RecentLinkTextTest {
         assertEquals("m.youtube.com", linkHost("http://m.youtube.com?v=1"))
         assertNull(linkHost("ftp://example.com"))
     }
+
+    @Test
+    fun `query names are listed in order, each once`() {
+        assertEquals(listOf("a", "b", "c"), queryNames("https://x.com/p?a=1&b=2&a=3&c"))
+    }
+
+    @Test
+    fun `query names stop at the fragment`() {
+        assertEquals(listOf("v"), queryNames("https://x.com/p?v=1#t=30"))
+        assertEquals(emptyList<String>(), queryNames("https://x.com/#/route?x=1"))
+    }
+
+    @Test
+    fun `no query or a bare question mark has no names`() {
+        assertEquals(emptyList<String>(), queryNames("https://x.com/p"))
+        assertEquals(emptyList<String>(), queryNames("https://x.com/p?"))
+        assertEquals(emptyList<String>(), queryNames("https://x.com/p?&&=1"))
+    }
 }
