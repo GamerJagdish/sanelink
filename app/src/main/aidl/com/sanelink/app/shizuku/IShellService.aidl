@@ -1,6 +1,7 @@
 package com.sanelink.app.shizuku;
 
 import com.sanelink.app.shizuku.IClipboardSignalCallback;
+import com.sanelink.app.shizuku.IShellCleanCallback;
 
 /** Runs inside a Shizuku user service process with shell (or root) privileges. */
 interface IShellService {
@@ -16,4 +17,22 @@ interface IShellService {
     void stopClipboardWatch() = 3;
 
     boolean isWatching() = 4;
+
+    /**
+     * Clean mode: the shell process itself listens to the clipboard, reads each copy, cleans it
+     * with rulesJson (a JSON ShellRules) and writes the clean text back. No accessibility
+     * service or focus is needed. Cleaned links go to callback, or wait in a queue while
+     * SaneLink isn't connected (see drainCleaned). Calling it again updates the rules and the
+     * callback of a clean mode that is already running.
+     */
+    boolean startCleaning(String rulesJson, boolean enabled, IShellCleanCallback callback) = 5;
+
+    void updateCleaning(String rulesJson, boolean enabled) = 6;
+
+    /** The links cleaned while SaneLink wasn't listening, as a JSON array; empties the queue. */
+    String drainCleaned() = 7;
+
+    boolean isCleaning() = 8;
+
+    void stopCleaning() = 9;
 }

@@ -2,6 +2,7 @@ package com.sanelink.app.shizuku
 
 import android.os.IBinder
 import android.os.RemoteException
+import android.util.Log
 import com.sanelink.app.core.clipboard.ClipboardLogParser
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -12,9 +13,13 @@ import kotlin.system.exitProcess
  * user (uid 2000) or root, using SaneLink's APK as the classpath.
  *
  * Shell can read every app's log lines without `READ_LOGS` consent prompts, so this process
- * streams `ClipboardService` logs and pings SaneLink whenever the system refuses to notify
- * SaneLink of a clipboard change, i.e. whenever anything is copied. It never reads the
- * clipboard itself and only talks to SaneLink over a local binder.
+ * can stream `ClipboardService` logs and ping SaneLink whenever the system refuses to notify
+ * SaneLink of a clipboard change, i.e. whenever anything is copied.
+ *
+ * Shell may also read and write the clipboard from the background, so in clean mode
+ * ([ShellCleaner]) this process does the whole job itself, with no accessibility service: it
+ * listens for copies, cleans them with SaneLink's rules and writes the clean link back. It only
+ * talks to SaneLink over a local binder.
  *
  * No Android Context is available here: keep this class dependency-light.
  */
@@ -34,6 +39,7 @@ class ShellService : IShellService.Stub() {
 
     override fun destroy() {
         stopClipboardWatch()
+        cleaner.stop()
         exitProcess(0)
     }
 
@@ -136,4 +142,42 @@ class ShellService : IShellService.Stub() {
     }
 
     override fun isWatching(): Boolean = synchronized(lock) { logcat != null }
+
+    private companion object {
+        const val TAG = "SaneLinkShell"
+    }
+
+    // ---- Clean mode -------------------------------------------------------------------------
+
+    private val cleaner = ShellCleaner()
+
+    override fun startCleaning(rulesJson: String, enabled: Boolean, callback: IShellCleanCallback?): Boolean {
+        return try {
+            cleaner.setRules(rulesJson)
+            cleaner.enabled = enabled
+            cleaner.callback = callback
+            cleaner.start().also { if (!it) Log.w(TAG, "Clipboard listener refused") }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Unable to start clean mode", t)
+            false
+        }
+    }
+
+    override fun updateCleaning(rulesJson: String, enabled: Boolean) {
+        try {
+            cleaner.setRules(rulesJson)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Unable to read new rules; keeping the previous ones", t)
+        }
+        cleaner.enabled = enabled
+    }
+
+    override fun drainCleaned(): String = cleaner.drain()
+
+    override fun isCleaning(): Boolean = cleaner.isRunning
+
+    override fun stopCleaning() {
+        cleaner.stop()
+        cleaner.callback = null
+    }
 }

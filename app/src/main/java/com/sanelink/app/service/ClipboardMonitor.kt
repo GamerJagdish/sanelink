@@ -91,6 +91,8 @@ object ClipboardMonitor {
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         val ctx = appContext ?: return@OnPrimaryClipChangedListener
+        // Shizuku's shell process is cleaning copies itself: don't clean them twice
+        if (ShizukuManager.cleaning.value) return@OnPrimaryClipChangedListener
         // Only delivered when we are allowed to read (pre-Android 10, or SaneLink focused).
         // Skip our own writes (copy buttons, cleaned links) without reading them: a read
         // makes Android show "SaneLink pasted from your clipboard" for nothing.
@@ -207,6 +209,8 @@ object ClipboardMonitor {
      */
     fun requestFocusedRead(delayMillis: Long = 0L) {
         val ctx = appContext ?: return
+        // Shizuku's shell process reads and cleans copies itself: no focus trick needed
+        if (ShizukuManager.cleaning.value) return
         // Paused from the dashboard: don't open the reader (it would take focus for nothing)
         if (!autoSanitizeEnabled) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

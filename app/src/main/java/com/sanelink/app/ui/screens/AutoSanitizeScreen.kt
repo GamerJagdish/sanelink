@@ -144,9 +144,12 @@ private fun deriveState(
     autoEnabled: Boolean,
     serviceEnabled: Boolean,
     status: ClipboardMonitor.Status,
-    shizuku: ShizukuManager.State
+    shizuku: ShizukuManager.State,
+    // Shizuku's shell process cleans every copy itself: full protection, no accessibility needed
+    shizukuCleaning: Boolean = false
 ): AutoSanitizeState = when {
     !autoEnabled -> AutoSanitizeState.PAUSED
+    shizukuCleaning -> AutoSanitizeState.FULL
     !serviceEnabled -> AutoSanitizeState.NEEDS_SETUP
     !needsSystemSignal -> AutoSanitizeState.FULL
     status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> AutoSanitizeState.FULL
@@ -157,8 +160,10 @@ private fun deriveState(
 private fun deriveMethod(
     serviceEnabled: Boolean,
     status: ClipboardMonitor.Status,
-    shizuku: ShizukuManager.State
+    shizuku: ShizukuManager.State,
+    shizukuCleaning: Boolean = false
 ): DetectionMethod = when {
+    shizukuCleaning -> DetectionMethod.SHIZUKU
     !serviceEnabled -> DetectionMethod.NONE
     !needsSystemSignal -> DetectionMethod.DIRECT
     status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> DetectionMethod.SHIZUKU
@@ -251,8 +256,9 @@ internal fun rememberAutoSanitizeState(): AutoSanitizeState? {
     val serviceEnabled = rememberAccessibilityServiceEnabled()
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
+    val cleaning by ShizukuManager.cleaning.collectAsState()
     val autoEnabled by autoSanitizeToggle.collectAsState()
-    return autoEnabled?.let { deriveState(it, serviceEnabled, status, shizuku) }
+    return autoEnabled?.let { deriveState(it, serviceEnabled, status, shizuku, cleaning) }
 }
 
 /** [rememberAutoSanitizeState] as the dashboard hero shows it; null until it is known. */
@@ -293,15 +299,17 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
     val storedAutoEnabled by autoSanitizeToggle.collectAsState()
     val autoEnabled = storedAutoEnabled ?: true
     val exempt = rememberIgnoringBatteryOptimizations()
-    val state = deriveState(autoEnabled, serviceEnabled, status, shizuku)
-    val method = deriveMethod(serviceEnabled, status, shizuku)
+    val cleaning by ShizukuManager.cleaning.collectAsState()
+    val state = deriveState(autoEnabled, serviceEnabled, status, shizuku, cleaning)
+    val method = deriveMethod(serviceEnabled, status, shizuku, cleaning)
     val facts = AutoSetupFacts(
         serviceEnabled = serviceEnabled,
         catchesSelectedText = needsSystemSignal,
         asksForLogs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         shizuku = shizuku,
         status = status,
-        exempt = exempt
+        exempt = exempt,
+        shizukuCleaning = cleaning
     )
     // Follows the live state until a pill is tapped, so a late Shizuku refresh can't leave
     // the wrong path picked
@@ -402,7 +410,8 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                 SetupMasthead(
                     status = state.toProtection(),
                     method = method,
-                    serviceEnabled = serviceEnabled,
+                    // With Shizuku cleaning, copy buttons are caught without the service too
+                    serviceEnabled = serviceEnabled || cleaning,
                     autoEnabled = autoEnabled,
                     onToggle = { on ->
                         scope.launch {
@@ -768,9 +777,11 @@ private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorSchem
     val ready = facts.isReady(step)
     val status = facts.status
     return when (step) {
-        AutoStep.ACCESSIBILITY ->
-            if (done) line(scheme, Tone.DONE to "On")
-            else line(scheme, Tone.EMPHASIS to "Required", Tone.REST to "Settings › Accessibility › SaneLink")
+        AutoStep.ACCESSIBILITY -> when {
+            done -> line(scheme, Tone.DONE to "On")
+            facts.shizukuCleaning -> line(scheme, Tone.DONE to "Not needed", Tone.REST to "Shizuku cleans every copy")
+            else -> line(scheme, Tone.EMPHASIS to "Required", Tone.REST to "Settings › Accessibility › SaneLink")
+        }
         AutoStep.SHIZUKU_INSTALL ->
             if (done) line(scheme, Tone.DONE to "Installed") else line(scheme, Tone.REST to "No computer needed")
         AutoStep.SHIZUKU_START -> when {

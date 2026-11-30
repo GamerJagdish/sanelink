@@ -1,5 +1,6 @@
 package com.sanelink.app
 
+import com.sanelink.app.shizuku.ShizukuAutoClean
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
@@ -23,6 +24,8 @@ class SaneLinkApp : Application() {
         repository = RuleRepository(this, preferences)
         registerActivityLifecycleCallbacks(ForegroundTracker)
         ShizukuManager.init(this)
+        // With Shizuku, its shell process cleans copies itself: no accessibility service needed
+        ShizukuAutoClean.start(this)
     }
 
     /**

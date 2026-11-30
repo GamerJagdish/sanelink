@@ -26,7 +26,9 @@ internal data class AutoSetupFacts(
     val shizuku: ShizukuManager.State,
     val status: ClipboardMonitor.Status,
     /** Exempt from battery optimization. */
-    val exempt: Boolean
+    val exempt: Boolean,
+    /** Shizuku's shell process cleans every copy itself, so the service is optional. */
+    val shizukuCleaning: Boolean = false
 )
 
 internal val AutoSetupFacts.shizukuLive: Boolean
