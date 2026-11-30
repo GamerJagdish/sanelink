@@ -340,7 +340,10 @@ fun AddEditCustomRuleScreen(
     val providerPatterns by produceState<List<ProviderPattern>?>(null, clearUrlsData) {
         value = withContext(Dispatchers.Default) { compileProviderPatterns(clearUrlsData) }
     }
-    val matchingProvider = remember(mode, name, domain, urlPattern, providerPatterns, dismissedConflictProvider) {
+    val isEditing = ruleToEdit != null
+    // Only for a new rule: a saved one would stay in place and outrank the patch
+    val matchingProvider = remember(isEditing, mode, name, domain, urlPattern, providerPatterns, dismissedConflictProvider) {
+        if (isEditing) return@remember null
         findMatchingProvider(
             providers = providerPatterns.orEmpty(),
             name = name,
@@ -353,7 +356,6 @@ fun AddEditCustomRuleScreen(
         )?.takeIf { it != dismissedConflictProvider }
     }
 
-    val isEditing = ruleToEdit != null
     val focusManager = LocalFocusManager.current
 
     // Validation: broken regexes and empty rules can't be saved
