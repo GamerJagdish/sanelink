@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.drop
 import com.sanelink.app.ui.theme.titleSwapTransition
 import com.sanelink.app.ui.screens.PatchPrefillSaver
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import com.sanelink.app.util.OrientationPolicy
 import com.sanelink.app.util.performClickHaptic
@@ -282,6 +283,8 @@ class MainActivity : ComponentActivity() {
                 var editingCustomRuleId by rememberSaveable { mutableStateOf<String?>(null) }
                 val savedCustomRules by SaneLinkApp.instance.repository.customRules.collectAsState()
                 val editingCustomRule = editingCustomRuleId?.let { id -> savedCustomRules.firstOrNull { it.id == id } }
+                // Each opening of the custom rule editor starts fresh, even one made while it's still closing
+                var customRuleSession by rememberSaveable { mutableIntStateOf(0) }
                 var viewingBuiltInProviderId by rememberSaveable { mutableStateOf<String?>(null) }
                 var builtInStartPatchMode by rememberSaveable { mutableStateOf(false) }
                 var builtInPatchPrefill by rememberSaveable(stateSaver = PatchPrefillSaver) { mutableStateOf<PatchPrefill?>(null) }
@@ -454,9 +457,17 @@ class MainActivity : ComponentActivity() {
                                             1 -> RulesScreen(
                                                 subTabPagerState = rulesPagerState,
                                                 parentPagerState = mainPagerState,
-                                                onAddCustomRule = { openPage(PageOriginKeys.ADD_CUSTOM_RULE) { isAddingCustomRule = true } },
+                                                onAddCustomRule = {
+                                                    openPage(PageOriginKeys.ADD_CUSTOM_RULE) {
+                                                        customRuleSession++
+                                                        isAddingCustomRule = true
+                                                    }
+                                                },
                                                 onEditCustomRule = { rule ->
-                                                    openPage(PageOriginKeys.customRule(rule.id)) { editingCustomRuleId = rule.id }
+                                                    openPage(PageOriginKeys.customRule(rule.id)) {
+                                                        customRuleSession++
+                                                        editingCustomRuleId = rule.id
+                                                    }
                                                 },
                                                 onSelectBuiltInRule = { providerId ->
                                                     openPage(PageOriginKeys.builtInRule(providerId)) {
@@ -564,7 +575,7 @@ class MainActivity : ComponentActivity() {
             },
                     pageContent = { currentScreen ->
                     when (currentScreen) {
-                        ActiveScreen.CUSTOM_RULE -> {
+                        ActiveScreen.CUSTOM_RULE -> key(customRuleSession) {
                             AddEditCustomRuleScreen(
                                 ruleToEdit = held.editingCustomRule,
                                 onBack = {
