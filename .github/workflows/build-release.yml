@@ -19,7 +19,7 @@ on:
 
 jobs:
   release:
-    name: Build & Release SaneLink APK
+    name: Build & Release SaneLink APKs
     runs-on: ubuntu-latest
 
     permissions:
@@ -89,13 +89,14 @@ jobs:
 
       - name: Run Unit Tests
         if: steps.version_changed.outputs.should_release == 'true'
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testFullDebugUnitTest testLiteDebugUnitTest --no-daemon
 
       - name: Generate Commit Changelog
         if: steps.version_changed.outputs.should_release == 'true'
         id: changelog
         env:
           TAG_NAME: ${{ env.TAG_NAME }}
+          VERSION: ${{ env.VERSION }}
           REPO_NAME: ${{ github.repository }}
         run: |
           python3 - << 'EOF'
@@ -170,7 +171,16 @@ jobs:
                       except Exception:
                           pass
 
-          changelog = ["## What's Changed"]
+          version = os.environ.get('VERSION', '')
+          changelog = [
+              '## Downloads',
+              f'* **SaneLink-{version}.apk**: the full app. Catches copied links with the accessibility service, and with Shizuku or device logs as extras.',
+              f'* **SaneLink-Lite-{version}.apk**: no accessibility service, for phones where Play Protect or banking apps object to one. Catches copied links with Shizuku, or with device logs when Shizuku is off.',
+              '',
+              'Both are the same app, so either one installs over the other and keeps your rules.',
+              '',
+              "## What's Changed",
+          ]
           changelog.extend(commits)
 
           if new_contributors:
@@ -203,7 +213,7 @@ jobs:
           mkdir -p keystore
           echo "$KEYSTORE_BASE64" | base64 --decode > keystore/release.jks
 
-      - name: Build Release APK
+      - name: Build Release APKs
         if: steps.version_changed.outputs.should_release == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/keystore/release.jks
@@ -211,16 +221,35 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
-          APK=app/build/outputs/apk/release/app-release.apk
-          if [ ! -f "$APK" ]; then
-            echo "::error::No signed release APK was produced (signing failed or secrets are wrong)."
+          # Two builds from one codebase: full (accessibility service) and lite (none)
+          ./gradlew testFullDebugUnitTest testLiteDebugUnitTest assembleFullRelease assembleLiteRelease --no-daemon
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          mkdir -p release_apks
+          for FLAVOR in full lite; do
+            APK=app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release.apk
+            if [ ! -f "$APK" ]; then
+              echo "::error::No signed $FLAVOR release APK was produced (signing failed or secrets are wrong)."
+              exit 1
+            fi
+            "$APKSIGNER" verify --print-certs "$APK"
+          done
+          # Lite exists to have no accessibility service: never publish one that declares it.
+          # Fails closed: a manifest that can't be read (or isn't lite's) stops the release too.
+          LITE_MANIFEST=$("$AAPT2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/lite/release/app-lite-release.apk) || {
+            echo "::error::Could not read the lite APK's manifest."
+            exit 1
+          }
+          if ! grep -q 'LogModeService' <<< "$LITE_MANIFEST"; then
+            echo "::error::The lite APK's manifest doesn't look like lite's."
             exit 1
           fi
-          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" verify --print-certs "$APK"
-          mkdir -p release_apks
-          cp "$APK" release_apks/SaneLink-${{ env.VERSION }}.apk
+          if grep -q 'BIND_ACCESSIBILITY_SERVICE' <<< "$LITE_MANIFEST"; then
+            echo "::error::The lite APK declares an accessibility service."
+            exit 1
+          fi
+          cp app/build/outputs/apk/full/release/app-full-release.apk release_apks/SaneLink-${{ env.VERSION }}.apk
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk release_apks/SaneLink-Lite-${{ env.VERSION }}.apk
 
       - name: Clean up Keystore
         if: always()
@@ -275,6 +304,8 @@ jobs:
           draft: false
           prerelease: false
           overwrite_files: true
-          files: release_apks/SaneLink-${{ env.VERSION }}.apk
+          files: |
+            release_apks/SaneLink-${{ env.VERSION }}.apk
+            release_apks/SaneLink-Lite-${{ env.VERSION }}.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
