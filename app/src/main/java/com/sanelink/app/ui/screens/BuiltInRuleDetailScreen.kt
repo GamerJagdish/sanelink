@@ -720,6 +720,7 @@ fun BuiltInRuleDetailScreen(
                                 onSwapFromChange = { swapFromText = it },
                                 swapToText = swapToText,
                                 onSwapToChange = { swapToText = it },
+                                everySite = everySite,
                                 gutter = gutter,
                                 compact = compact
                             )
@@ -861,6 +862,7 @@ private fun EditLower(
     onSwapFromChange: (String) -> Unit,
     swapToText: String,
     onSwapToChange: (String) -> Unit,
+    everySite: Boolean,
     gutter: Dp,
     compact: Boolean
 ) {
@@ -927,18 +929,21 @@ private fun EditLower(
                 onAdd = onAdd
             )
         }
-        RuleSheetHead(title = "Open on another site", first = false, gutter = gutter, wrap = true, minTitleSize = 18.sp)
-        DomainSwapEditor(
-            fromText = swapFromText,
-            onFromChange = onSwapFromChange,
-            toText = swapToText,
-            onToChange = onSwapToChange,
-            modifier = Modifier.padding(horizontal = gutter),
-            containerColor = scheme.surfaceBright,
-            border = null,
-            shape = RoundedCornerShape(RuleOuterCorner),
-            pillFields = true,
-            showPreview = false
-        )
+        // Every site has no one site to open elsewhere, and its swaps are never applied
+        if (!everySite) {
+            RuleSheetHead(title = "Open on another site", first = false, gutter = gutter, wrap = true, minTitleSize = 18.sp)
+            DomainSwapEditor(
+                fromText = swapFromText,
+                onFromChange = onSwapFromChange,
+                toText = swapToText,
+                onToChange = onSwapToChange,
+                modifier = Modifier.padding(horizontal = gutter),
+                containerColor = scheme.surfaceBright,
+                border = null,
+                shape = RoundedCornerShape(RuleOuterCorner),
+                pillFields = true,
+                showPreview = false
+            )
+        }
     }
 }

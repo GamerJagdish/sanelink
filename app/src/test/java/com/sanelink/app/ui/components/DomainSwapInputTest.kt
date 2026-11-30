@@ -38,4 +38,23 @@ class DomainSwapInputTest {
         assertFalse(input.isEmpty)
         assertFalse(input.isValid)
     }
+
+    @Test
+    fun missingSourceSiteSaysWhySaveIsOff() {
+        // Only "Open on" filled: Save is off, so "Links on" must show why
+        val input = parseDomainSwapInput("", "example.org")
+        assertFalse(input.isEmpty)
+        assertFalse(input.isValid)
+        assertEquals("Enter the website these links are on", swapFromError("", input))
+    }
+
+    @Test
+    fun sourceSiteErrors() {
+        assertNull(swapFromError("", parseDomainSwapInput("", "")))
+        assertNull(swapFromError("reddit.com", parseDomainSwapInput("reddit.com", "rxddit.com")))
+        assertEquals(
+            "Enter a website like instagram.com",
+            swapFromError("reddit", parseDomainSwapInput("reddit", "rxddit.com"))
+        )
+    }
 }

@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.components
 
 import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.rememberExitingValue
 import com.sanelink.app.ui.theme.collapseOut
 import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.animation.AnimatedVisibility
@@ -92,6 +93,14 @@ fun parseDomainSwapInput(fromText: String, toText: String): DomainSwapInput = Do
     toBlank = toText.isBlank()
 )
 
+/** Why "Links on" stops the swap from saving, or null when it doesn't. */
+fun swapFromError(fromText: String, parsed: DomainSwapInput): String? = when {
+    fromText.isNotBlank() && parsed.from == null -> "Enter a website like instagram.com"
+    // "Open on" is filled in, so the swap needs a site to start from
+    fromText.isBlank() && !parsed.toBlank -> "Enter the website these links are on"
+    else -> null
+}
+
 /**
  * "Open links on a different site" editor: two plain domain fields, no regex.
  *
@@ -117,7 +126,9 @@ fun DomainSwapEditor(
 ) {
     val motionScheme = LocalMotionScheme.current
     val parsed = parseDomainSwapInput(fromText, toText)
-    val fromError = fromText.isNotBlank() && parsed.from == null
+    val fromErrorText = swapFromError(fromText, parsed)
+    // An error collapsing away keeps its words until it's gone
+    val shownFromError = rememberExitingValue(fromErrorText)
     val toError = toText.isNotBlank() && (parsed.to == null || parsed.to == parsed.from)
     val known = parsed.from?.let { KnownFrontends[it] }.orEmpty()
     // Pills keep the picked one in place (filled); plain chips drop it
@@ -135,8 +146,8 @@ fun DomainSwapEditor(
                 onValueChange = onFromChange,
                 label = "Links on",
                 placeholder = "instagram.com",
-                isError = fromError,
-                errorText = "Enter a website like instagram.com",
+                isError = fromErrorText != null,
+                errorText = shownFromError.orEmpty(),
                 readOnly = !fromEditable,
                 pill = pillFields
             )
