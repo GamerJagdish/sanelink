@@ -515,6 +515,7 @@ fun RulesScreen(
                 ),
                 selectedIndex = subTabPagerState.currentPage,
                 onSelect = { page ->
+                    if (page != subTabPagerState.currentPage) scope.launch { context.performClickHapticIfEnabled() }
                     scope.launch { subTabPagerState.animateScrollToPage(page, animationSpec = motion.defaultPageSpec()) }
                 },
                 modifier = Modifier

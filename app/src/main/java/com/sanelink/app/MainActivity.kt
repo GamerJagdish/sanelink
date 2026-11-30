@@ -1,5 +1,7 @@
 package com.sanelink.app
 
+import kotlinx.coroutines.flow.merge
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import com.sanelink.app.ui.components.LocalBottomBarHeight
@@ -391,15 +393,33 @@ class MainActivity : ComponentActivity() {
                             val isHapticEnabled by SaneLinkApp.instance.preferences.hapticFeedbackEnabled.collectAsState(initial = true)
                             val hapticEnabled by rememberUpdatedState(isHapticEnabled)
 
-                            // Landing on another screen (swipe or nav bar): drop the keyboard and tick
+                            // Landing on another screen (swipe or nav bar): drop the keyboard
                             LaunchedEffect(mainPagerState, rulesPagerState) {
                                 snapshotFlow { mainPagerState.settledPage to rulesPagerState.settledPage }
                                     .drop(1)
                                     .collect {
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
-                                        if (hapticEnabled) performClickHaptic()
                                     }
+                            }
+                            // The tick: a tap ticks in its own click; a swipe ticks the moment its
+                            // destination is decided (on release, or as the drag passes halfway),
+                            // not when the slide has finished settling
+                            LaunchedEffect(mainPagerState, rulesPagerState) {
+                                var swiping = false
+                                launch {
+                                    merge(
+                                        mainPagerState.interactionSource.interactions,
+                                        rulesPagerState.interactionSource.interactions
+                                    ).collect { if (it is DragInteraction.Start) swiping = true }
+                                }
+                                launch {
+                                    snapshotFlow { mainPagerState.isScrollInProgress || rulesPagerState.isScrollInProgress }
+                                        .collect { moving -> if (!moving) swiping = false }
+                                }
+                                snapshotFlow { mainPagerState.targetPage to rulesPagerState.targetPage }
+                                    .drop(1)
+                                    .collect { if (swiping && hapticEnabled) performClickHaptic() }
                             }
 
                             var bottomBarHeightPx by remember { mutableIntStateOf(0) }
@@ -504,8 +524,9 @@ class MainActivity : ComponentActivity() {
                                         NavigationBarItem(
                                             selected = isSelected,
                                             onClick = {
-                                                // Slides across like a swipe; landing ticks and drops the keyboard
+                                                // Ticks at once, then slides across like a swipe
                                                 if (mainPagerState.currentPage != index) {
+                                                    if (hapticEnabled) performClickHaptic()
                                                     scope.launch {
                                                         if (isReducedMotion) {
                                                             mainPagerState.scrollToPage(index)
