@@ -1,5 +1,8 @@
 package com.sanelink.app.service
 
+import com.sanelink.app.edition.LogModeAccess
+import com.sanelink.app.edition.EditionHost
+import com.sanelink.app.edition.Edition
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import android.os.SystemClock
@@ -28,8 +31,10 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 
 /**
- * Background clipboard watcher, hosted by [ClipboardAccessibilityService] (whose binding
- * keeps our process alive and exempts us from Android's background-activity-start limits).
+ * Background clipboard watcher. In the full build the accessibility service hosts it (its
+ * binding keeps our process alive and exempts us from Android's background-activity-start
+ * limits). Lite has no accessibility service: a foreground service hosts it, and "Display over
+ * other apps" provides the exemption.
  *
  * Change signals, in order of reliability:
  * 1. **Clipboard listener** – delivered directly on Android 8–9 (and whenever SaneLink is
@@ -105,7 +110,7 @@ object ClipboardMonitor {
         scope?.launch { ClipboardCleaner.cleanPrimaryClip(ctx) }
     }
 
-    /** Called by [ClipboardAccessibilityService.onServiceConnected]. */
+    /** Called by the host service (the accessibility service, or lite's foreground service) when it starts. */
     fun start(context: Context) {
         val ctx = context.applicationContext
         if (appContext != null) stop()
@@ -122,6 +127,10 @@ object ClipboardMonitor {
                     Triple(rules, customs, off)
                 }.distinctUntilChanged().collect { guard.resetSeen() }
             }
+            // Shizuku stopped cleaning (stopped, or debugging turned off): our log reader takes over
+            s.launch {
+                ShizukuManager.cleaning.collect { cleaning -> if (!cleaning) maybeStartLogStream() }
+            }
         }
         clipboardManager = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.also {
             it.addPrimaryClipChangedListener(clipListener)
@@ -132,7 +141,8 @@ object ClipboardMonitor {
         ShizukuManager.startWatching(
             onClipboardSignal = ::onSystemClipboardSignal,
             onActive = { active ->
-                _status.update { it.copy(shizukuActive = active) }
+                // Shizuku replacing the reader also means there is nothing to open SaneLink for
+                _status.update { it.copy(shizukuActive = active, logStreamNeedsAppOpen = if (active) false else it.logStreamNeedsAppOpen) }
                 // Shizuku replaces our own logcat stream; fall back to it if Shizuku goes away.
                 if (active) stopLogStream() else maybeStartLogStream()
             }
@@ -140,7 +150,7 @@ object ClipboardMonitor {
         maybeStartLogStream()
     }
 
-    /** Called when the accessibility service is unbound or destroyed. */
+    /** Called when the host service is unbound or destroyed. */
     fun stop() {
         ShizukuManager.stopWatching()
         // Drop pending focused reads and logcat restarts scheduled while the service ran
@@ -151,7 +161,7 @@ object ClipboardMonitor {
         scope?.cancel()
         scope = null
         appContext = null
-        _status.update { it.copy(serviceConnected = false, logStreamRunning = false, shizukuActive = false) }
+        _status.update { it.copy(serviceConnected = false, logStreamRunning = false, shizukuActive = false, logStreamNeedsAppOpen = false) }
     }
 
     /** SaneLink UI came to the foreground: good moment to (re)start the logcat stream. */
@@ -230,6 +240,12 @@ object ClipboardMonitor {
         }
         if (isAppInForeground) {
             // We already have focus; the listener receives the change directly.
+            return
+        }
+        // Lite: without "Display over other apps" (turned off since) the reader can't open from
+        // the background; stop the watcher so the app says setup is needed instead of "cleaning"
+        if (Edition.lite && !LogModeAccess.overlayGranted(ctx)) {
+            EditionHost.sync(ctx)
             return
         }
         mainHandler.postDelayed({

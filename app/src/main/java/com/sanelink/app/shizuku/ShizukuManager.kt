@@ -24,7 +24,7 @@ import java.util.concurrent.Executors
  * privileges). In clean mode ([startCleaning]) the shell process cleans every copied link
  * itself, so automatic cleaning needs no accessibility service; it stays up as a Shizuku
  * daemon while SaneLink's own process comes and goes. Otherwise it streams clipboard-change
- * signals back to the accessibility service's monitor. As a bonus the shell service also
+ * signals back to the clipboard monitor. As a bonus the shell service also
  * grants `READ_LOGS` so the ADB path keeps working if Shizuku stops later.
  */
 object ShizukuManager {
@@ -330,6 +330,42 @@ object ShizukuManager {
             }
         } catch (e: Exception) {
             Log.w(TAG, "Unable to request Shizuku permission", e)
+        }
+    }
+
+    /** Whether the shell service is connected, so [grantLogMode] can do its work. */
+    val connected: Boolean get() = shellService != null
+
+    /**
+     * Grants what device-log cleaning needs, so it goes on after Shizuku stops: "Display over
+     * other apps" (to open the invisible reader from the background) and READ_LOGS. Granting
+     * READ_LOGS makes Android restart SaneLink, so it goes last, after [onDone] (main thread)
+     * has been told whether the overlay op was set.
+     */
+    fun grantLogMode(onDone: (Boolean) -> Unit) {
+        val service = shellService
+        val ctx = appContext
+        if (service == null || ctx == null) {
+            onDone(false)
+            return
+        }
+        ipcExecutor.execute {
+            val overlay = try {
+                service.setAppOp(ctx.packageName, "SYSTEM_ALERT_WINDOW", "allow") == 0
+            } catch (e: Exception) {
+                // An older shell helper without this call: it's replaced on the next update
+                Log.w(TAG, "Unable to allow display over other apps through Shizuku", e)
+                false
+            }
+            val logs = ctx.checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
+            mainHandler.post { onDone(overlay) }
+            if (!logs) {
+                try {
+                    service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Unable to grant READ_LOGS through Shizuku", e)
+                }
+            }
         }
     }
 

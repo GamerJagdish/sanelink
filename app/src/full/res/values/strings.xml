@@ -1,0 +1,4 @@
+<resources>
+    <string name="accessibility_service_description">SaneLink watches for copy actions (\"Copy link\" buttons, \"Copied\" messages) so it can strip tracking parameters from links you copy, before you paste them. It does not read or collect anything else, and everything stays on your device.</string>
+    <string name="accessibility_service_summary">Automatically cleans tracking links when you copy them</string>
+</resources>

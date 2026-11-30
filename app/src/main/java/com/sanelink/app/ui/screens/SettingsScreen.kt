@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.edition.Edition
 import kotlin.math.min
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -418,7 +419,7 @@ private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (sum
         if (summary.verified && (summary.method == Detection.SHIZUKU || summary.method == Detection.ADB)) add("verified")
     }
     AutoSanitizeState.PARTIAL -> listOf("Copy buttons only")
-    AutoSanitizeState.NEEDS_SETUP -> listOf("Accessibility service off")
+    AutoSanitizeState.NEEDS_SETUP -> listOf(if (Edition.lite) "Needs Shizuku or device logs" else "Accessibility service off")
     AutoSanitizeState.PAUSED -> listOf("Paused")
 }
 

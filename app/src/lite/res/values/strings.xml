@@ -1,0 +1,8 @@
+<resources>
+    <!-- Tells the two builds apart on the home screen and in Settings › Apps -->
+    <string name="app_name">SaneLink Lite</string>
+    <string name="log_mode_channel">Auto-clean</string>
+    <string name="log_mode_channel_description">Shows while SaneLink keeps cleaning copied links without the accessibility service</string>
+    <string name="log_mode_attention_channel">Auto-clean needs you</string>
+    <string name="log_mode_attention_channel_description">Asks you to open SaneLink when Android needs you to allow device logs again</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.edition.Edition
 import androidx.compose.ui.graphics.CompositingStrategy
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -1709,7 +1710,11 @@ private fun AutoCleanRow(on: Boolean, onToggle: () -> Unit) {
                 label = "autoCleanSubline"
             ) { isOn ->
                 Text(
-                    text = if (isOn) "Deal. We'll set it up next." else "Uses Accessibility to notice copies. Turn it off anytime.",
+                    text = when {
+                        isOn -> "Deal. We'll set it up next."
+                        Edition.lite -> "Uses Shizuku or device logs to notice copies. Turn it off anytime."
+                        else -> "Uses Accessibility to notice copies. Turn it off anytime."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isOn) scheme.onPrimary.copy(alpha = 0.82f) else scheme.onSurfaceVariant
                 )

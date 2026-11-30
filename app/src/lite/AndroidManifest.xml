@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Lite: no accessibility service. Copies are caught by Shizuku, or by device logs while a
+    foreground service keeps SaneLink running. Nothing here needs network access.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Keeps the device-log watcher running while SaneLink isn't on screen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- The watcher's quiet notification, and "open SaneLink to keep cleaning" after a restart -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        Granted once through Shizuku or ADB ("appops set <pkg> SYSTEM_ALERT_WINDOW allow").
+        Without an accessibility service, it is what lets SaneLink open its invisible reader
+        from the background after a copy. SaneLink never draws over other apps.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Starts the watcher again after a reboot or an update, when it ran before -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+
+        <service
+            android:name=".service.LogModeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Watches the device logs for clipboard changes so copied links can be cleaned of trackers on the device" />
+        </service>
+
+        <receiver
+            android:name=".service.LogModeBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

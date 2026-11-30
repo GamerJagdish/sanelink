@@ -16,6 +16,24 @@ android {
         versionName = "1.2.0"
     }
 
+    // Two builds from one codebase, same app id and version so either installs over the other.
+    // full: the accessibility service catches copies, with Shizuku or device logs as extras.
+    // lite: no accessibility service at all (Play Protect and some banking apps object to one
+    // being installed); Shizuku cleans copies, or device logs with a foreground service do.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("boolean", "ACCESSIBILITY", "true")
+        }
+        create("lite") {
+            dimension = "edition"
+            versionNameSuffix = "-lite"
+            buildConfigField("boolean", "ACCESSIBILITY", "false")
+        }
+    }
+
     signingConfigs {
         create("release") {
             val envPath = System.getenv("KEYSTORE_PATH")

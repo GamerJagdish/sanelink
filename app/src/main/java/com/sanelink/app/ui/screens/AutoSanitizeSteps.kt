@@ -13,8 +13,11 @@ import com.sanelink.app.ui.components.AutoStepState
 /** The two ways to catch copied selected text on Android 10+. */
 internal enum class AutoCopyPath { SHIZUKU, ADB }
 
-/** Every row of the setup page. */
-internal enum class AutoStep { ACCESSIBILITY, SHIZUKU_INSTALL, SHIZUKU_START, SHIZUKU_ALLOW, ADB_COMMAND, ADB_PROMPT, BATTERY }
+/**
+ * Every row of the setup page. Lite has no ACCESSIBILITY; its ADB path is device logs plus
+ * "Display over other apps" (ADB_COMMAND), the log prompt and, on Android 13+, NOTIFY.
+ */
+internal enum class AutoStep { ACCESSIBILITY, SHIZUKU_INSTALL, SHIZUKU_START, SHIZUKU_ALLOW, ADB_COMMAND, ADB_PROMPT, NOTIFY, BATTERY }
 
 /** What the page knows right now. */
 internal data class AutoSetupFacts(
@@ -28,14 +31,20 @@ internal data class AutoSetupFacts(
     /** Exempt from battery optimization. */
     val exempt: Boolean,
     /** Shizuku's shell process cleans every copy itself, so the service is optional. */
-    val shizukuCleaning: Boolean = false
+    val shizukuCleaning: Boolean = false,
+    /** The lite build: no accessibility service; device logs need the overlay grant too. */
+    val lite: Boolean = false,
+    /** Lite: "Display over other apps" is allowed. */
+    val overlayGranted: Boolean = false,
+    /** Lite, Android 13+: SaneLink may post its "open SaneLink to keep cleaning" notice. */
+    val notificationsGranted: Boolean = true
 )
 
 internal val AutoSetupFacts.shizukuLive: Boolean
     get() = shizuku == ShizukuManager.State.ACTIVE || status.shizukuActive
 
 internal val AutoSetupFacts.adbLive: Boolean
-    get() = status.logAccessGranted && !status.logAccessDenied
+    get() = status.logAccessGranted && !status.logAccessDenied && (!lite || overlayGranted)
 
 /**
  * The ADB path is proven, not just granted. Android 13+ asks before letting SaneLink read device
@@ -43,14 +52,21 @@ internal val AutoSetupFacts.adbLive: Boolean
  * still be open. Without the service the reader can't start, so the grant is all there is to see.
  */
 internal val AutoSetupFacts.adbConfirmed: Boolean
-    get() = adbLive && (!asksForLogs || status.logStreamVerified || !status.serviceConnected)
+    get() = adbLive && (
+        !asksForLogs ||
+            // Lite: Android approves each log reader on its own, and a Shizuku signal also sets
+            // "verified", so only SaneLink's own running reader proves the prompt was answered
+            (status.logStreamVerified && (!lite || status.logStreamRunning)) ||
+            (!lite && !status.serviceConnected)
+        )
 
 /**
  * What SaneLink's own log reader is doing once READ_LOGS is granted, or null when there is
  * nothing to add. A declined Android 13+ prompt is the caller's to say first.
  */
-internal fun logStreamDetail(status: ClipboardMonitor.Status): String? = when {
-    !status.serviceConnected -> "starts once Accessibility is on"
+internal fun logStreamDetail(status: ClipboardMonitor.Status, lite: Boolean = false): String? = when {
+    // Lite's watcher runs whenever Auto-Sanitize is on and access is complete
+    !status.serviceConnected -> if (lite) "starts once Auto-Sanitize is on" else "starts once Accessibility is on"
     status.logStreamVerified -> "verified"
     status.logStreamRunning -> "waiting for Android to confirm…"
     status.logStreamNeedsAppOpen -> "starting while SaneLink is open…"
@@ -59,7 +75,12 @@ internal fun logStreamDetail(status: ClipboardMonitor.Status): String? = when {
 
 internal fun AutoSetupFacts.pathSteps(path: AutoCopyPath): List<AutoStep> = when (path) {
     AutoCopyPath.SHIZUKU -> listOf(AutoStep.SHIZUKU_INSTALL, AutoStep.SHIZUKU_START, AutoStep.SHIZUKU_ALLOW)
-    AutoCopyPath.ADB -> if (asksForLogs) listOf(AutoStep.ADB_COMMAND, AutoStep.ADB_PROMPT) else listOf(AutoStep.ADB_COMMAND)
+    AutoCopyPath.ADB -> buildList {
+        add(AutoStep.ADB_COMMAND)
+        if (asksForLogs) add(AutoStep.ADB_PROMPT)
+        // Lite: after a restart, the only way to hear "open SaneLink to allow device logs"
+        if (lite && asksForLogs) add(AutoStep.NOTIFY)
+    }
 }
 
 internal fun AutoSetupFacts.isDone(step: AutoStep): Boolean = when (step) {
@@ -67,8 +88,9 @@ internal fun AutoSetupFacts.isDone(step: AutoStep): Boolean = when (step) {
     AutoStep.SHIZUKU_INSTALL -> shizuku != ShizukuManager.State.NOT_INSTALLED || status.shizukuActive
     AutoStep.SHIZUKU_START -> shizuku in StartedStates || status.shizukuActive
     AutoStep.SHIZUKU_ALLOW -> shizuku == ShizukuManager.State.READY || shizukuLive
-    AutoStep.ADB_COMMAND -> status.logAccessGranted
+    AutoStep.ADB_COMMAND -> status.logAccessGranted && (!lite || overlayGranted)
     AutoStep.ADB_PROMPT -> adbConfirmed
+    AutoStep.NOTIFY -> notificationsGranted
     AutoStep.BATTERY -> exempt
 }
 
@@ -82,7 +104,10 @@ private val StartedStates = setOf(
 internal fun AutoSetupFacts.isReady(step: AutoStep): Boolean = when (step) {
     AutoStep.SHIZUKU_START -> isDone(AutoStep.SHIZUKU_INSTALL)
     AutoStep.SHIZUKU_ALLOW -> isDone(AutoStep.SHIZUKU_START)
-    AutoStep.ADB_PROMPT -> status.logAccessGranted
+    // Lite: while Shizuku cleans, SaneLink's own log reader doesn't run, so Android can't ask yet
+    AutoStep.ADB_PROMPT -> isDone(AutoStep.ADB_COMMAND) && !(lite && shizukuCleaning)
+    // Asked once device logs are in use, so it isn't one more thing to do up front
+    AutoStep.NOTIFY -> isDone(AutoStep.ADB_COMMAND)
     else -> true
 }
 
@@ -96,9 +121,12 @@ internal fun AutoSetupFacts.livePath(): AutoCopyPath =
 
 /** The one step the page asks for next, or null when nothing is left. */
 internal fun AutoSetupFacts.nextStep(path: AutoCopyPath): AutoStep? = when {
-    !serviceEnabled -> AutoStep.ACCESSIBILITY
-    catchesSelectedText && !shizukuLive && !adbConfirmed ->
+    !lite && !serviceEnabled -> AutoStep.ACCESSIBILITY
+    // Lite: device logs are the backup for when Shizuku stops, so their path leads with its steps
+    catchesSelectedText && !adbConfirmed && (!shizukuLive || (lite && path == AutoCopyPath.ADB)) ->
         pathSteps(path).firstOrNull { !isDone(it) && isReady(it) } ?: if (!exempt) AutoStep.BATTERY else null
+    // Lite with device logs in use: the restart notice comes before the battery exemption
+    lite && path == AutoCopyPath.ADB && adbLive && asksForLogs && !notificationsGranted -> AutoStep.NOTIFY
     !exempt -> AutoStep.BATTERY
     else -> null
 }

@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.components
 
+import com.sanelink.app.edition.Edition
 import com.sanelink.app.ui.theme.DisplayFont
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.AnimatedContent
@@ -224,7 +225,9 @@ fun ProtectionHero(
                         text = when (s) {
                             ProtectionStatus.FULL -> "Every link you copy gets cleaned."
                             ProtectionStatus.PARTIAL -> "Links from Copy buttons get cleaned. Selected text needs one more step."
-                            ProtectionStatus.NEEDS_SETUP -> "Turn on the accessibility service so links you copy get cleaned."
+                            ProtectionStatus.NEEDS_SETUP ->
+                                if (Edition.lite) "Set up Shizuku or device logs so links you copy get cleaned."
+                                else "Turn on the accessibility service so links you copy get cleaned."
                             ProtectionStatus.PAUSED -> "Good luck with your insane links ig"
                         },
                         style = MaterialTheme.typography.bodyMedium,

@@ -53,6 +53,22 @@ class ShellService : IShellService.Stub() {
         -1
     }
 
+    override fun setAppOp(packageName: String, op: String, mode: String): Int = try {
+        val result = exec("appops", "set", packageName, op, mode)
+        // Android saves app ops lazily (about 30 minutes later); save now, so a crash or a forced
+        // reboot can't undo the grant
+        if (result == 0) exec("appops", "write-settings")
+        result
+    } catch (_: Exception) {
+        -1
+    }
+
+    private fun exec(vararg command: String): Int = ProcessBuilder(*command)
+        .redirectErrorStream(true)
+        .start()
+        .also { it.inputStream.readBytes() }
+        .waitFor()
+
     override fun startClipboardWatch(packageName: String, cb: IClipboardSignalCallback): Boolean {
         stopClipboardWatch()
         val process = try {

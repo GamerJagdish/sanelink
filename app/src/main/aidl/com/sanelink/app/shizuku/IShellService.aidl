@@ -35,4 +35,7 @@ interface IShellService {
     boolean isCleaning() = 8;
 
     void stopCleaning() = 9;
+
+    /** Runs `appops set <packageName> <op> <mode>`; returns the exit code. */
+    int setAppOp(String packageName, String op, String mode) = 10;
 }
