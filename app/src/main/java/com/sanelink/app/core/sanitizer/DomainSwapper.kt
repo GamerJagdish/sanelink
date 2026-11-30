@@ -52,9 +52,14 @@ object DomainSwapper {
      * credentials are kept byte-for-byte. Other subdomains (help.instagram.com) are left alone,
      * because alternative frontends rarely mirror them.
      *
+     * [sites] widens the source to more domains, written as [guessDomains] gives them, so a
+     * built-in rule's swap covers its whole site (youtu.be, amazon.de) and not just [swap]'s
+     * source, when that source is one of them. Their www./m./mobile. aliases count too; other
+     * subdomains still don't.
+     *
      * Returns the new URL, or null if the swap doesn't apply.
      */
-    fun apply(url: String, swap: DomainSwap): String? {
+    fun apply(url: String, swap: DomainSwap, sites: List<String> = emptyList()): String? {
         val from = normalizeDomain(swap.from) ?: return null
         val to = normalizeDomain(swap.to) ?: return null
         if (from == to) return null
@@ -79,7 +84,11 @@ object DomainSwapper {
         val hostEnd = if (portIdx >= 0) portIdx else authority.length
         val host = authority.substring(hostStart, hostEnd).lowercase().trimEnd('.')
 
-        val isSite = host == from || aliasPrefixes.any { host == it + from }
+        if (host == to) return null
+        // Only a swap from one of the sites covers them all: one typed for music.youtube.com
+        // stays on music.youtube.com
+        val widen = sites.any { isSite(from, it) }
+        val isSite = isSite(host, from) || (widen && sites.any { isSite(host, it) })
         if (!isSite) return null
 
         val newAuthority = authority.substring(0, hostStart) + to + authority.substring(hostEnd)
@@ -87,11 +96,43 @@ object DomainSwapper {
     }
 
     /** Applies the first swap in [swaps] that matches [url]; null if none does. */
-    fun applyFirst(url: String, swaps: List<DomainSwap>): String? {
+    fun applyFirst(url: String, swaps: List<DomainSwap>, sites: List<String> = emptyList()): String? {
         for (swap in swaps) {
-            apply(url, swap)?.let { return it }
+            apply(url, swap, sites)?.let { return it }
         }
         return null
+    }
+
+    /** Whether [host] is [site] or one of its aliases. A site "name.*" stands for name on any TLD. */
+    private fun isSite(host: String, site: String): Boolean {
+        val bare = aliasPrefixes.firstOrNull { host.startsWith(it) && host.length > it.length }
+            ?.let { host.removePrefix(it) }
+        if (site.endsWith(".*")) {
+            val name = site.removeSuffix("*")
+            return listOfNotNull(host, bare).any { it.startsWith(name) && anyTld.matches(it.removePrefix(name)) }
+        }
+        return host == site || bare == site
+    }
+
+    private val anyTld = Regex("^[a-z]{2,}(?:\\.[a-z]{2,})*$")
+
+    private val literalDomain = Regex("([a-z0-9-]{2,}(?:\\.[a-z0-9-]+)*\\.[a-z]{2,})(?![a-z])", RegexOption.IGNORE_CASE)
+    private val nameWithAnyTld = Regex("([a-z0-9-]{2,})\\(\\?:\\.\\[a-z]", RegexOption.IGNORE_CASE)
+
+    /**
+     * Every site a ClearURLs [urlPattern] names: its literal domains (`youtube.com`, `youtu.be`)
+     * and names followed by a generic TLD group, as "name.*" (`amazon.*`). For [apply]'s sites.
+     */
+    fun guessDomains(urlPattern: String): List<String> {
+        val unescaped = urlPattern.replace("\\/", "/").replace("\\.", ".")
+        val literal = literalDomain.findAll(unescaped)
+            .map { it.groupValues[1].lowercase() }
+            .filter { !it.startsWith("a-z") }
+            .mapNotNull { normalizeDomain(it) }
+        val named = nameWithAnyTld.findAll(unescaped)
+            .mapNotNull { normalizeDomain(it.groupValues[1].lowercase() + ".com")?.removeSuffix(".com") }
+            .map { "$it.*" }
+        return (literal + named).distinct().toList()
     }
 
     /**
@@ -102,14 +143,12 @@ object DomainSwapper {
     fun guessDomain(urlPattern: String, providerId: String): String? {
         val unescaped = urlPattern.replace("\\/", "/").replace("\\.", ".")
         // A literal domain such as "youtube.com" or "youtu.be"
-        Regex("([a-z0-9-]{2,}(?:\\.[a-z0-9-]+)*\\.[a-z]{2,})(?![a-z])", RegexOption.IGNORE_CASE)
-            .findAll(unescaped)
+        literalDomain.findAll(unescaped)
             .map { it.groupValues[1].lowercase() }
             .firstOrNull { candidate -> normalizeDomain(candidate) != null && !candidate.startsWith("a-z") }
             ?.let { return normalizeDomain(it) }
         // A name followed by a generic TLD group: "instagram(?:.[a-z]{2,})"
-        Regex("([a-z0-9-]{2,})\\(\\?:\\.\\[a-z]", RegexOption.IGNORE_CASE)
-            .find(unescaped)
+        nameWithAnyTld.find(unescaped)
             ?.let { return normalizeDomain(it.groupValues[1].lowercase() + ".com") }
         val id = providerId.lowercase().filter { it.isLetterOrDigit() || it == '-' }
         return if (id.isNotEmpty() && id != "globalrules") normalizeDomain("$id.com") else null

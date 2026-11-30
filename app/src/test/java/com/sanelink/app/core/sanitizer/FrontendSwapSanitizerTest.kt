@@ -33,6 +33,23 @@ class FrontendSwapSanitizerTest {
     }
 
     @Test
+    fun `youtube patch swap also opens youtu be links on the new site`() {
+        val data = withProviderSwap("youtube", DomainSwap("youtube.com", "yewtu.be"))
+        val sanitizer = UrlSanitizer(data)
+        val result = sanitizer.sanitizeSingleUrl("https://youtu.be/dQw4w9WgXcQ?si=abc")
+        assertEquals("https://yewtu.be/dQw4w9WgXcQ", result.cleanText)
+        assertEquals(result.cleanText, sanitizer.sanitizeSingleUrl(result.cleanText).cleanText)
+        assertEquals("https://yewtu.be/watch?v=1", sanitizer.sanitizeSingleUrl("https://www.youtube.com/watch?v=1&si=abc").cleanText)
+    }
+
+    @Test
+    fun `amazon patch swap covers amazon on any tld`() {
+        val data = withProviderSwap("amazon", DomainSwap("amazon.com", "example.org"))
+        val result = UrlSanitizer(data).sanitizeSingleUrl("https://www.amazon.in/dp/B08N5WRWNW?qid=1600000000")
+        assertEquals("https://example.org/dp/B08N5WRWNW", result.cleanText)
+    }
+
+    @Test
     fun `swap alone still counts as a modification`() {
         val data = withProviderSwap("instagram", DomainSwap("instagram.com", "oginstagram.com"))
         val result = UrlSanitizer(data).sanitizeSingleUrl("https://www.instagram.com/p/abc")

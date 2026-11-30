@@ -15,7 +15,9 @@ internal class ProviderMatcher(
     val rawRules: List<Regex>,
     /** Parameter rules (rules + referralMarketing), each anchored as `^(?:rule)$`. */
     val paramRules: List<Regex>,
-    val frontendSwaps: List<DomainSwap>
+    val frontendSwaps: List<DomainSwap>,
+    /** Every site [pattern] names, so a swap covers all of them (see [DomainSwapper.guessDomains]). */
+    val swapSites: List<String>
 ) {
     fun appliesTo(url: String): Boolean =
         pattern.containsMatchIn(url) && exceptions.none { it.containsMatchIn(url) }
@@ -31,7 +33,8 @@ internal class ProviderMatcher(
                 redirections = rule.redirections.mapNotNull(::compileOrNull),
                 rawRules = rule.rawRules.mapNotNull(::compileOrNull),
                 paramRules = (rule.rules + rule.referralMarketing).mapNotNull(::compileParamRule),
-                frontendSwaps = rule.frontendSwaps
+                frontendSwaps = rule.frontendSwaps,
+                swapSites = if (rule.frontendSwaps.isEmpty()) emptyList() else DomainSwapper.guessDomains(rule.urlPattern)
             )
         }
     }

@@ -185,10 +185,10 @@ class UrlSanitizer private constructor(
                 removedParams.addAll(removed)
             }
 
-            // 6. Frontend swaps: custom rules first, then built-in patches
-            val providerSwaps = matching.flatMap { it.frontendSwaps }
+            // 6. Frontend swaps: custom rules first, then built-in patches. A patch swap covers
+            //    every site its provider names (youtu.be as well as youtube.com).
             val swapped = DomainSwapper.applyFirst(currentUrl, customSwaps)
-                ?: DomainSwapper.applyFirst(currentUrl, providerSwaps)
+                ?: matching.firstNotNullOfOrNull { DomainSwapper.applyFirst(currentUrl, it.frontendSwaps, it.swapSites) }
             if (swapped != null) currentUrl = swapped
         } else {
             DomainSwapper.applyFirst(currentUrl, customSwaps)?.let { currentUrl = it }

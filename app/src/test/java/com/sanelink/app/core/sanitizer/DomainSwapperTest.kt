@@ -63,4 +63,41 @@ class DomainSwapperTest {
         assertEquals("amazon.com", DomainSwapper.guessDomain("^https?:\\/\\/(?:[a-z0-9-]+\\.)*?amazon(?:\\.[a-z]{2,}){1,}", "amazon"))
         assertEquals("tiktok.com", DomainSwapper.guessDomain("", "tiktok"))
     }
+
+    @Test
+    fun `lists every site a ClearURLs pattern names`() {
+        assertEquals(
+            listOf("youtube.com", "youtu.be"),
+            DomainSwapper.guessDomains("^https?:\\/\\/(?:[a-z0-9-]+\\.)*?(youtube\\.com|youtu\\.be)")
+        )
+        assertEquals(listOf("amazon.*"), DomainSwapper.guessDomains("^https?:\\/\\/(?:[a-z0-9-]+\\.)*?amazon(?:\\.[a-z]{2,}){1,}"))
+        assertEquals(listOf("reddit.com"), DomainSwapper.guessDomains("^https?:\\/\\/(?:[a-z0-9-]+\\.)*?reddit.com"))
+    }
+
+    @Test
+    fun `sites widen a swap to the rest of the provider's domains`() {
+        val yt = DomainSwap("youtube.com", "yewtu.be")
+        val ytSites = listOf("youtube.com", "youtu.be")
+        assertEquals("https://yewtu.be/dQw4w9WgXcQ?t=42", DomainSwapper.apply("https://youtu.be/dQw4w9WgXcQ?t=42", yt, ytSites))
+        assertEquals("https://yewtu.be/watch?v=1", DomainSwapper.apply("https://m.youtube.com/watch?v=1", yt, ytSites))
+        assertNull(DomainSwapper.apply("https://youtu.be/dQw4w9WgXcQ", yt))
+        assertNull(DomainSwapper.apply("https://music.youtube.com/watch?v=1", yt, ytSites))
+        assertNull(DomainSwapper.apply("https://yewtu.be/watch?v=1", yt, ytSites))
+
+        val amazon = DomainSwap("amazon.com", "example.org")
+        assertEquals("https://example.org/dp/1", DomainSwapper.apply("https://www.amazon.in/dp/1", amazon, listOf("amazon.*")))
+        assertEquals("https://example.org/dp/1", DomainSwapper.apply("https://amazon.co.uk/dp/1", amazon, listOf("amazon.*")))
+        assertNull(DomainSwapper.apply("https://smile.amazon.de/dp/1", amazon, listOf("amazon.*")))
+        assertNull(DomainSwapper.apply("https://amazonaws.com/x", amazon, listOf("amazon.*")))
+    }
+
+    @Test
+    fun `a swap typed for another domain stays on that domain`() {
+        val ytSites = listOf("youtube.com", "youtu.be")
+        val music = DomainSwap("music.youtube.com", "example.org")
+        assertEquals("https://example.org/watch?v=1", DomainSwapper.apply("https://music.youtube.com/watch?v=1", music, ytSites))
+        assertNull(DomainSwapper.apply("https://www.youtube.com/watch?v=1", music, ytSites))
+        assertNull(DomainSwapper.apply("https://youtu.be/1", music, ytSites))
+        assertNull(DomainSwapper.apply("https://youtu.be/1", DomainSwap("elsewhere.com", "example.org"), ytSites))
+    }
 }
