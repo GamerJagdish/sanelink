@@ -48,4 +48,20 @@ class ClipboardLoopGuardTest {
         now += 5_000
         assertTrue(guard.shouldProcess(dirty))
     }
+
+    @Test
+    fun `seen text is processed again after the rules change`() {
+        val link = "https://site.com/p?ref=abc"
+        assertTrue(guard.shouldProcess(link))
+        assertFalse(guard.shouldProcess(link))
+        guard.resetSeen()
+        assertTrue(guard.shouldProcess(link))
+    }
+
+    @Test
+    fun `resetting seen text still skips our own write`() {
+        guard.recordOwnWrite("https://site.com/p")
+        guard.resetSeen()
+        assertFalse(guard.shouldProcess("https://site.com/p"))
+    }
 }

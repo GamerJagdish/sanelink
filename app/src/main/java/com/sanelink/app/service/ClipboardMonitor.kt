@@ -1,5 +1,7 @@
 package com.sanelink.app.service
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import android.os.SystemClock
 import com.sanelink.app.SaneLinkApp
 import android.Manifest
@@ -111,6 +113,14 @@ object ClipboardMonitor {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { s ->
             s.launch {
                 SaneLinkApp.instance.preferences.autoSanitizeEnabled.collect { autoSanitizeEnabled = it }
+            }
+            // New rules: a link copied again should be cleaned with them, not skipped as seen
+            s.launch {
+                val repository = SaneLinkApp.instance.repository
+                // Only on a real rule change, not on every settings or stats write
+                combine(repository.clearUrlsData, repository.customRules, repository.disabledProviderIds) { rules, customs, off ->
+                    Triple(rules, customs, off)
+                }.distinctUntilChanged().collect { guard.resetSeen() }
             }
         }
         clipboardManager = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.also {

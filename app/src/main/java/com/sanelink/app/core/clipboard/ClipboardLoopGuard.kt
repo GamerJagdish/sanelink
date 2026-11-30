@@ -57,4 +57,10 @@ class ClipboardLoopGuard(
         lastSeenText = text
         return true
     }
+
+    /** Rules changed: text seen earlier may clean differently now, so look at it again. */
+    @Synchronized
+    fun resetSeen() {
+        lastSeenText = null
+    }
 }

@@ -53,6 +53,7 @@ internal class ShellCleaner {
     fun setRules(rulesJson: String) {
         val rules = shellJson.decodeFromString<ShellRules>(rulesJson)
         sanitizer = UrlSanitizer(rules.data, rules.custom, rules.disabled)
+        guard.resetSeen()
     }
 
     fun start(): Boolean {
