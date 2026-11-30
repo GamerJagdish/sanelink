@@ -47,15 +47,17 @@ class OpenLinkActivity : ComponentActivity() {
         val result = app.repository.awaitSanitizer().sanitize(link)
         val target = if (result.wasModified) result.cleanText else link
 
-        if (!openInBrowser(target)) {
+        val opened = openInBrowser(target)
+        if (!opened) {
             // No browser to hand off to: keep the clean link so it isn't lost
             ClipboardCleaner.writeOwnClip(this, target)
             Toast.makeText(applicationContext, "No browser found. Clean link copied.", Toast.LENGTH_LONG).show()
-            return
         }
 
+        // Counts either way: with no browser the clean link was still copied
         if (result.wasModified) ClipboardCleaner.recordCleaned(link, result, CleanSource.OPENED)
         performClickHapticIfEnabled()
+        if (!opened) return
 
         if (result.wasModified && app.preferences.showToastEnabled.first()) {
             val count = result.removedParameters.size
