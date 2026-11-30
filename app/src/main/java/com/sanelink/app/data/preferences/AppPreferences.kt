@@ -266,6 +266,9 @@ class AppPreferences(private val context: Context) {
             prefs[KEY_CUSTOM_RULES] = json.encodeToString(result.customRules)
             prefs[KEY_USER_PATCHES] = json.encodeToString(result.userPatches)
             prefs[KEY_DISABLED_PROVIDERS] = result.disabledProviders
+            val memory = BackupCodec.allOffMemoryAfterImport(prefs[KEY_DISABLED_BEFORE_ALL_OFF], incoming, replace)
+            if (memory == null) prefs.remove(KEY_DISABLED_BEFORE_ALL_OFF)
+            else prefs[KEY_DISABLED_BEFORE_ALL_OFF] = memory
             prefs[KEY_AUTO_SANITIZE] = result.settings.autoSanitize
             prefs[KEY_HAPTIC_FEEDBACK] = result.settings.hapticFeedback
             prefs[KEY_SHOW_TOAST] = result.settings.showToast

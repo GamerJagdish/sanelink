@@ -84,6 +84,14 @@ object BackupCodec {
         )
     }
 
+    /**
+     * The "turn all on" memory (rules that were off before all were turned off) after an import.
+     * Replace drops it, so the backup's own setup is what stays. Merge adds the backup's
+     * switched-off rules to it, so turning all on afterwards keeps them off.
+     */
+    fun allOffMemoryAfterImport(memory: Set<String>?, incoming: SaneLinkBackup, replace: Boolean): Set<String>? =
+        if (replace) null else memory?.plus(incoming.disabledProviders)
+
     /** "3 custom rules, 1 patch, 2 switched-off rules" for the import confirmation. */
     fun summary(backup: SaneLinkBackup): String {
         fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"

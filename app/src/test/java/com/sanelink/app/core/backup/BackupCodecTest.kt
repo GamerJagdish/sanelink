@@ -68,6 +68,18 @@ class BackupCodecTest {
     }
 
     @Test
+    fun `merge adds the backup's switched-off rules to the turn all on memory`() {
+        assertEquals(setOf("a", "b", "google"), BackupCodec.allOffMemoryAfterImport(setOf("a", "b"), full, replace = false))
+        // No memory means not all were turned off: nothing to remember
+        assertEquals(null, BackupCodec.allOffMemoryAfterImport(null, full, replace = false))
+    }
+
+    @Test
+    fun `replace forgets the phone's turn all on memory`() {
+        assertEquals(null, BackupCodec.allOffMemoryAfterImport(setOf("a", "b"), full, replace = true))
+    }
+
+    @Test
     fun `summary counts with plurals`() {
         assertEquals("2 custom rules, 1 patch, 1 switched-off rule", BackupCodec.summary(full))
     }
