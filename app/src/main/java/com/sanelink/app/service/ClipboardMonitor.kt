@@ -248,6 +248,8 @@ object ClipboardMonitor {
         val ctx = appContext ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return // not needed
         if (_status.value.shizukuActive) return
+        // Shizuku's shell process cleans copies itself: our reader would only ask for log access
+        if (ShizukuManager.cleaning.value) return
         if (!_status.value.logAccessGranted) return
         // Declined until the user taps "Ask again", so the prompt doesn't reappear on every open
         if (_status.value.logAccessDenied) return

@@ -203,7 +203,8 @@ object ShizukuManager {
         wantWatching = true
         onSignal = onClipboardSignal
         onActiveChanged = onActive
-        bindIfPossible()
+        // Clean mode may have connected already: then only the watch has to start
+        if (shellService != null) startWatchInBackground() else bindIfPossible()
     }
 
     fun stopWatching() {
