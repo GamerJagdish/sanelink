@@ -16,13 +16,26 @@ import java.util.regex.Pattern
  * only applies when its `urlPattern` matches and none of its `exceptions` do. The catch-all
  * `globalRules` provider obeys its own exceptions too.
  *
- * All regexes are compiled once per instance; build a new instance when rules change.
+ * All regexes are compiled once per instance; build a new instance when rules change, or use
+ * [withCustomRules] to swap only the custom rules while keeping the compiled providers.
  */
-class UrlSanitizer(
-    clearUrlsData: ClearUrlsData = ClearUrlsData(),
-    customRules: List<CustomRule> = emptyList(),
-    disabledProviderIds: Set<String> = emptySet()
+class UrlSanitizer private constructor(
+    private val providers: List<ProviderMatcher>,
+    private val globalProvider: ProviderMatcher?,
+    private val customs: List<CompiledCustom>
 ) {
+
+    constructor(
+        clearUrlsData: ClearUrlsData = ClearUrlsData(),
+        customRules: List<CustomRule> = emptyList(),
+        disabledProviderIds: Set<String> = emptySet()
+    ) : this(compileProviders(clearUrlsData, disabledProviderIds), compileCustoms(customRules))
+
+    private constructor(compiled: List<ProviderMatcher>, customs: List<CompiledCustom>) : this(
+        providers = compiled.filter { it.name != GLOBAL_RULES },
+        globalProvider = compiled.firstOrNull { it.name == GLOBAL_RULES },
+        customs = customs
+    )
 
     private class CompiledCustom(
         val rule: CustomRule,
@@ -30,25 +43,13 @@ class UrlSanitizer(
         val rewrite: Regex?
     )
 
-    private val providers: List<ProviderMatcher>
-    private val globalProvider: ProviderMatcher?
-    private val customs: List<CompiledCustom>
-
-    init {
-        val compiled = clearUrlsData.providers
-            .filterKeys { it !in disabledProviderIds }
-            .mapNotNull { (name, rule) -> ProviderMatcher.from(name, rule) }
-        globalProvider = compiled.firstOrNull { it.name == GLOBAL_RULES }
-        providers = compiled.filter { it.name != GLOBAL_RULES }
-
-        customs = customRules.filter { it.isEnabled }.mapNotNull { custom ->
-            val pattern = compileOrNull(custom.urlPattern) ?: return@mapNotNull null
-            val rewrite = if (!custom.rewritePattern.isNullOrBlank() && !custom.rewriteReplacement.isNullOrBlank()) {
-                compileOrNull(custom.rewritePattern)
-            } else null
-            CompiledCustom(custom, pattern, rewrite)
-        }
-    }
+    /**
+     * This sanitizer with [customRules] in place of its own custom rules. The built-in providers
+     * are reused as compiled, so only the custom rules compile again: cheap enough for a rule
+     * editor's live test on every keystroke.
+     */
+    fun withCustomRules(customRules: List<CustomRule>): UrlSanitizer =
+        UrlSanitizer(providers, globalProvider, compileCustoms(customRules))
 
     /**
      * Sanitizes input text, detecting and cleaning all URLs while preserving surrounding text.
@@ -208,6 +209,20 @@ class UrlSanitizer(
 
     companion object {
         internal const val GLOBAL_RULES = "globalRules"
+
+        private fun compileProviders(clearUrlsData: ClearUrlsData, disabledProviderIds: Set<String>): List<ProviderMatcher> =
+            clearUrlsData.providers
+                .filterKeys { it !in disabledProviderIds }
+                .mapNotNull { (name, rule) -> ProviderMatcher.from(name, rule) }
+
+        private fun compileCustoms(customRules: List<CustomRule>): List<CompiledCustom> =
+            customRules.filter { it.isEnabled }.mapNotNull { custom ->
+                val pattern = compileOrNull(custom.urlPattern) ?: return@mapNotNull null
+                val rewrite = if (!custom.rewritePattern.isNullOrBlank() && !custom.rewriteReplacement.isNullOrBlank()) {
+                    compileOrNull(custom.rewritePattern)
+                } else null
+                CompiledCustom(custom, pattern, rewrite)
+            }
         private const val MAX_REDIRECT_DEPTH = 5
 
         // Detects http(s) URLs inside arbitrary text (trailing punctuation trimmed separately)
