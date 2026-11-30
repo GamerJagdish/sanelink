@@ -8,43 +8,11 @@ private val RegexMeta = Regex("""[\\^$.|?*+()\[\]{}]""")
 /**
  * A link that shows what the rule [id] does: a hand-written one for the best-known sites and
  * redirect wrappers, otherwise a link on the rule's own site carrying a few of its trackers.
- * The generic link is checked against the rule, so the example always falls under it.
+ * Either link is checked against the rule, so the example always falls under it.
  */
 internal fun ruleSampleUrl(id: String, rule: ProviderRule): String {
-    if (rule.redirections.isNotEmpty()) {
-        val redir = rule.redirections.first()
-        if (redir.contains("google")) {
-            return "https://www.google.com/url?q=https%3A%2F%2Fgithub.com%2Ftrending%3Futm_source%3Dgoogle_search&sa=D"
-        }
-        if (redir.contains("reddit")) {
-            return "https://out.reddit.com/url?url=https%3A%2F%2Fwikipedia.org%2Fwiki%2FPrivacy%3Ffbclid%3D123"
-        }
-        if (redir.contains("youtube")) {
-            return "https://www.youtube.com/redirect?q=https%3A%2F%2Fandroid.com%3Futm_campaign%3Dvideo"
-        }
-    }
-
-    val lowerName = id.lowercase()
-    when {
-        lowerName.contains("amazon") ->
-            return "https://www.amazon.com/dp/B08N5WRWNW?tag=affiliate-20&ref_=sr_1_1&keywords=wireless+headphones&qid=1600000000"
-        lowerName == "x" || lowerName.contains("twitter") ->
-            return "https://x.com/username/status/1234567890?s=20&t=487abcdef123&ref_src=twsrc"
-        lowerName.contains("youtube") ->
-            return "https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=trackingToken123&feature=share&t=42s"
-        lowerName.contains("reddit") ->
-            return "https://www.reddit.com/r/technology/comments/xyz/?utm_source=share&share_id=track123&rdt=456"
-        lowerName.contains("tiktok") ->
-            return "https://www.tiktok.com/@user/video/1234567890?_r=1&_t=8aBCdef&is_from_webapp=1"
-        lowerName.contains("instagram") ->
-            return "https://www.instagram.com/p/Cxyz123/?igshid=YmMyMTA2M2Y%3D&utm_source=ig_web_copy_link"
-        lowerName.contains("spotify") ->
-            return "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=ab12cd34ef56&context=spotify%3Aplaylist"
-        lowerName.contains("aliexpress") ->
-            return "https://www.aliexpress.com/item/100500123.html?spm=a2g0o.productlist.0.0&aff_fcid=123456"
-        lowerName.contains("ebay") ->
-            return "https://www.ebay.com/itm/1234567890?mkevt=1&mkcid=1&campid=533123456"
-    }
+    val matcher = ProviderMatcher.from(id, rule)
+    handWrittenSample(id, rule)?.takeIf { matcher == null || matcher.appliesTo(it) }?.let { return it }
 
     if (id == UrlSanitizer.GLOBAL_RULES) {
         return "https://example.com/article?utm_source=newsletter&fbclid=IwAR0abc123"
@@ -67,10 +35,50 @@ internal fun ruleSampleUrl(id: String, rule: ProviderRule): String {
         // A rule tied to particular paths may not cover "/item": the site's root
         guessed?.let { add("https://$it/?$query") }
     }
-    val matcher = ProviderMatcher.from(id, rule)
     return candidates.firstOrNull { matcher == null || matcher.appliesTo(it) }
         ?: candidates.firstOrNull()
         ?: "https://example.com/item?$query"
+}
+
+/** A hand-written link for the best-known sites and redirect wrappers, or null. */
+private fun handWrittenSample(id: String, rule: ProviderRule): String? {
+    if (rule.redirections.isNotEmpty()) {
+        val redir = rule.redirections.first()
+        if (redir.contains("google")) {
+            return "https://www.google.com/url?q=https%3A%2F%2Fgithub.com%2Ftrending%3Futm_source%3Dgoogle_search&sa=D"
+        }
+        if (redir.contains("reddit")) {
+            return "https://out.reddit.com/url?url=https%3A%2F%2Fwikipedia.org%2Fwiki%2FPrivacy%3Ffbclid%3D123"
+        }
+        if (redir.contains("youtube")) {
+            return "https://www.youtube.com/redirect?q=https%3A%2F%2Fandroid.com%3Futm_campaign%3Dvideo"
+        }
+    }
+
+    val lowerName = id.lowercase()
+    return when {
+        lowerName.contains("amazon") ->
+            "https://www.amazon.com/dp/B08N5WRWNW?tag=affiliate-20&ref_=sr_1_1&keywords=wireless+headphones&qid=1600000000"
+        lowerName == "x" ->
+            "https://x.com/username/status/1234567890?s=20&t=487abcdef123&ref_src=twsrc"
+        lowerName.contains("twitter") ->
+            "https://twitter.com/username/status/1234567890?s=20&t=487abcdef123&ref_src=twsrc"
+        lowerName.contains("youtube") ->
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=trackingToken123&feature=share&t=42s"
+        lowerName.contains("reddit") ->
+            "https://www.reddit.com/r/technology/comments/xyz/?utm_source=share&share_id=track123&rdt=456"
+        lowerName.contains("tiktok") ->
+            "https://www.tiktok.com/@user/video/1234567890?_r=1&_t=8aBCdef&is_from_webapp=1"
+        lowerName.contains("instagram") ->
+            "https://www.instagram.com/p/Cxyz123/?igshid=YmMyMTA2M2Y%3D&utm_source=ig_web_copy_link"
+        lowerName.contains("spotify") ->
+            "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=ab12cd34ef56&context=spotify%3Aplaylist"
+        lowerName.contains("aliexpress") ->
+            "https://www.aliexpress.com/item/100500123.html?spm=a2g0o.productlist.0.0&aff_fcid=123456"
+        lowerName.contains("ebay") ->
+            "https://www.ebay.com/itm/1234567890?mkevt=1&mkcid=1&campid=533123456"
+        else -> null
+    }
 }
 
 /** [prefix] (a written-out pattern) with [query] attached, on a made-up path when it has none. */

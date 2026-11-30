@@ -89,9 +89,19 @@ class RuleSampleTest {
             .filter { (_, rule) -> rule.redirections.isEmpty() && rule.exceptions.isEmpty() }
             .filter { (id, rule) -> ProviderMatcher.from(id, rule)?.appliesTo(ruleSampleUrl(id, rule)) == false }
             .keys
-        // Hand-written samples may sit on a sister site; every generic one must match
-        val named = listOf("amazon", "twitter", "youtube", "reddit", "tiktok", "instagram", "spotify", "aliexpress", "ebay")
-        val genericMisses = misses.filterNot { id -> named.any { id.lowercase().contains(it) } || id.lowercase() == "x" }
-        assertTrue("Generic samples not covered: $genericMisses", genericMisses.isEmpty())
+        assertTrue("Samples not covered: $misses", misses.isEmpty())
+    }
+
+    @Test
+    fun handWrittenSamplesFallUnderTheirRules() {
+        for (id in listOf("amazon", "twitter", "x", "youtube", "reddit", "tiktok.com", "instagram", "spotify.com", "aliexpress", "ebay", "google")) {
+            assertCovered(id, providers.getValue(id))
+        }
+    }
+
+    @Test
+    fun twitterSampleIsOnTwitter() {
+        assertTrue(ruleSampleUrl("twitter", providers.getValue("twitter")).startsWith("https://twitter.com/"))
+        assertTrue(ruleSampleUrl("x", providers.getValue("x")).startsWith("https://x.com/"))
     }
 }
