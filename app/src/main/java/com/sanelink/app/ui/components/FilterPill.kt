@@ -9,10 +9,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sanelink.app.R
 import com.sanelink.app.ui.theme.DisplayNumberFont
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.rememberReducedMotion
@@ -40,7 +44,9 @@ import com.sanelink.app.ui.theme.rememberReducedMotion
 /**
  * A filter pill: an optional site monogram, a label and an optional count. Picked, it fills with
  * the secondary color and squares off, and its monogram turns a notch (back again when let go).
- * Used for the Recent links site filter and the Rules tab's quick filters.
+ * Used for the Recent links site filter and the Rules tab's quick filters. Without a count, [done]
+ * adds a trailing check (Auto-Sanitize: that path is live), and [unselectedContainer] lets it rest on
+ * a sheet of another tone.
  */
 @Composable
 fun FilterPill(
@@ -54,7 +60,9 @@ fun FilterPill(
     // Sharing a row equally with its siblings: the label centres and the side padding tightens
     equalWidth: Boolean = false,
     // On a surface of the default color (a raised sheet), pass a lifted tone so the pill shows
-    unselectedContainer: Color = MaterialTheme.colorScheme.surfaceContainerHigh
+    unselectedContainer: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    // A finished step: a check after the label (only without a count)
+    done: Boolean = false
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -96,20 +104,26 @@ fun FilterPill(
         contentColor = content,
         interactionSource = interaction,
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .semantics { contentDescription = spoken }
     ) {
+        val check = count == null && done
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (equalWidth) Arrangement.Center else Arrangement.Start,
             modifier = Modifier
                 .padding(
                     start = if (equalWidth) 8.dp else if (monogram != null) 6.dp else 18.dp,
-                    end = if (equalWidth) 8.dp else if (count != null) 16.dp else 18.dp
+                    end = when {
+                        equalWidth -> 8.dp
+                        check -> 14.dp
+                        count != null -> 16.dp
+                        else -> 18.dp
+                    }
                 )
                 .clearAndSetSemantics { }
         ) {
@@ -125,6 +139,15 @@ fun FilterPill(
                     style = TextStyle(fontFamily = DisplayNumberFont, fontWeight = FontWeight(900), fontSize = 15.sp),
                     color = if (selected) content else content.copy(alpha = 0.72f),
                     maxLines = 1
+                )
+            }
+            if (check) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = if (selected) content else scheme.primary,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

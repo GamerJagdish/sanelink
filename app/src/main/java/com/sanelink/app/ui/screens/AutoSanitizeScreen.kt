@@ -1,55 +1,45 @@
 package com.sanelink.app.ui.screens
 
-import com.sanelink.app.ui.components.ProtectionStatus
-import com.sanelink.app.ui.theme.rememberExitingValue
-import com.sanelink.app.ui.theme.fadeThrough
-import com.sanelink.app.ui.theme.rememberReducedMotion
-import com.sanelink.app.ui.theme.collapseOut
-import com.sanelink.app.ui.theme.expandIn
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.TextButton
-import android.os.PowerManager
-import android.annotation.SuppressLint
 import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.ClipData
-import android.content.ClipboardManager
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,18 +52,36 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -82,17 +90,45 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.service.ClipboardAccessibilityService
+import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
+import com.sanelink.app.ui.components.AutoCoverageLanes
 import com.sanelink.app.ui.components.AutoFitTitleText
-import com.sanelink.app.ui.components.ExpressiveLeadingBadge
+import com.sanelink.app.ui.components.AutoLaneModel
+import com.sanelink.app.ui.components.AutoSectionHead
+import com.sanelink.app.ui.components.AutoStatusShape
+import com.sanelink.app.ui.components.AutoStepAction
+import com.sanelink.app.ui.components.AutoStepExtra
+import com.sanelink.app.ui.components.AutoStepRow
+import com.sanelink.app.ui.components.AutoStepState
 import com.sanelink.app.ui.components.ExpressiveSegmentedListItem
 import com.sanelink.app.ui.components.ExpressiveSingleActionButtonBar
-import com.sanelink.app.ui.components.ExpressiveTactileButton
-import com.sanelink.app.ui.components.ExpressiveTactileIconButton
+import com.sanelink.app.ui.components.ExpressiveSwitch
+import com.sanelink.app.ui.components.FilterPill
+import com.sanelink.app.ui.components.ListSheetCorner
+import com.sanelink.app.ui.components.ListSheetLead
+import com.sanelink.app.ui.components.MorphingShape
+import com.sanelink.app.ui.components.PressableSurface
+import com.sanelink.app.ui.components.ProtectionStatus
+import com.sanelink.app.ui.components.autoStatusPolygon
+import com.sanelink.app.ui.components.listSheet
+import com.sanelink.app.ui.components.rememberAutoMastheadColors
+import com.sanelink.app.ui.components.sheetTop
+import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.performClickHapticIfEnabled
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 // ---- Shared state -------------------------------------------------------------------------
 
@@ -128,6 +164,13 @@ private fun deriveMethod(
     status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> DetectionMethod.SHIZUKU
     status.logAccessGranted && !status.logAccessDenied -> DetectionMethod.ADB
     else -> DetectionMethod.COPY_BUTTONS
+}
+
+private fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
+    AutoSanitizeState.FULL -> ProtectionStatus.FULL
+    AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
+    AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP
+    AutoSanitizeState.PAUSED -> ProtectionStatus.PAUSED
 }
 
 /** Whether SaneLink is exempt from battery optimization, re-checked on every resume. */
@@ -187,6 +230,19 @@ internal fun isAccessibilityServiceEnabled(context: Context): Boolean {
 }
 
 /**
+ * The dashboard toggle's stored value, kept hot for the life of the process: the dashboard warms
+ * it, so the setup page composes with the real value in hand instead of drawing "on" for a frame
+ * and then morphing to paused. Null only until DataStore's first read.
+ */
+private val autoSanitizeToggle: StateFlow<Boolean?> by lazy {
+    SaneLinkApp.instance.preferences.autoSanitizeEnabled.stateIn<Boolean?>(
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        SharingStarted.Eagerly,
+        null
+    )
+}
+
+/**
  * The live auto-sanitize state: the dashboard toggle, the accessibility service and detection.
  * Null until the toggle's stored value has loaded.
  */
@@ -195,102 +251,64 @@ internal fun rememberAutoSanitizeState(): AutoSanitizeState? {
     val serviceEnabled = rememberAccessibilityServiceEnabled()
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
-    val autoEnabled by SaneLinkApp.instance.preferences.autoSanitizeEnabled.collectAsState(initial = null)
+    val autoEnabled by autoSanitizeToggle.collectAsState()
     return autoEnabled?.let { deriveState(it, serviceEnabled, status, shizuku) }
 }
 
 /** [rememberAutoSanitizeState] as the dashboard hero shows it; null until it is known. */
 @Composable
-fun rememberProtectionStatus(): ProtectionStatus? = when (rememberAutoSanitizeState()) {
-    AutoSanitizeState.FULL -> ProtectionStatus.FULL
-    AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
-    AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP
-    AutoSanitizeState.PAUSED -> ProtectionStatus.PAUSED
-    null -> null
-}
-
-// ---- Settings entry -----------------------------------------------------------------------
-
-/** Compact row on the main Settings page that opens [AutoSanitizeScreen]. */
-@Composable
-fun AutoSanitizeSettingsEntry(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // Before the toggle loads, assume on (its default)
-    val state = rememberAutoSanitizeState() ?: AutoSanitizeState.FULL
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-
-    ExpressiveSegmentedListItem(
-        modifier = modifier,
-        leading = { ExpressiveLeadingBadge(icon = painterResource(R.drawable.ic_shield)) },
-        headline = {
-            Text(
-                text = "Background Auto-Sanitize",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                // Very narrow screens: scroll instead of cutting the title off
-                modifier = Modifier.basicMarquee()
-            )
-        },
-        supporting = {
-            // Status pill sits under the summary so neither the title nor the summary is
-            // squeezed by trailing content; the summary may wrap instead of being cut off.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AnimatedContent(
-                    targetState = state,
-                    transitionSpec = { motionScheme.fadeThrough(reducedMotion) },
-                    label = "autoEntrySummary"
-                ) { s ->
-                    Text(
-                        text = when (s) {
-                            AutoSanitizeState.FULL -> "Cleaning every link you copy"
-                            AutoSanitizeState.PARTIAL -> "Cleaning links from Copy buttons"
-                            AutoSanitizeState.NEEDS_SETUP -> "Tap to set up"
-                            AutoSanitizeState.PAUSED -> "Paused from the dashboard"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusPill(state)
-            }
-        },
-        trailing = {
-            Icon(
-                painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        },
-        onClick = onClick
-    )
-}
+fun rememberProtectionStatus(): ProtectionStatus? = rememberAutoSanitizeState()?.toProtection()
 
 // ---- Full page ----------------------------------------------------------------------------
 
+private const val SHEET_TOP_KEY = "sheet-top"
+private const val SHEET_TOP_INDEX = 1
+private const val KEY_A11Y = "a11y"
+private const val KEY_HEAD_COPY = "head-copy"
+
 /**
- * Setup and live status for background clipboard cleaning.
+ * Setup and live status for background clipboard cleaning, as a sibling of Recent links and
+ * Rules: a masthead in the dashboard hero's anatomy (with its switch, and two lanes that say
+ * which copies are caught right now), then one raised sheet of setup steps.
  *
  * Required: the accessibility service (hosts the monitor and lets it briefly take focus).
  * Android 10+ optional boost: Shizuku or a one-time ADB grant so every copy is detected,
- * not just recognisable "Copy" buttons.
+ * not just recognisable "Copy" buttons. Optional on every phone: the battery exemption.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AutoSanitizeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
     val app = SaneLinkApp.instance
+    val scope = rememberCoroutineScope()
     val serviceEnabled = rememberAccessibilityServiceEnabled()
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
-    val autoEnabled by app.preferences.autoSanitizeEnabled.collectAsState(initial = true)
+    // Null only if the page opens before the dashboard ever read the toggle: the content then
+    // waits for it rather than showing the wrong masthead and morphing away from it
+    val storedAutoEnabled by autoSanitizeToggle.collectAsState()
+    val autoEnabled = storedAutoEnabled ?: true
+    val exempt = rememberIgnoringBatteryOptimizations()
     val state = deriveState(autoEnabled, serviceEnabled, status, shizuku)
     val method = deriveMethod(serviceEnabled, status, shizuku)
+    val facts = AutoSetupFacts(
+        serviceEnabled = serviceEnabled,
+        catchesSelectedText = needsSystemSignal,
+        asksForLogs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        shizuku = shizuku,
+        status = status,
+        exempt = exempt
+    )
+    // Follows the live state until a pill is tapped, so a late Shizuku refresh can't leave
+    // the wrong path picked
+    var picked by rememberSaveable { mutableStateOf<AutoCopyPath?>(null) }
+    val path = picked ?: facts.livePath()
+    val fromFile = remember(context) { installedFromFile(context) }
+    val sublines = remember(facts, scheme) { AutoStep.entries.associateWith { sublineFor(it, facts, scheme) } }
 
     // Pick up an ADB grant made while this page is open, without needing a restart.
     LaunchedEffect(status.logAccessGranted) {
@@ -301,8 +319,46 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
         }
     }
 
+    val configuration = LocalConfiguration.current
+    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val listState = rememberLazyListState()
+    val leadPx = with(density) { ListSheetLead.toPx() }
+    val cornerPx = with(density) { ListSheetCorner.toPx() }
+    val overscroll = rememberOverscrollEffect()
+    val keys = remember {
+        buildList {
+            add("masthead"); add(SHEET_TOP_KEY); add(KEY_A11Y)
+            if (needsSystemSignal) {
+                add(KEY_HEAD_COPY); add("paths"); add("path")
+            }
+            add("head-run"); add("battery"); add("footer")
+        }
+    }
+
+    fun showStep(target: String) {
+        scope.launch { context.performClickHapticIfEnabled() }
+        scope.launch {
+            val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == target }
+            if (info != null && !reducedMotion) {
+                listState.animateScrollBy(info.offset.toFloat(), motion.defaultPageSpec())
+            } else {
+                listState.scrollToItem(keys.indexOf(target))
+            }
+        }
+    }
+
+    fun pickPath(p: AutoCopyPath) {
+        if (picked == p && path == p) return
+        picked = p
+        scope.launch { context.performClickHapticIfEnabled() }
+    }
+
+    fun row(step: AutoStep) = sublines.getValue(step)
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = scheme.background,
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
@@ -312,274 +368,679 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                     )
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = scheme.background,
+                    scrolledContainerColor = scheme.background
                 )
             )
         },
         bottomBar = {
-            ExpressiveSingleActionButtonBar(text = "Close", onClick = onBack)
+            ExpressiveSingleActionButtonBar(
+                text = "Close",
+                onClick = onBack,
+                containerColor = scheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                tonalElevation = 0.dp
+            )
         }
-    ) { innerPadding ->
-        Column(
+    ) { inner ->
+        LazyColumn(
+            state = listState,
+            // The stretch moves the painted sheet with the items, so its curve never steps
+            overscrollEffect = overscroll?.withoutVisualEffect(),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+                .padding(top = inner.calculateTopPadding())
+                .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                .listSheet(
+                    top = { listState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, leadPx, cornerPx) },
+                    color = scheme.surfaceContainerHigh
+                ),
+            contentPadding = PaddingValues(bottom = inner.calculateBottomPadding() + 24.dp)
         ) {
-            StatusHeroCard(state = state, method = method, verified = status.logStreamVerified)
-
-            SectionColumn(title = "Required") {
-                AccessibilityRow(serviceEnabled = serviceEnabled)
+            if (storedAutoEnabled == null) return@LazyColumn
+            item(key = "masthead") {
+                SetupMasthead(
+                    status = state.toProtection(),
+                    method = method,
+                    serviceEnabled = serviceEnabled,
+                    autoEnabled = autoEnabled,
+                    onToggle = { on ->
+                        scope.launch {
+                            app.preferences.setAutoSanitize(on)
+                            context.performClickHapticIfEnabled()
+                        }
+                    },
+                    onLane = { lane -> showStep(if (lane == 1 && needsSystemSignal) KEY_HEAD_COPY else KEY_A11Y) },
+                    modifier = Modifier
+                        .padding(horizontal = gutter)
+                        .padding(top = 4.dp, bottom = 20.dp)
+                )
             }
-
+            item(key = SHEET_TOP_KEY) {
+                // The sheet's top edge; the list paints the sheet itself
+                Spacer(Modifier.fillMaxWidth().height(ListSheetLead))
+            }
+            item(key = KEY_A11Y) {
+                val (line, plain) = row(AutoStep.ACCESSIBILITY)
+                Box(Modifier.padding(horizontal = gutter)) {
+                    AutoStepRow(
+                        index = 0,
+                        count = 1,
+                        state = facts.stateOf(AutoStep.ACCESSIBILITY, path),
+                        icon = R.drawable.ic_settings,
+                        title = "Accessibility service",
+                        subline = line,
+                        sublinePlain = plain,
+                        compact = compact,
+                        action = AutoStepAction(
+                            label = if (serviceEnabled) "Manage" else "Open settings",
+                            icon = R.drawable.ic_open_in_new,
+                            onClick = { openAccessibilitySettings(context) }
+                        ),
+                        extra = {
+                            AutoStepExtra(
+                                visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !serviceEnabled && fromFile
+                            ) { GreyedOutWell() }
+                        }
+                    )
+                }
+            }
             if (needsSystemSignal) {
-                SectionColumn(
-                    title = "Catch every copy",
-                    subtitle = "Optional. Pick one. Without it, SaneLink only notices Copy buttons such as the share sheet's, not copying selected text."
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        ShizukuRow(shizuku = shizuku, serviceEnabled = serviceEnabled, index = 0, count = 2)
-                        AdbRow(status = status, shizukuActive = method == DetectionMethod.SHIZUKU, index = 1, count = 2)
-                    }
-                }
-            }
-
-            SectionColumn(
-                title = "Stay reliable",
-                subtitle = "Optional. Only needed if your phone closes SaneLink in the background."
-            ) {
-                BatteryOptimizationRow()
-            }
-
-            Text(
-                text = "Everything happens on your device. SaneLink only looks for copy actions and the system's \"clipboard changed\" signal; it never stores, uploads or reads anything else. When a link is copied in another app, SaneLink briefly opens an invisible window, because Android only lets the app on screen read the clipboard.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionColumn(
-    title: String,
-    subtitle: String? = null,
-    content: @Composable () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-        }
-        content()
-    }
-}
-
-@Composable
-private fun StatusHeroCard(state: AutoSanitizeState, method: DetectionMethod, verified: Boolean) {
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val scheme = MaterialTheme.colorScheme
-    val active = state == AutoSanitizeState.FULL || state == AutoSanitizeState.PARTIAL
-    val container by animateColorAsState(
-        when (state) {
-            AutoSanitizeState.FULL -> scheme.primaryContainer
-            AutoSanitizeState.PARTIAL -> scheme.tertiaryContainer
-            AutoSanitizeState.NEEDS_SETUP -> scheme.errorContainer
-            AutoSanitizeState.PAUSED -> scheme.surfaceContainer
-        },
-        motionScheme.defaultColorEffects,
-        label = "heroContainer"
-    )
-    val content by animateColorAsState(
-        when (state) {
-            AutoSanitizeState.FULL -> scheme.onPrimaryContainer
-            AutoSanitizeState.PARTIAL -> scheme.onTertiaryContainer
-            AutoSanitizeState.NEEDS_SETUP -> scheme.onErrorContainer
-            AutoSanitizeState.PAUSED -> scheme.onSurface
-        },
-        motionScheme.fastColorEffects,
-        label = "heroContent"
-    )
-    val corner by animateDpAsState(
-        if (active) 32.dp else 24.dp,
-        motionScheme.defaultSpatialSpec(),
-        label = "heroCorner"
-    )
-    val iconScale by animateFloatAsState(if (active) 1f else 0.9f, motionScheme.defaultSpatial, label = "heroIconScale")
-
-    Surface(
-        shape = RoundedCornerShape(corner),
-        color = container,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    }
-                    .clip(RoundedCornerShape(if (active) 26.dp else 16.dp))
-                    .background(content.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(if (active) R.drawable.ic_shield else R.drawable.ic_info),
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-            AnimatedContent(
-                targetState = state,
-                transitionSpec = { motionScheme.fadeThrough(reducedMotion) },
-                label = "heroText"
-            ) { s ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = when (s) {
-                            AutoSanitizeState.FULL -> "Every copy is cleaned"
-                            AutoSanitizeState.PARTIAL -> "Partly active"
-                            AutoSanitizeState.NEEDS_SETUP -> "Not set up yet"
-                            AutoSanitizeState.PAUSED -> "Paused"
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = when (s) {
-                            AutoSanitizeState.FULL -> "Tracking is stripped from copied links before you paste them."
-                            AutoSanitizeState.PARTIAL -> "Links copied with Copy buttons (like the share sheet's) are cleaned. Copying selected text needs Shizuku or the ADB grant below."
-                            AutoSanitizeState.NEEDS_SETUP -> "Turn on the accessibility service below to start cleaning copied links."
-                            AutoSanitizeState.PAUSED -> "Protection is off. Turn it back on from the dashboard."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = content.copy(alpha = 0.85f)
+                item(key = KEY_HEAD_COPY) {
+                    AutoSectionHead(
+                        title = "Catch every copy",
+                        subline = "Optional · pick one",
+                        spoken = "Catch every copy, optional, pick one",
+                        gutter = gutter
                     )
                 }
-            }
-            // Keeps its last text while collapsing
-            val shownMethod = rememberExitingValue(method.takeIf { it != DetectionMethod.NONE })
-            AnimatedVisibility(
-                visible = method != DetectionMethod.NONE,
-                enter = motionScheme.expandIn(reducedMotion),
-                exit = motionScheme.collapseOut(reducedMotion)
-            ) {
-                Surface(shape = RoundedCornerShape(14.dp), color = content.copy(alpha = 0.10f)) {
-                    Text(
-                        text = when (shownMethod) {
-                            DetectionMethod.DIRECT -> "Detection: direct (Android 9 and below)"
-                            DetectionMethod.SHIZUKU -> if (verified) "Detection: Shizuku · verified" else "Detection: Shizuku"
-                            DetectionMethod.ADB -> if (verified) "Detection: log access · verified" else "Detection: log access"
-                            DetectionMethod.COPY_BUTTONS -> "Detection: Copy buttons only"
-                            DetectionMethod.NONE, null -> ""
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = content,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccessibilityRow(serviceEnabled: Boolean) {
-    val context = LocalContext.current
-    ExpressiveSegmentedListItem(
-        leading = { CheckBadge(done = serviceEnabled, icon = R.drawable.ic_settings) },
-        headline = { RowTitle("Accessibility service") },
-        supporting = {
-            Column {
-                RowBody(
-                    if (needsSystemSignal) {
-                        "Settings → Accessibility → SaneLink → On. Keeps SaneLink ready in the background and lets it read the clipboard right after you copy."
-                    } else {
-                        "Settings → Accessibility → SaneLink → On. Keeps SaneLink running so it can clean every copied link."
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                TactileActionButton(
-                    text = if (serviceEnabled) "Enabled" else "Open settings",
-                    icon = if (serviceEnabled) R.drawable.ic_check else R.drawable.ic_open_in_new,
-                    filled = !serviceEnabled,
-                    onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                item(key = "paths") {
+                    FlowRow(
+                        modifier = Modifier
+                            .padding(horizontal = gutter)
+                            .padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterPill(
+                            label = "Shizuku",
+                            count = null,
+                            selected = path == AutoCopyPath.SHIZUKU,
+                            onClick = { pickPath(AutoCopyPath.SHIZUKU) },
+                            spoken = "Shizuku" + if (facts.shizukuLive) ", connected" else "",
+                            done = facts.shizukuLive,
+                            unselectedContainer = scheme.surfaceBright
+                        )
+                        FilterPill(
+                            label = "ADB",
+                            count = null,
+                            selected = path == AutoCopyPath.ADB,
+                            onClick = { pickPath(AutoCopyPath.ADB) },
+                            // Checked with its last step, once Android has confirmed log access
+                            spoken = "ADB" + if (facts.adbConfirmed) ", granted" else "",
+                            done = facts.adbConfirmed,
+                            unselectedContainer = scheme.surfaceBright
                         )
                     }
+                }
+                item(key = "path") {
+                    AnimatedContent(
+                        targetState = path,
+                        transitionSpec = { motion.fadeThrough(reducedMotion) },
+                        label = "copyPath"
+                    ) { p ->
+                        Column(
+                            modifier = Modifier.padding(horizontal = gutter),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            val steps = facts.pathSteps(p)
+                            steps.forEachIndexed { i, step ->
+                                PathStepRow(step, i, steps.size, facts, p, sublines.getValue(step), compact)
+                            }
+                        }
+                    }
+                }
+            }
+            item(key = "head-run") {
+                AutoSectionHead(
+                    title = "Stay running",
+                    subline = "Optional",
+                    spoken = "Stay running, optional",
+                    gutter = gutter
                 )
             }
+            item(key = "battery") {
+                val (line, plain) = row(AutoStep.BATTERY)
+                Box(Modifier.padding(horizontal = gutter)) {
+                    AutoStepRow(
+                        index = 0,
+                        count = 1,
+                        state = facts.stateOf(AutoStep.BATTERY, path),
+                        icon = R.drawable.ic_battery,
+                        title = "Ignore battery optimization",
+                        subline = line,
+                        sublinePlain = plain,
+                        compact = compact,
+                        action = AutoStepAction(
+                            label = if (exempt) "Manage" else "Allow",
+                            icon = R.drawable.ic_open_in_new,
+                            onClick = { openBatteryOptimizationSettings(context, exempt) }
+                        ),
+                        footer = { BrandLink() }
+                    )
+                }
+            }
+            item(key = "footer") {
+                DeviceOnlyFooter(gutter)
+            }
         }
+    }
+}
+
+/** One step of the picked copy path, with its button and what sits under its line. */
+@Composable
+private fun PathStepRow(
+    step: AutoStep,
+    index: Int,
+    count: Int,
+    facts: AutoSetupFacts,
+    path: AutoCopyPath,
+    subline: Pair<AnnotatedString, String>,
+    compact: Boolean
+) {
+    val context = LocalContext.current
+    val state = facts.stateOf(step, path)
+    val openShizuku = {
+        val intent = ShizukuManager.launchIntent(context)
+        if (intent != null) context.startActivity(intent) else ShizukuManager.refresh()
+    }
+    val (icon, title) = when (step) {
+        AutoStep.SHIZUKU_INSTALL -> R.drawable.ic_download to "Install Shizuku"
+        AutoStep.SHIZUKU_START -> R.drawable.ic_refresh to "Start Shizuku"
+        AutoStep.SHIZUKU_ALLOW -> R.drawable.ic_shield to "Allow SaneLink"
+        AutoStep.ADB_COMMAND -> R.drawable.ic_code to "Run one command"
+        AutoStep.ADB_PROMPT -> R.drawable.ic_text_fields to "Allow device logs"
+        AutoStep.ACCESSIBILITY, AutoStep.BATTERY -> return
+    }
+    val action = when (step) {
+        AutoStep.SHIZUKU_INSTALL ->
+            if (state == AutoStepState.DONE) null
+            else AutoStepAction("Get Shizuku", R.drawable.ic_open_in_new) { openShizukuDownload(context) }
+        AutoStep.SHIZUKU_START ->
+            if (state == AutoStepState.DONE) null
+            else AutoStepAction("Open Shizuku", R.drawable.ic_open_in_new, openShizuku)
+        AutoStep.SHIZUKU_ALLOW -> when {
+            state == AutoStepState.DONE -> AutoStepAction("Open Shizuku", R.drawable.ic_open_in_new, openShizuku)
+            facts.shizuku == ShizukuManager.State.PERMISSION_REQUIRED ->
+                AutoStepAction("Allow", R.drawable.ic_check) { ShizukuManager.requestPermission() }
+            else -> null
+        }
+        AutoStep.ADB_PROMPT ->
+            if (facts.status.logAccessGranted && facts.status.logAccessDenied) {
+                AutoStepAction("Ask again", R.drawable.ic_refresh) { ClipboardMonitor.retryLogAccess() }
+            } else null
+        else -> null
+    }
+    val extra: (@Composable () -> Unit)? = when (step) {
+        AutoStep.SHIZUKU_ALLOW -> {
+            { AutoStepExtra(visible = facts.shizukuLive) { StepNote("Removing SaneLink in Shizuku also switches off Accessibility above.") } }
+        }
+        AutoStep.ADB_COMMAND -> {
+            {
+                AutoStepExtra(visible = !facts.status.logAccessGranted) {
+                    CommandWell(packageName = context.packageName, compact = compact)
+                }
+            }
+        }
+        AutoStep.ADB_PROMPT -> {
+            {
+                AutoStepExtra(visible = state != AutoStepState.LATER) {
+                    StepNote("Android asks again after a reboot or force stop. Open SaneLink once to answer.")
+                }
+            }
+        }
+        else -> null
+    }
+    AutoStepRow(
+        index = index,
+        count = count,
+        state = state,
+        icon = icon,
+        title = title,
+        subline = subline.first,
+        sublinePlain = subline.second,
+        compact = compact,
+        action = action,
+        extra = extra
     )
 }
 
 /**
- * Optional exemption from battery optimization. Stock Android keeps an enabled accessibility
- * service running anyway; this helps on phones with aggressive battery managers (Samsung,
- * Xiaomi, OnePlus, Oppo, Vivo, Huawei), which can close SaneLink and switch its service off.
+ * The masthead: the dashboard hero's anatomy (status shape, switch, headline) with two lanes
+ * that say which copies are caught right now instead of a paragraph. Only the switch toggles.
  */
 @Composable
-private fun BatteryOptimizationRow() {
-    val context = LocalContext.current
-    val exempt = rememberIgnoringBatteryOptimizations()
-    ExpressiveSegmentedListItem(
-        leading = { CheckBadge(done = exempt, icon = R.drawable.ic_battery) },
-        headline = { RowTitle("Ignore battery optimization") },
-        supporting = {
-            Column {
-                RowBody(
-                    if (exempt) {
-                        "SaneLink is exempt, so Android won't put it to sleep. It uses no battery while it waits for a copy."
-                    } else {
-                        "Some phones close background apps to save battery, which stops auto-clean until you open SaneLink again. Allowing this keeps it running; SaneLink uses no battery while it waits for a copy."
+private fun SetupMasthead(
+    status: ProtectionStatus,
+    method: DetectionMethod,
+    serviceEnabled: Boolean,
+    autoEnabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onLane: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val colors = rememberAutoMastheadColors(status)
+    val paused = status == ProtectionStatus.PAUSED
+    val largeText = LocalDensity.current.fontScale > 1.3f
+
+    Surface(
+        shape = RoundedCornerShape(36.dp),
+        color = colors.container,
+        contentColor = colors.content,
+        border = if (paused) BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)) else null,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                AutoStatusShape(status = status, shapeColor = colors.shape, faceColor = colors.face)
+                Spacer(Modifier.weight(1f))
+                ExpressiveSwitch(
+                    checked = autoEnabled,
+                    onCheckedChange = onToggle,
+                    filledContainer = if (!paused) colors.container to colors.content else null,
+                    modifier = Modifier.semantics { contentDescription = "Auto-Sanitize" }
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Keyed on the words, so FULL and PARTIAL (same headline) don't blink it out and back
+            val headline = when (status) {
+                ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> "Sane links on"
+                ProtectionStatus.NEEDS_SETUP -> "Almost sane"
+                ProtectionStatus.PAUSED -> "Insane links on"
+            }
+            AnimatedContent(
+                targetState = headline,
+                transitionSpec = { motion.fadeThrough(reducedMotion) },
+                label = "mastheadHeadline"
+            ) { text ->
+                Text(
+                    text = text,
+                    style = TextStyle(
+                        fontFamily = DisplayFont,
+                        fontWeight = FontWeight(900),
+                        lineHeight = 36.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    // Large text: a second line instead of cutting the status off
+                    maxLines = if (largeText) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
+                    color = colors.content,
+                    modifier = Modifier.semantics { heading() }
+                )
+            }
+
+            AnimatedContent(
+                targetState = paused,
+                transitionSpec = { motion.fadeThrough(reducedMotion) },
+                label = "mastheadBody"
+            ) { isPaused ->
+                if (isPaused) {
+                    Column {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Copied links keep their trackers.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.content.copy(alpha = 0.82f),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
                     }
-                )
-                Spacer(Modifier.height(12.dp))
-                TactileActionButton(
-                    text = if (exempt) "Allowed · Manage" else "Allow",
-                    icon = R.drawable.ic_open_in_new,
-                    onClick = { openBatteryOptimizationSettings(context, exempt) }
-                )
-                if (!exempt) {
-                    Spacer(Modifier.height(8.dp))
-                    RowBody("Still closed? Some brands have their own switch, often called Autostart or Sleeping apps. dontkillmyapp.com lists the steps for each brand.")
-                    TextLinkButton("Open dontkillmyapp.com") {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://dontkillmyapp.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                } else {
+                    Column {
+                        Spacer(Modifier.height(18.dp))
+                        AutoCoverageLanes(
+                            first = copyButtonsLane(serviceEnabled),
+                            second = selectedTextLane(method),
+                            colors = colors,
+                            onLane = onLane
                         )
                     }
                 }
             }
         }
+    }
+}
+
+private fun copyButtonsLane(serviceEnabled: Boolean) = AutoLaneModel(
+    label = "Copy buttons",
+    caption = if (serviceEnabled) "Caught" else "Not yet",
+    caught = serviceEnabled,
+    spoken = if (serviceEnabled) "Copy buttons, caught" else "Copy buttons, not caught yet"
+)
+
+private fun selectedTextLane(method: DetectionMethod): AutoLaneModel {
+    val caption = when (method) {
+        DetectionMethod.DIRECT -> "Caught"
+        DetectionMethod.SHIZUKU -> "Through Shizuku"
+        DetectionMethod.ADB -> "Through device logs"
+        DetectionMethod.COPY_BUTTONS, DetectionMethod.NONE -> "Not yet"
+    }
+    val caught = method == DetectionMethod.DIRECT || method == DetectionMethod.SHIZUKU || method == DetectionMethod.ADB
+    return AutoLaneModel(
+        label = "Selected text",
+        caption = caption,
+        caught = caught,
+        spoken = if (caught) "Selected text, ${caption.lowercase()}" else "Selected text, not caught yet"
     )
+}
+
+// ---- Sublines -----------------------------------------------------------------------------
+
+/** One part of a step's line: the done word, an emphasised word, or the rest. */
+private enum class Tone { DONE, EMPHASIS, REST }
+
+/**
+ * A step's two-tone line, its parts joined with " · " (the plain words joined with ", " for
+ * TalkBack): the done word in primary, words that need a look in onSurface, the rest quiet.
+ */
+private fun line(scheme: ColorScheme, vararg parts: Pair<Tone, String>): Pair<AnnotatedString, String> {
+    val text = buildAnnotatedString {
+        parts.forEachIndexed { i, (tone, words) ->
+            if (i > 0) append(" · ")
+            val style = when (tone) {
+                Tone.DONE -> SpanStyle(color = scheme.primary, fontWeight = FontWeight.SemiBold)
+                Tone.EMPHASIS -> SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Tone.REST -> SpanStyle(color = scheme.onSurfaceVariant)
+            }
+            withStyle(style) { append(words) }
+        }
+    }
+    return text to parts.joinToString(", ") { it.second }
+}
+
+private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorScheme): Pair<AnnotatedString, String> {
+    val done = facts.isDone(step)
+    val ready = facts.isReady(step)
+    val status = facts.status
+    return when (step) {
+        AutoStep.ACCESSIBILITY ->
+            if (done) line(scheme, Tone.DONE to "On")
+            else line(scheme, Tone.EMPHASIS to "Required", Tone.REST to "Settings › Accessibility › SaneLink")
+        AutoStep.SHIZUKU_INSTALL ->
+            if (done) line(scheme, Tone.DONE to "Installed") else line(scheme, Tone.REST to "No computer needed")
+        AutoStep.SHIZUKU_START -> when {
+            done -> line(scheme, Tone.DONE to "Running")
+            !ready -> line(scheme, Tone.REST to "After it's installed")
+            facts.shizuku == ShizukuManager.State.UNAVAILABLE ->
+                line(scheme, Tone.EMPHASIS to "Couldn't connect", Tone.REST to "update Shizuku and start it again")
+            else -> line(scheme, Tone.REST to "Start it in Shizuku", Tone.REST to "again after each reboot unless rooted")
+        }
+        AutoStep.SHIZUKU_ALLOW -> when {
+            facts.shizukuLive ->
+                if (status.logStreamVerified) line(scheme, Tone.DONE to "Connected", Tone.REST to "verified")
+                else line(scheme, Tone.DONE to "Connected")
+            done && !facts.serviceEnabled -> line(scheme, Tone.DONE to "Allowed", Tone.REST to "starts once Accessibility is on")
+            done -> line(scheme, Tone.DONE to "Allowed", Tone.REST to "connecting…")
+            !ready -> line(scheme, Tone.REST to "After Shizuku starts")
+            else -> line(scheme, Tone.REST to "Shizuku is waiting for your OK")
+        }
+        AutoStep.ADB_COMMAND -> when {
+            !done -> line(scheme, Tone.REST to "USB debugging on, from a computer:")
+            facts.shizukuLive -> line(scheme, Tone.DONE to "Granted", Tone.REST to "backup if Shizuku stops")
+            // No prompt step below Android 13, so this row says what the log reader is doing
+            !facts.asksForLogs -> logStreamDetail(status)
+                ?.let { line(scheme, Tone.DONE to "Granted", Tone.REST to it) }
+                ?: line(scheme, Tone.DONE to "Granted")
+            else -> line(scheme, Tone.DONE to "Granted")
+        }
+        AutoStep.ADB_PROMPT -> adbPromptSubline(facts, scheme)
+        AutoStep.BATTERY ->
+            if (done) line(scheme, Tone.DONE to "Allowed")
+            else line(scheme, Tone.REST to "Some phones close SaneLink", Tone.REST to "it uses no battery while waiting")
+    }
+}
+
+/**
+ * Android 13+'s "access all device logs" prompt, after the command: what the log reader is doing.
+ * "Allowed" only once Android has confirmed it; until then the prompt may still be open.
+ */
+private fun adbPromptSubline(facts: AutoSetupFacts, scheme: ColorScheme): Pair<AnnotatedString, String> {
+    val status = facts.status
+    val detail = logStreamDetail(status)
+    return when {
+        !status.logAccessGranted -> line(scheme, Tone.REST to "Android asks after the command")
+        status.logAccessDenied -> line(scheme, Tone.EMPHASIS to "Declined", Tone.REST to "choose Allow this time")
+        facts.adbConfirmed ->
+            if (detail != null) line(scheme, Tone.DONE to "Allowed", Tone.REST to detail)
+            else line(scheme, Tone.DONE to "Allowed")
+        // Shizuku replaces the log reader, so Android hasn't asked yet
+        facts.shizukuLive -> line(scheme, Tone.REST to "Android asks if Shizuku stops")
+        status.logStreamRunning -> line(scheme, Tone.EMPHASIS to "Choose Allow", Tone.REST to "waiting for Android to confirm…")
+        detail != null -> line(scheme, Tone.REST to detail)
+        else -> line(scheme, Tone.REST to "Android asks after the command")
+    }
+}
+
+// ---- Step contents ------------------------------------------------------------------------
+
+/** A quiet note under a step's line. */
+@Composable
+private fun StepNote(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * Android 13+ blocks the accessibility switch for apps installed from a file until restricted
+ * settings are allowed in App info.
+ */
+@Composable
+private fun GreyedOutWell() {
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Greyed out?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = scheme.onSurface)
+            Text(
+                "Android blocks this switch for apps installed from a file. Open App info, tap ⋮, then Allow restricted settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant
+            )
+            PressableSurface(
+                onClick = {
+                    scope.launch { context.performClickHapticIfEnabled() }
+                    openAppInfo(context)
+                },
+                color = scheme.surfaceBright,
+                contentColor = scheme.onSurface,
+                restingCorner = 24,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { role = Role.Button }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Text(
+                        "Open App info",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The one ADB command, with the package name in primary (it's yours) and the dots as break
+ * points, so it wraps cleanly at any width. Copying gives the plain command.
+ */
+@Composable
+private fun CommandWell(packageName: String, compact: Boolean) {
+    val context = LocalContext.current
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val permission = "android.permission.READ_LOGS"
+    val command = "adb shell pm grant $packageName $permission"
+    val shown = remember(packageName, scheme) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = scheme.onSurfaceVariant)) { append("adb shell pm grant ") }
+            withStyle(SpanStyle(color = scheme.primary, fontWeight = FontWeight.SemiBold)) { append(packageName.withDotBreaks()) }
+            withStyle(SpanStyle(color = scheme.onSurface)) { append(" " + permission.withDotBreaks()) }
+        }
+    }
+    var copiedAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(copiedAt) {
+        if (copiedAt > 0L) {
+            delay(1600)
+            copiedAt = 0L
+        }
+    }
+    val copied = copiedAt > 0L
+
+    val text = @Composable { modifier: Modifier ->
+        Text(
+            text = shown,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansCode),
+            modifier = modifier
+                .padding(vertical = 8.dp)
+                .clearAndSetSemantics { contentDescription = command }
+        )
+    }
+    val key = @Composable { modifier: Modifier ->
+        PressableSurface(
+            onClick = {
+                if (ClipboardCleaner.writeOwnClip(context, command)) copiedAt = System.currentTimeMillis()
+                scope.launch { context.performClickHapticIfEnabled() }
+            },
+            color = scheme.surfaceBright,
+            contentColor = scheme.onSurface,
+            restingCorner = 16,
+            modifier = modifier
+                .size(48.dp)
+                .semantics {
+                    role = Role.Button
+                    contentDescription = "Copy command"
+                    if (copied) stateDescription = "Copied"
+                    liveRegion = LiveRegionMode.Polite
+                }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                AnimatedContent(copied, transitionSpec = { motion.fadeThrough(reducedMotion) }, label = "copyCommand") { done ->
+                    Icon(
+                        painter = painterResource(if (done) R.drawable.ic_check else R.drawable.ic_content_copy),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    Surface(shape = RoundedCornerShape(16.dp), color = scheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+        if (compact) {
+            Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
+                text(Modifier.fillMaxWidth().padding(end = 8.dp))
+                key(Modifier.align(Alignment.End))
+            }
+        } else {
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
+                text(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                key(Modifier)
+            }
+        }
+    }
+}
+
+/** Display only: a zero-width space after each dot, so long names break there. */
+private fun String.withDotBreaks(): String = replace(".", ".​")
+
+/** A quiet link to dontkillmyapp.com, for phones whose own battery manager closes SaneLink. */
+@Composable
+private fun BrandLink() {
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) {
+                scope.launch { context.performClickHapticIfEnabled() }
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://dontkillmyapp.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (_: Exception) {
+                    // No browser
+                }
+            }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp)
+    ) {
+        Text(
+            "Steps for your phone's brand",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.secondary,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(Modifier.width(6.dp))
+        Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, tint = scheme.secondary, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** What SaneLink does with the access it's given, kept in view under the steps. */
+@Composable
+private fun DeviceOnlyFooter(gutter: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = gutter + 8.dp, end = gutter + 4.dp, top = 28.dp)
+            .semantics(mergeDescendants = true) { }
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_shield),
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(18.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("On this phone only", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "SaneLink watches only for copies. To read one, it opens an invisible window for a moment, since Android lets only the app on screen read the clipboard.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// ---- Intents ------------------------------------------------------------------------------
+
+private fun openAccessibilitySettings(context: Context) {
+    try {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: Exception) {
+        // Some OEM builds lack the screen
+    }
 }
 
 /**
@@ -600,146 +1061,6 @@ private fun openBatteryOptimizationSettings(context: Context, exempt: Boolean) {
     }
 }
 
-@Composable
-private fun TextLinkButton(text: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
-        Text(text, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun ShizukuRow(shizuku: ShizukuManager.State, serviceEnabled: Boolean, index: Int, count: Int) {
-    val context = LocalContext.current
-    val active = shizuku == ShizukuManager.State.ACTIVE
-    ExpressiveSegmentedListItem(
-        index = index,
-        count = count,
-        leading = { CheckBadge(done = active, icon = R.drawable.ic_code) },
-        headline = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RowTitle("Shizuku")
-                Spacer(Modifier.size(8.dp))
-                SmallTag("Recommended")
-            }
-        },
-        supporting = {
-            Column {
-                RowBody(
-                    when (shizuku) {
-                        ShizukuManager.State.NOT_INSTALLED -> "No computer needed after Shizuku is set up, and no log-access prompts. Install Shizuku, start it, then come back here."
-                        ShizukuManager.State.NOT_RUNNING -> "Shizuku is installed but not running. Start it in the Shizuku app (needed again after each reboot unless your device is rooted)."
-                        ShizukuManager.State.PERMISSION_REQUIRED -> "Shizuku is running. Allow SaneLink to use it."
-                        ShizukuManager.State.READY -> if (serviceEnabled) "Allowed. Connecting…" else "Allowed. It starts working once the accessibility service is on."
-                        ShizukuManager.State.ACTIVE -> "Connected. Every copy is detected through Shizuku. To stop, turn SaneLink off in Shizuku's authorized apps. Shizuku then closes SaneLink, which also switches off its accessibility service, so turn that back on above."
-                        ShizukuManager.State.UNAVAILABLE -> "This Shizuku version isn't supported or the connection failed. Update Shizuku and restart it."
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                when (shizuku) {
-                    ShizukuManager.State.NOT_INSTALLED -> TactileActionButton("Get Shizuku", R.drawable.ic_open_in_new) {
-                        openShizukuDownload(context)
-                    }
-                    ShizukuManager.State.NOT_RUNNING,
-                    ShizukuManager.State.UNAVAILABLE -> TactileActionButton("Open Shizuku", R.drawable.ic_open_in_new) {
-                        ShizukuManager.launchIntent(context)?.let(context::startActivity)
-                    }
-                    ShizukuManager.State.PERMISSION_REQUIRED -> TactileActionButton("Allow SaneLink", R.drawable.ic_check, filled = true) {
-                        ShizukuManager.requestPermission()
-                    }
-                    ShizukuManager.State.READY,
-                    ShizukuManager.State.ACTIVE -> TactileActionButton(
-                        text = if (active) "Connected · Manage" else "Allowed · Manage",
-                        icon = R.drawable.ic_open_in_new,
-                        // Access is granted and revoked in Shizuku itself, so take the user there.
-                        onClick = {
-                            val intent = ShizukuManager.launchIntent(context)
-                            if (intent != null) context.startActivity(intent) else ShizukuManager.refresh()
-                        }
-                    )
-                }
-            }
-        }
-    )
-}
-
-@Composable
-private fun AdbRow(status: ClipboardMonitor.Status, shizukuActive: Boolean, index: Int, count: Int) {
-    val context = LocalContext.current
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val adbCommand = remember(context) {
-        "adb shell pm grant ${context.packageName} android.permission.READ_LOGS"
-    }
-    val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, motionScheme.fastSpatial, label = "adbChevron")
-
-    ExpressiveSegmentedListItem(
-        index = index,
-        count = count,
-        onClick = { expanded = !expanded },
-        leading = { CheckBadge(done = status.logAccessGranted && !status.logAccessDenied, icon = R.drawable.ic_code) },
-        headline = { RowTitle("ADB command") },
-        supporting = {
-            Column {
-                RowBody(
-                    when {
-                        status.logAccessGranted && shizukuActive -> "Granted. Used automatically if Shizuku stops."
-                        status.logAccessGranted -> logStreamDetail(status)
-                        else -> "No extra app. Run one command from a computer, once."
-                    }
-                )
-                // Android 13+ prompt was declined: offer to show it again (needs SaneLink on screen)
-                AnimatedVisibility(
-                    visible = status.logAccessGranted && status.logAccessDenied && !shizukuActive,
-                    enter = motionScheme.expandIn(rememberReducedMotion()),
-                exit = motionScheme.collapseOut(rememberReducedMotion())
-                ) {
-                    Column(modifier = Modifier.padding(top = 12.dp)) {
-                        TactileActionButton(
-                            text = "Ask again",
-                            icon = R.drawable.ic_refresh,
-                            filled = true,
-                            onClick = { ClipboardMonitor.retryLogAccess() }
-                        )
-                    }
-                }
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = motionScheme.expandIn(rememberReducedMotion()),
-                exit = motionScheme.collapseOut(rememberReducedMotion())
-                ) {
-                    Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RowBody("Turn on USB debugging, connect your computer and run:")
-                        CommandBox(command = adbCommand)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            RowBody("Android 13+: when asked \"Allow SaneLink to access all device logs?\", choose Allow. Android asks again after a reboot or force-stop; just open SaneLink once.")
-                        }
-                    }
-                }
-            }
-        },
-        trailing = {
-            Icon(
-                painter = painterResource(R.drawable.ic_chevron_right),
-                contentDescription = if (expanded) "Hide command" else "Show command",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(20.dp)
-                    .graphicsLayer { rotationZ = chevronRotation }
-            )
-        }
-    )
-}
-
-private fun logStreamDetail(status: ClipboardMonitor.Status): String = when {
-    !status.serviceConnected -> "Granted. Starts once the accessibility service is on."
-    status.logAccessDenied -> "Android's \"access all device logs\" prompt was declined, so copies can't be detected this way. Tap Ask again and choose Allow."
-    status.logStreamVerified -> "Granted and verified."
-    status.logStreamRunning -> "Granted. Waiting for Android to confirm access…"
-    status.logStreamNeedsAppOpen -> "Granted. Starting while SaneLink is open…"
-    else -> "Granted."
-}
-
 private fun openShizukuDownload(context: Context) {
     val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuManager.SHIZUKU_PACKAGE}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -753,199 +1074,28 @@ private fun openShizukuDownload(context: Context) {
     }
 }
 
-// ---- Small building blocks ----------------------------------------------------------------
-
-@Composable
-private fun RowTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis
-    )
-}
-
-@Composable
-private fun RowBody(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-@Composable
-private fun SmallTag(text: String) {
-    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+/** Where "Allow restricted settings" lives on Android 13+. */
+private fun openAppInfo(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    } catch (_: Exception) {
+        // No App info screen
     }
 }
 
-@Composable
-internal fun StatusPill(state: AutoSanitizeState) {
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val scheme = MaterialTheme.colorScheme
-    val (label, target) = when (state) {
-        AutoSanitizeState.FULL -> "Active" to scheme.primaryContainer
-        AutoSanitizeState.PARTIAL -> "Partial" to scheme.tertiaryContainer
-        AutoSanitizeState.NEEDS_SETUP -> "Setup" to scheme.errorContainer
-        AutoSanitizeState.PAUSED -> "Paused" to scheme.surfaceContainerHighest
-    }
-    val onTarget = when (state) {
-        AutoSanitizeState.FULL -> scheme.onPrimaryContainer
-        AutoSanitizeState.PARTIAL -> scheme.onTertiaryContainer
-        AutoSanitizeState.NEEDS_SETUP -> scheme.onErrorContainer
-        AutoSanitizeState.PAUSED -> scheme.onSurfaceVariant
-    }
-    val container by animateColorAsState(target, motionScheme.defaultColorEffects, label = "pillColor")
-    val content by animateColorAsState(onTarget, motionScheme.fastColorEffects, label = "pillContent")
-
-    Surface(shape = RoundedCornerShape(12.dp), color = container) {
-        AnimatedContent(
-            targetState = label,
-            transitionSpec = {
-                (scaleIn(motionScheme.fastSpatial) + fadeIn(motionScheme.fastEffects))
-                    .togetherWith(scaleOut(motionScheme.fastSpatial) + fadeOut(motionScheme.fastEffects))
-            },
-            label = "pillLabel"
-        ) { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = content,
-                maxLines = 1,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
-        }
-    }
-}
-
-/** Leading badge that morphs into a filled check circle once its step is done. */
-@Composable
-private fun CheckBadge(done: Boolean, icon: Int) {
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val scheme = MaterialTheme.colorScheme
-    val container by animateColorAsState(
-        if (done) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.65f),
-        motionScheme.defaultColorEffects,
-        label = "badgeContainer"
-    )
-    val content by animateColorAsState(
-        if (done) scheme.onPrimary else scheme.primary,
-        motionScheme.fastColorEffects,
-        label = "badgeContent"
-    )
-    val corner by animateDpAsState(
-        if (done) 21.dp else 13.dp,
-        motionScheme.fastSpatialSpec(),
-        label = "badgeCorner"
-    )
-    Box(
-        modifier = Modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(corner))
-            .background(container),
-        contentAlignment = Alignment.Center
-    ) {
-        AnimatedContent(
-            targetState = done,
-            transitionSpec = {
-                (scaleIn(motionScheme.fastSpatial) + fadeIn(motionScheme.fastEffects))
-                    .togetherWith(scaleOut(motionScheme.fastSpatial) + fadeOut(motionScheme.fastEffects))
-            },
-            label = "badgeIcon"
-        ) { isDone ->
-            Icon(
-                painter = painterResource(if (isDone) R.drawable.ic_check else icon),
-                contentDescription = if (isDone) "Done" else null,
-                tint = content,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun CommandBox(command: String) {
-    val context = LocalContext.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
-            .padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = command,
-            fontFamily = GoogleSansCode,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        ExpressiveTactileIconButton(
-            onClick = {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText("adb command", command))
-                Toast.makeText(context, "Command copied", Toast.LENGTH_SHORT).show()
-            }
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_content_copy),
-                contentDescription = "Copy command",
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun TactileActionButton(
-    text: String,
-    icon: Int,
-    filled: Boolean = false,
-    onClick: () -> Unit
-) {
-    val motionScheme = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    ExpressiveTactileButton(
-        onClick = onClick,
-        filled = filled,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        AnimatedContent(
-            targetState = text to icon,
-            transitionSpec = {
-                (scaleIn(motionScheme.fastSpatial) + fadeIn(motionScheme.fastEffects))
-                    .togetherWith(scaleOut(motionScheme.fastSpatial) + fadeOut(motionScheme.fastEffects))
-            },
-            label = "actionBtnContent"
-        ) { (label, iconRes) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                // Leaves room for the icon and shrinks to fit on narrow screens
-                Text(
-                    text = label,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = MaterialTheme.typography.labelLarge.fontSize),
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(Modifier.size(8.dp))
-                Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(16.dp))
-            }
-        }
+/**
+ * Android 13+ restricts accessibility for apps installed from a file (not a store). adb and
+ * Android Studio installs report no source and aren't restricted. Unknown: assume restricted.
+ */
+private fun installedFromFile(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    return try {
+        val source = context.packageManager.getInstallSourceInfo(context.packageName).packageSource
+        source == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
+    } catch (_: Exception) {
+        true
     }
 }

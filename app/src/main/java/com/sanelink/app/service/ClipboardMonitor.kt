@@ -171,7 +171,9 @@ object ClipboardMonitor {
         if (logcatProcess?.isAliveCompat() != true) return
         awaitingLogConsent = false
         stopLogStream()
-        _status.update { it.copy(logAccessDenied = true) }
+        // Earlier proof (say from Shizuku) doesn't cover this reader: after "Ask again" the
+        // setup page must wait for the new answer instead of calling it allowed at once
+        _status.update { it.copy(logAccessDenied = true, logStreamVerified = false) }
     }
 
     private fun onLogAccessConfirmed() {

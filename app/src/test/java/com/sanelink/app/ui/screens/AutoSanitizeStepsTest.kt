@@ -1,0 +1,199 @@
+package com.sanelink.app.ui.screens
+
+import com.sanelink.app.service.ClipboardMonitor
+import com.sanelink.app.shizuku.ShizukuManager
+import com.sanelink.app.ui.components.AutoStepState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AutoSanitizeStepsTest {
+
+    private fun facts(
+        serviceEnabled: Boolean = true,
+        catchesSelectedText: Boolean = true,
+        asksForLogs: Boolean = true,
+        shizuku: ShizukuManager.State = ShizukuManager.State.NOT_INSTALLED,
+        status: ClipboardMonitor.Status = ClipboardMonitor.Status(),
+        exempt: Boolean = false
+    ) = AutoSetupFacts(serviceEnabled, catchesSelectedText, asksForLogs, shizuku, status, exempt)
+
+    private fun AutoSetupFacts.nexts(path: AutoCopyPath) =
+        AutoStep.entries.filter { stateOf(it, path) == AutoStepState.NEXT }
+
+    @Test
+    fun `service off asks for accessibility first and nothing else`() {
+        val f = facts(serviceEnabled = false)
+        for (path in AutoCopyPath.entries) {
+            assertEquals(listOf(AutoStep.ACCESSIBILITY), f.nexts(path))
+        }
+    }
+
+    @Test
+    fun `shizuku not installed asks to install and waits on the rest`() {
+        val f = facts()
+        val p = AutoCopyPath.SHIZUKU
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.SHIZUKU_INSTALL, p))
+        assertEquals(AutoStepState.LATER, f.stateOf(AutoStep.SHIZUKU_START, p))
+        assertEquals(AutoStepState.LATER, f.stateOf(AutoStep.SHIZUKU_ALLOW, p))
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ACCESSIBILITY, p))
+        assertEquals(AutoStepState.TODO, f.stateOf(AutoStep.BATTERY, p))
+    }
+
+    @Test
+    fun `shizuku waiting for permission asks to allow`() {
+        val f = facts(shizuku = ShizukuManager.State.PERMISSION_REQUIRED)
+        val p = AutoCopyPath.SHIZUKU
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.SHIZUKU_INSTALL, p))
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.SHIZUKU_START, p))
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.SHIZUKU_ALLOW, p))
+    }
+
+    @Test
+    fun `shizuku that couldn't connect asks to start it again`() {
+        val f = facts(shizuku = ShizukuManager.State.UNAVAILABLE)
+        assertEquals(AutoStep.SHIZUKU_START, f.nextStep(AutoCopyPath.SHIZUKU))
+    }
+
+    @Test
+    fun `shizuku allowed while connecting moves on to battery`() {
+        val f = facts(shizuku = ShizukuManager.State.READY)
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.SHIZUKU_ALLOW, AutoCopyPath.SHIZUKU))
+        assertEquals(AutoStep.BATTERY, f.nextStep(AutoCopyPath.SHIZUKU))
+    }
+
+    @Test
+    fun `declined log prompt asks again`() {
+        val f = facts(status = ClipboardMonitor.Status(logAccessGranted = true, logAccessDenied = true))
+        val p = AutoCopyPath.ADB
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_COMMAND, p))
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.ADB_PROMPT, p))
+    }
+
+    @Test
+    fun `log prompt stays next while Android hasn't confirmed the answer`() {
+        // Granted, the reader is running and Android's prompt may still be open
+        val waiting = facts(
+            status = ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamRunning = true)
+        )
+        val p = AutoCopyPath.ADB
+        assertEquals(AutoStepState.DONE, waiting.stateOf(AutoStep.ADB_COMMAND, p))
+        assertEquals(AutoStepState.NEXT, waiting.stateOf(AutoStep.ADB_PROMPT, p))
+        assertEquals(AutoStep.ADB_PROMPT, waiting.nextStep(p))
+
+        val confirmed = waiting.copy(status = waiting.status.copy(logStreamVerified = true))
+        assertEquals(AutoStepState.DONE, confirmed.stateOf(AutoStep.ADB_PROMPT, p))
+        assertEquals(AutoStep.BATTERY, confirmed.nextStep(p))
+    }
+
+    @Test
+    fun `below android 13 the grant alone is the whole adb path`() {
+        val f = facts(
+            asksForLogs = false,
+            status = ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamRunning = true)
+        )
+        assertTrue(f.adbConfirmed)
+        assertEquals(AutoStep.BATTERY, f.nextStep(AutoCopyPath.ADB))
+    }
+
+    @Test
+    fun `log stream detail says what the reader is doing`() {
+        assertEquals("starts once Accessibility is on", logStreamDetail(ClipboardMonitor.Status(logAccessGranted = true)))
+        assertEquals(
+            "verified",
+            logStreamDetail(ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamVerified = true, logStreamRunning = true))
+        )
+        assertEquals(
+            "waiting for Android to confirm…",
+            logStreamDetail(ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamRunning = true))
+        )
+        assertEquals(
+            "starting while SaneLink is open…",
+            logStreamDetail(ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamNeedsAppOpen = true))
+        )
+        assertNull(logStreamDetail(ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true)))
+    }
+
+    @Test
+    fun `log prompt waits for the command`() {
+        val f = facts()
+        val p = AutoCopyPath.ADB
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.ADB_COMMAND, p))
+        assertEquals(AutoStepState.LATER, f.stateOf(AutoStep.ADB_PROMPT, p))
+    }
+
+    @Test
+    fun `grant with the service off still asks for accessibility`() {
+        val f = facts(serviceEnabled = false, status = ClipboardMonitor.Status(logAccessGranted = true))
+        val p = AutoCopyPath.ADB
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.ACCESSIBILITY, p))
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_COMMAND, p))
+        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_PROMPT, p))
+    }
+
+    @Test
+    fun `shizuku active and not exempt asks for battery`() {
+        val f = facts(shizuku = ShizukuManager.State.ACTIVE)
+        for (path in AutoCopyPath.entries) {
+            assertEquals(AutoStep.BATTERY, f.nextStep(path))
+        }
+    }
+
+    @Test
+    fun `everything done leaves nothing next`() {
+        val f = facts(shizuku = ShizukuManager.State.ACTIVE, exempt = true)
+        for (path in AutoCopyPath.entries) {
+            assertNull(f.nextStep(path))
+            assertTrue(f.nexts(path).isEmpty())
+        }
+    }
+
+    @Test
+    fun `android 9 skips the copy path`() {
+        val f = facts(catchesSelectedText = false)
+        assertEquals(AutoStep.BATTERY, f.nextStep(AutoCopyPath.SHIZUKU))
+        assertNull(f.copy(exempt = true).nextStep(AutoCopyPath.ADB))
+    }
+
+    @Test
+    fun `live path follows the grant until shizuku is live`() {
+        assertEquals(AutoCopyPath.SHIZUKU, facts().livePath())
+        assertEquals(AutoCopyPath.ADB, facts(status = ClipboardMonitor.Status(logAccessGranted = true)).livePath())
+        assertEquals(
+            AutoCopyPath.SHIZUKU,
+            facts(shizuku = ShizukuManager.State.ACTIVE, status = ClipboardMonitor.Status(logAccessGranted = true)).livePath()
+        )
+        assertEquals(
+            AutoCopyPath.ADB,
+            facts(status = ClipboardMonitor.Status(logAccessGranted = true, logAccessDenied = true)).livePath()
+        )
+    }
+
+    @Test
+    fun `every combination has at most one next step, and it is the one asked for`() {
+        val bools = listOf(false, true)
+        for (service in bools) for (selected in bools) for (asks in bools) for (exempt in bools)
+            for (shizuku in ShizukuManager.State.entries)
+                for (granted in bools) for (denied in bools) for (shizukuActive in bools) for (verified in bools)
+                    for (path in AutoCopyPath.entries) {
+                        val f = facts(
+                            serviceEnabled = service,
+                            catchesSelectedText = selected,
+                            asksForLogs = asks,
+                            shizuku = shizuku,
+                            status = ClipboardMonitor.Status(
+                                serviceConnected = service,
+                                logAccessGranted = granted,
+                                logAccessDenied = denied,
+                                shizukuActive = shizukuActive,
+                                logStreamVerified = verified
+                            ),
+                            exempt = exempt
+                        )
+                        val nexts = f.nexts(path)
+                        assertTrue("More than one next step for $f on $path: $nexts", nexts.size <= 1)
+                        assertEquals("Next step not shown as next for $f on $path", f.nextStep(path), nexts.firstOrNull())
+                    }
+    }
+}
