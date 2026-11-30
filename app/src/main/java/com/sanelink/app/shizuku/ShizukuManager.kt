@@ -159,8 +159,7 @@ object ShizukuManager {
     }
 
     private val binderReceived = Shizuku.OnBinderReceivedListener {
-        refresh()
-        if (wantWatching || wantCleaning) bindIfPossible()
+        refresh() // binds when allowed and wanted
     }
 
     private val binderDead = Shizuku.OnBinderDeadListener {
@@ -183,8 +182,7 @@ object ShizukuManager {
 
     private val permissionResult = Shizuku.OnRequestPermissionResultListener { code, _ ->
         if (code != PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
-        refresh()
-        if (wantWatching || wantCleaning) bindIfPossible()
+        refresh() // binds when allowed and wanted
     }
 
     /** Called once from [com.sanelink.app.SaneLinkApp.onCreate]. */
@@ -313,6 +311,8 @@ object ShizukuManager {
             return
         }
         _state.value = current
+        // Allowed from the Shizuku app itself, with no result sent to us: connect now
+        if (current == State.READY && shellService == null && (wantWatching || wantCleaning)) bindIfPossible()
     }
 
     /** Shows Shizuku's permission dialog. Call from the UI. */
@@ -323,8 +323,7 @@ object ShizukuManager {
         }
         try {
             if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-                refresh()
-                if (wantWatching) bindIfPossible()
+                refresh() // connects if clean mode or the watch is waiting for it
             } else {
                 Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
             }
