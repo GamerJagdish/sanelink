@@ -370,7 +370,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                             sites = sites,
                             total = links.size,
                             selected = site,
-                            onSelect = ::pickSite,
+                            onSelect = { pickSite(it) },
                             gutter = gutter
                         )
                     }

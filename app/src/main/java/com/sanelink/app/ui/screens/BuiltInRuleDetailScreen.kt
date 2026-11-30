@@ -562,7 +562,7 @@ fun BuiltInRuleDetailScreen(
                                 primaryText = "Save",
                                 secondaryText = "Cancel",
                                 primaryEnabled = canSave,
-                                onPrimaryClick = ::save,
+                                onPrimaryClick = { save() },
                                 onSecondaryClick = discardPatchEdits,
                                 containerColor = Color.Transparent,
                                 tonalElevation = 0.dp
@@ -613,7 +613,7 @@ fun BuiltInRuleDetailScreen(
                     compact = compact,
                     gutter = gutter,
                     savedPulse = savedPulse,
-                    onToggle = ::toggle,
+                    onToggle = { toggle(it) },
                     onNameBottom = { nameBottomPx = it }
                 )
                 // The sheet's top edge; the column paints the sheet itself
@@ -650,7 +650,7 @@ fun BuiltInRuleDetailScreen(
                             example = example,
                             current = sample,
                             gutter = gutter,
-                            onPick = ::pickSample
+                            onPick = { pickSample(it) }
                         )
                     }
                     Box(
@@ -674,7 +674,7 @@ fun BuiltInRuleDetailScreen(
                                     resultFor = result?.first,
                                     compact = compact,
                                     joined = clean != null,
-                                    onPaste = ::paste,
+                                    onPaste = { paste() },
                                     onDone = {
                                         focusManager.clearFocus()
                                         keyboardController?.hide()
@@ -704,7 +704,7 @@ fun BuiltInRuleDetailScreen(
                                 onInputChange = { newParamInput = it },
                                 feedback = feedback,
                                 canAdd = decision is AddDecision.Add || decision is AddDecision.Unkeep,
-                                onAdd = ::addTracker,
+                                onAdd = { addTracker() },
                                 pops = pops,
                                 onToggleKeep = { p ->
                                     if (removedRules.contains(p)) removedRules.remove(p) else removedRules.add(p)

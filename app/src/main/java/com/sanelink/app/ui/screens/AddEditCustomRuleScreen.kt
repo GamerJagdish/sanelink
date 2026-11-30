@@ -673,7 +673,7 @@ fun AddEditCustomRuleScreen(
                         urlPatternError = urlPatternError,
                         focus = focus,
                         requesters = requesters,
-                        onFocus = ::onFocus,
+                        onFocus = { onFocus(it) },
                         onSiteTap = focusOn(if (mode == MODE_SIMPLE) EditorFocus.SITE else EditorFocus.PATTERN),
                         badge = heroSettled,
                         badgePop = { heroPop.value },
@@ -736,7 +736,7 @@ fun AddEditCustomRuleScreen(
                         },
                         params = params,
                         chipsShown = liveParams.isNotEmpty(),
-                        chipFor = ::chipFor,
+                        chipFor = { chipFor(it) },
                         onRemove = { param ->
                             chipFor(param).visible.targetState = false
                             click()
@@ -794,7 +794,7 @@ fun AddEditCustomRuleScreen(
                                     onDone = { focusManager.clearFocus() },
                                     focus = focus,
                                     requesters = requesters,
-                                    onFocus = ::onFocus,
+                                    onFocus = { onFocus(it) },
                                     compact = compact,
                                     modifier = Modifier.padding(horizontal = gutter)
                                 )

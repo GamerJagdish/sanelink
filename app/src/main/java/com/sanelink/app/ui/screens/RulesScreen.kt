@@ -579,7 +579,7 @@ fun RulesScreen(
                                         counts = pillCounts,
                                         topSite = topSite,
                                         gutter = gutter,
-                                        onPick = ::pickFilter
+                                        onPick = { pickFilter(it) }
                                     )
                                 }
                                 Spacer(Modifier.height(4.dp))

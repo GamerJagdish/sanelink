@@ -217,7 +217,7 @@ fun HomeScreen(
                 result = sandboxResult,
                 onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
                 onShare = { shareLink(context, it) },
-                onPaste = ::pasteLink,
+                onPaste = { pasteLink() },
                 modifier = Modifier
                     .padding(horizontal = gutter)
                     .onPlaced { testTop = it.positionInParent().y }
