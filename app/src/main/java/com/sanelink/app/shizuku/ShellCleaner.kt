@@ -3,6 +3,7 @@ package com.sanelink.app.shizuku
 import android.content.ClipDescription
 import android.os.Build
 import android.os.RemoteException
+import com.sanelink.app.core.clipboard.ClipboardLoopGuard
 import com.sanelink.app.core.model.ClearUrlsData
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.sanitizer.UrlSanitizer
@@ -46,10 +47,8 @@ internal class ShellCleaner {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "SaneLink-shell-clean").apply { isDaemon = true } }
     private val queue = ArrayDeque<String>()
     private var stopListening: (() -> Unit)? = null
-    /** The text this cleaner last wrote, so the change it causes isn't cleaned again. */
-    private var lastWritten: String? = null
-    /** The last clip handled: Android often reports one change several times. */
-    private var lastSeen: String? = null
+    /** Skips the text this cleaner wrote and repeated reports of one change, like the app side. */
+    private val guard = ClipboardLoopGuard()
 
     fun setRules(rulesJson: String) {
         val rules = shellJson.decodeFromString<ShellRules>(rulesJson)
@@ -88,8 +87,7 @@ internal class ShellCleaner {
         ) return
         val item = clip.getItemAt(0)
         val text = (item.text ?: item.uri?.toString())?.toString()?.takeIf { it.isNotBlank() } ?: return
-        if (text == lastWritten || text == lastSeen) return
-        lastSeen = text
+        if (!guard.shouldProcess(text)) return
 
         val result = try {
             sanitizer.sanitize(text)
@@ -97,7 +95,8 @@ internal class ShellCleaner {
             return
         }
         if (!result.wasModified || result.cleanText == text) return
-        lastWritten = result.cleanText
+        // Also moves the seen text on, so copying the same tracking link again is cleaned again
+        guard.recordOwnWrite(result.cleanText)
         if (!ShellClipboard.writeText(CLIP_LABEL, result.cleanText)) return
 
         val event = shellJson.encodeToString(
