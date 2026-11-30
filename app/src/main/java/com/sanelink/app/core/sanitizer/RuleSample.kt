@@ -50,9 +50,8 @@ private fun handWrittenSample(id: String, rule: ProviderRule): String? {
         if (redir.contains("reddit")) {
             return "https://out.reddit.com/url?url=https%3A%2F%2Fwikipedia.org%2Fwiki%2FPrivacy%3Ffbclid%3D123"
         }
-        if (redir.contains("youtube")) {
-            return "https://www.youtube.com/redirect?q=https%3A%2F%2Fandroid.com%3Futm_campaign%3Dvideo"
-        }
+        // YouTube's redirect would leave the site, so edits to its rule (keep, add, swap) never
+        // showed; its watch link below shows them
     }
 
     val lowerName = id.lowercase()

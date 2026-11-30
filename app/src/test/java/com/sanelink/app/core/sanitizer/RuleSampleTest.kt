@@ -100,6 +100,12 @@ class RuleSampleTest {
     }
 
     @Test
+    fun youtubeSampleStaysOnYoutube() {
+        val sample = ruleSampleUrl("youtube", providers.getValue("youtube"))
+        assertTrue(sample, sample.startsWith("https://www.youtube.com/watch?"))
+    }
+
+    @Test
     fun twitterSampleIsOnTwitter() {
         assertTrue(ruleSampleUrl("twitter", providers.getValue("twitter")).startsWith("https://twitter.com/"))
         assertTrue(ruleSampleUrl("x", providers.getValue("x")).startsWith("https://x.com/"))
