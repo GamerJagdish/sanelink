@@ -105,3 +105,15 @@ internal fun chipsWithLeaving(added: List<String>, leaving: Map<String, Int>): L
         .forEach { (name, at) -> shown.add(at.coerceIn(0, shown.size), name) }
     return shown
 }
+
+/** The tracker names in a custom rule's tracker field: "a=1, ?b&c" → a, b, c. */
+internal fun trackerNames(text: String): List<String> =
+    text.split(',', ' ', '&', '\n')
+        .map { it.substringBefore('=').trim().trimStart('?') }
+        .filter { it.isNotEmpty() }
+
+/** [params] plus the trackers still typed in the field ([typed]), each name once ignoring case. */
+internal fun withTypedTrackers(params: List<String>, typed: String): List<String> =
+    trackerNames(typed).fold(params) { all, name ->
+        if (all.any { it.equals(name, ignoreCase = true) }) all else all + name
+    }

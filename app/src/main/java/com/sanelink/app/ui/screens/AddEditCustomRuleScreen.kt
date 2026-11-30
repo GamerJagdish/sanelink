@@ -153,6 +153,8 @@ import com.sanelink.app.ui.components.StringStateListSaver
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.parseDomainSwapInput
 import com.sanelink.app.ui.components.rememberSettledKey
+import com.sanelink.app.ui.components.trackerNames
+import com.sanelink.app.ui.components.withTypedTrackers
 import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
@@ -288,7 +290,7 @@ fun AddEditCustomRuleScreen(
     var rewritePattern by rememberSaveable(ruleToEdit?.id) { mutableStateOf(initial.rewritePattern) }
     var rewriteReplacement by rememberSaveable(ruleToEdit?.id) { mutableStateOf(initial.rewriteReplacement) }
 
-    // Local only: never saved with the rule, never counted as an edit
+    // Local only, never counted as an edit. A tracker left in the field is added on Save.
     var testLink by rememberSaveable(ruleToEdit?.id) { mutableStateOf("") }
     var trackerInput by rememberSaveable(ruleToEdit?.id) { mutableStateOf("") }
     var showDiscard by rememberSaveable { mutableStateOf(false) }
@@ -301,12 +303,12 @@ fun AddEditCustomRuleScreen(
     fun enteringChip(delayMillis: Int) = ChipMotion(MutableTransitionState(false).apply { targetState = true }, delayMillis)
     // A chip on its way out no longer counts
     val liveParams = params.filter { chipMotions[it.lowercase()]?.visible?.targetState != false }
+    // What Save and Patch built-in use: a tracker still in the field (not added with +) counts too
+    val savedParams = withTypedTrackers(liveParams, trackerInput)
 
     fun addTrackers(text: String) {
         var entering = 0
-        text.split(',', ' ', '&', '\n')
-            .map { it.substringBefore('=').trim().trimStart('?') }
-            .filter { it.isNotEmpty() }
+        trackerNames(text)
             .forEach { param ->
                 val existing = params.firstOrNull { it.equals(param, ignoreCase = true) }
                 if (existing == null) {
@@ -363,7 +365,7 @@ fun AddEditCustomRuleScreen(
     val rewriteError = remember(rewritePattern, rewriteReplacement) {
         CustomRuleValidator.rewriteError(rewritePattern, rewriteReplacement)
     }
-    val isNoOpSimpleRule = CustomRuleValidator.isNoOpSimpleRule(keepBuiltIn, liveParams.size, swapInput.isValid)
+    val isNoOpSimpleRule = CustomRuleValidator.isNoOpSimpleRule(keepBuiltIn, savedParams.size, swapInput.isValid)
     // A typed "Open on" that isn't a usable site blocks saving (its field says why) instead of being dropped
     val canSave = when (mode) {
         MODE_SIMPLE -> domain != null && (swapInput.isEmpty || swapInput.isValid) && !isNoOpSimpleRule
@@ -385,7 +387,8 @@ fun AddEditCustomRuleScreen(
         name = name,
         website = website,
         swapTo = swapTo,
-        params = liveParams,
+        // A typed tracker counts, so Back asks before dropping it
+        params = savedParams,
         keepBuiltIn = keepBuiltIn,
         urlPattern = urlPattern,
         rewritePattern = rewritePattern,
@@ -393,13 +396,13 @@ fun AddEditCustomRuleScreen(
     )
     val dirty = fields != initial
 
-    fun draft(forPreview: Boolean, isEnabled: Boolean): CustomRule? = CustomRuleDraft.build(
+    fun draft(forPreview: Boolean, isEnabled: Boolean, trackers: List<String> = liveParams): CustomRule? = CustomRuleDraft.build(
         simple = mode == MODE_SIMPLE,
         id = draftId,
         name = name,
         domain = domain,
         target = swapInput.to.takeIf { swapInput.isValid },
-        params = liveParams,
+        params = trackers,
         keepBuiltIn = keepBuiltIn,
         urlPattern = urlPattern,
         rewritePattern = rewritePattern,
@@ -410,9 +413,17 @@ fun AddEditCustomRuleScreen(
 
     // Saved or discarded: the page is on its way out and no longer asks anything
     var leaving by remember { mutableStateOf(false) }
+    // Adds what is still typed in the tracker field as chips, as + would
+    fun flushTrackerInput() {
+        if (trackerInput.isNotBlank()) {
+            addTrackers(trackerInput)
+            trackerInput = ""
+        }
+    }
     val onSaveAction: () -> Unit = save@{
         if (!canSave) return@save
-        draft(forPreview = false, isEnabled = ruleToEdit?.isEnabled ?: true)?.let { rule ->
+        draft(forPreview = false, isEnabled = ruleToEdit?.isEnabled ?: true, trackers = savedParams)?.let { rule ->
+            flushTrackerInput()
             leaving = true
             scope.launch { context.performConfirmHapticIfEnabled() }
             onSave(rule)
@@ -700,10 +711,12 @@ fun AddEditCustomRuleScreen(
                                 onPatch = {
                                     // Carry what the user typed into the patch editor (so nothing to discard)
                                     leaving = true
+                                    val prefillParams = savedParams
+                                    flushTrackerInput()
                                     onPatchBuiltIn(
                                         matchedId,
                                         PatchPrefill(
-                                            params = liveParams,
+                                            params = prefillParams,
                                             swapFrom = domain.takeIf { mode == MODE_SIMPLE },
                                             swapTo = swapInput.to.takeIf { mode == MODE_SIMPLE && swapInput.isValid }
                                         )
