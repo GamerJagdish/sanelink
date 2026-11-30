@@ -3,9 +3,9 @@
   Splash wordmark: "Sane / Link" in the dashboard header style (Google Sans Flex,
   wght 1000, wdth 151, ROND 10, opsz 24), identical to the launcher icon.
 
-  The "i" stem is the portal. avd_splash_logo.xml animates the groups and the "portal"
-  path while the system splash is up; PortalSplash.kt reads "letters", "i_dot" and "i_stem"
-  by name for the rest of the animation. Keep the names in sync.
+  The "i" stem is the portal. avd_splash_logo.xml hops the "dot" group while the system
+  splash is up; PortalSplash.kt reads "letters", "i_dot" and "i_stem" by name for the rest of
+  the animation. Keep the names in sync.
   Colors come from @color/splash_* so the splash follows dynamic color (Material You).
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -14,15 +14,16 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <!--
-      The platform draws an animated splash icon at 1.5x its icon view (a 432dp canvas), so
-      "logo" is scaled down to match; PortalSplash ignores group transforms.
+      The platform draws an animated splash icon at 1.5x its icon view (a 432dp canvas); at
+      0.9 the wordmark shows a little larger than the dashboard's, then PortalSplash settles it
+      (its SystemSplashScale matches: 0.9 x 1.5 = 1.35). PortalSplash ignores group transforms.
     -->
     <group
         android:name="logo"
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.8"
-        android:scaleY="0.8">
+        android:scaleX="0.9"
+        android:scaleY="0.9">
         <path
             android:name="letters"
             android:fillColor="@color/splash_fg"
@@ -37,7 +38,7 @@
             android:name="i_stem"
             android:fillColor="@color/splash_fg"
             android:pathData="M43.99 67.99Q43.91 67.99 43.85 67.93Q43.8 67.88 43.8 67.8V60.17Q43.8 60.09 43.86 60.03Q43.91 59.98 43.99 59.98H47.39Q47.47 59.98 47.53 60.03Q47.58 60.09 47.58 60.17V67.8Q47.58 67.88 47.53 67.93Q47.47 67.99 47.39 67.99Z" />
-        <!-- The opening in the stem, closed (zero width) until the splash animation opens it. -->
+        <!-- The opening in the stem: closed (zero width); PortalSplash opens the real portal. -->
         <path
             android:name="portal"
             android:fillColor="@color/splash_bg"

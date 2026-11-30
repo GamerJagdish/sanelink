@@ -54,11 +54,12 @@ private const val PortalRim = 0.75f
 private const val DotHop = 2.2f
 
 /**
- * The platform draws a background-less splash icon larger than its nominal 288dp box
- * (ratio observed on device). The overlay starts at this scale so the hand-off is seamless,
- * then settles back to the nominal size while the dot hops.
+ * The size the system splash draws the wordmark at, relative to the nominal 288dp icon: the
+ * platform draws a background-less splash icon at 1.5x, and `ic_splash_logo` scales its
+ * wordmark to 0.9. The overlay starts here so the hand-off is seamless, then settles back to
+ * the nominal size while the portal opens.
  */
-private const val SystemSplashScale = 1.2f
+private const val SystemSplashScale = 1.35f
 
 // Stage stiffness. Settle time scales with 1/sqrt(stiffness); raising these keeps the same
 // shape and bounces but plays the whole intro roughly a third faster.
@@ -79,8 +80,8 @@ private const val SplashMissingTimeoutMs = 400L
  *
  * @param iconBounds where the system splash drew its icon, in window pixels, if known.
  *   Used for a pixel-exact hand-off; falls back to the platform default (288dp, centered).
- * @param introPlayed whether the system splash already played `avd_splash_logo` (settle,
- *   dot hop, portal opening), so the overlay starts from its end frame.
+ * @param introPlayed whether the system splash already played `avd_splash_logo` (the dot
+ *   hop), so the overlay goes straight on to opening the portal.
  * @param reveal removes the system splash; called once the overlay shows the matching frame.
  */
 class SplashHandoff(
@@ -114,14 +115,15 @@ private fun VectorPath.toComposePath(): Path = PathParser().addPathNodes(pathDat
 /**
  * X-style "portal" launch animation.
  *
- *  1. the "i" dot hops up and bounces back while the whole logo settles back a little,
+ *  1. the "i" dot hops up and bounces back,
  *  2. once the dot lands, a slit opens down the "i" stem and springs wide, revealing the app,
+ *     while the logo settles back a little,
  *  3. the logo dips and zooms through the stem until the portal swallows the screen.
  *
- * On Android 12+ the system splash plays 1 and 2 itself (`avd_splash_logo`) while the app
- * starts, so there is motion from the first frame; this overlay waits under it in the same
- * end frame and takes over for 3. Without that (older Android, or no system splash) the
- * overlay plays everything, starting from the static wordmark.
+ * On Android 12+ the system splash plays 1 itself (`avd_splash_logo`) while the app starts,
+ * so there is motion from the first frame; this overlay waits under it in the same frame
+ * (the hop ends where it starts) and takes over for 2 and 3. Without that (older Android, or
+ * no system splash) the overlay plays everything, starting from the static wordmark.
  *
  * @param visible whether the overlay should run (cold start only).
  * @param handoff set once the system splash is ready to go; the overlay holds still until then.
@@ -187,12 +189,8 @@ fun PortalSplash(
 
             LaunchedEffect(handoff) {
                 val start = handoff ?: return@LaunchedEffect
-                if (start.introPlayed) {
-                    // Match the system splash's last frame: settled, dot down, portal open.
-                    settle.snapTo(1f)
-                    open.snapTo(1f)
-                }
-                // Let that frame reach the screen before the system splash goes away.
+                // The system splash's last frame is the overlay's first: full size, dot down,
+                // portal closed. Let it reach the screen before the system splash goes away.
                 withFrameNanos { }
                 withFrameNanos { }
                 start.reveal()
@@ -207,7 +205,8 @@ fun PortalSplash(
                     return@LaunchedEffect
                 }
 
-                if (!start.introPlayed) playIntro(settle, dotLift, open)
+                if (!start.introPlayed) hopDot(dotLift)
+                openPortal(settle, open)
 
                 // 3: dip, then zoom through the stem.
                 dip.animateTo(
@@ -295,21 +294,9 @@ fun PortalSplash(
     }
 }
 
-/**
- * Stages 1 and 2, for when the system splash didn't play them (`avd_splash_logo` mirrors this).
- */
-private suspend fun playIntro(
-    settle: Animatable<Float, *>,
-    dotLift: Animatable<Float, *>,
-    open: Animatable<Float, *>
-) = coroutineScope {
-    // 1: the dot hops and lands with a bounce while the logo settles back to its nominal size.
-    launch {
-        settle.animateTo(
-            1f,
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-        )
-    }
+/** Stage 1, for when the system splash didn't play it (`avd_splash_logo` mirrors this). */
+private suspend fun hopDot(dotLift: Animatable<Float, *>) {
+    // 1: the dot hops and lands with a bounce.
     dotLift.animateTo(
         DotHop,
         spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = DotStiffness)
@@ -322,8 +309,19 @@ private suspend fun playIntro(
             visibilityThreshold = 0.05f
         )
     )
+}
 
-    // 2: the portal springs open once the dot has landed.
+/** Stage 2: the portal springs open while the logo settles back to its nominal size. */
+private suspend fun openPortal(
+    settle: Animatable<Float, *>,
+    open: Animatable<Float, *>
+) = coroutineScope {
+    launch {
+        settle.animateTo(
+            1f,
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
+        )
+    }
     open.animateTo(
         1f,
         spring(

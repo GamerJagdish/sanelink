@@ -9,7 +9,7 @@
         <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/splash_bg</item>
         <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="s">@drawable/avd_splash_logo</item>
         <!-- Android 12 needs the length to play the icon animation; 13+ reads it from the drawable -->
-        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="s">518</item>
+        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="s">334</item>
         <!-- Always show the animated icon, never an empty splash, so PortalSplash can pick it up -->
         <item name="android:windowSplashScreenBehavior" tools:targetApi="tiramisu">icon_preferred</item>
     </style>

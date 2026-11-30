@@ -1,45 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  System splash icon: plays the first half of PortalSplash while the app is still starting,
-  so motion begins the moment the app is tapped.
-   1. the wordmark settles back from the size the platform draws it at,
-   2. the "i" dot hops and lands with a bounce,
-   3. a slit opens down the "i" stem (filled with the splash background for now).
-  PortalSplash.kt then takes over from this exact end frame: the opening turns into a real
-  hole onto the app and the logo zooms through it.
+  System splash icon: plays the first beat of PortalSplash while the app is still starting,
+  so motion begins the moment the app is tapped: the "i" dot hops and lands with a bounce.
 
-  Every interpolator is a spring with PortalSplash's stiffness and damping, sampled from
-  the spring equations rather than hand-tuned, so both halves move alike. Total: 518 ms.
+  It ends exactly where it starts. The system keeps this drawable between launches, so the
+  next splash shows whatever frame the last one ended on until its animation starts again:
+  an animation that shrank the logo or opened the portal made every launch after the first
+  flash the small, open end frame before snapping back to the start. The settle and the
+  portal opening play in PortalSplash.kt instead, which starts fresh every launch.
+
+  The interpolators are springs with PortalSplash's stiffness and damping, sampled from the
+  spring equations rather than hand-tuned, so both halves move alike. Total: 334 ms.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:drawable="@drawable/ic_splash_logo">
-    <target android:name="logo">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:propertyName="scaleX"
-                    android:valueFrom="0.8"
-                    android:valueTo="0.667"
-                    android:valueType="floatType"
-                    android:duration="218">
-                    <aapt:attr name="android:interpolator">
-                        <pathInterpolator android:pathData="M0,0 L0.0250,0.0194 L0.0500,0.0676 L0.0750,0.1330 L0.1000,0.2072 L0.1250,0.2846 L0.1500,0.3613 L0.1750,0.4346 L0.2000,0.5032 L0.2250,0.5662 L0.2500,0.6231 L0.2750,0.6742 L0.3000,0.7194 L0.3250,0.7592 L0.3500,0.7940 L0.3750,0.8243 L0.4000,0.8506 L0.4250,0.8732 L0.4500,0.8926 L0.4750,0.9092 L0.5000,0.9234 L0.5250,0.9354 L0.5500,0.9457 L0.5750,0.9544 L0.6000,0.9617 L0.6250,0.9679 L0.6500,0.9732 L0.6750,0.9776 L0.7000,0.9813 L0.7250,0.9844 L0.7500,0.9870 L0.7750,0.9891 L0.8000,0.9910 L0.8250,0.9925 L0.8500,0.9938 L0.8750,0.9948 L0.9000,0.9957 L0.9250,0.9964 L0.9500,0.9970 L0.9750,0.9975 L1,1" />
-                    </aapt:attr>
-                </objectAnimator>
-                <objectAnimator
-                    android:propertyName="scaleY"
-                    android:valueFrom="0.8"
-                    android:valueTo="0.667"
-                    android:valueType="floatType"
-                    android:duration="218">
-                    <aapt:attr name="android:interpolator">
-                        <pathInterpolator android:pathData="M0,0 L0.0250,0.0194 L0.0500,0.0676 L0.0750,0.1330 L0.1000,0.2072 L0.1250,0.2846 L0.1500,0.3613 L0.1750,0.4346 L0.2000,0.5032 L0.2250,0.5662 L0.2500,0.6231 L0.2750,0.6742 L0.3000,0.7194 L0.3250,0.7592 L0.3500,0.7940 L0.3750,0.8243 L0.4000,0.8506 L0.4250,0.8732 L0.4500,0.8926 L0.4750,0.9092 L0.5000,0.9234 L0.5250,0.9354 L0.5500,0.9457 L0.5750,0.9544 L0.6000,0.9617 L0.6250,0.9679 L0.6500,0.9732 L0.6750,0.9776 L0.7000,0.9813 L0.7250,0.9844 L0.7500,0.9870 L0.7750,0.9891 L0.8000,0.9910 L0.8250,0.9925 L0.8500,0.9938 L0.8750,0.9948 L0.9000,0.9957 L0.9250,0.9964 L0.9500,0.9970 L0.9750,0.9975 L1,1" />
-                    </aapt:attr>
-                </objectAnimator>
-            </set>
-        </aapt:attr>
-    </target>
     <target android:name="dot">
         <aapt:attr name="android:animation">
             <set>
@@ -65,21 +40,6 @@
                     </aapt:attr>
                 </objectAnimator>
             </set>
-        </aapt:attr>
-    </target>
-    <target android:name="portal">
-        <aapt:attr name="android:animation">
-                <objectAnimator
-                    android:propertyName="pathData"
-                    android:valueFrom="M45.69 62.52L45.69 62.52C45.69 62.52 45.69 62.52 45.69 62.52L45.69 65.45C45.69 65.45 45.69 65.45 45.69 65.45L45.69 65.45C45.69 65.45 45.69 65.45 45.69 65.45L45.69 62.52C45.69 62.52 45.69 62.52 45.69 62.52Z"
-                    android:valueTo="M45.25 60.73L46.13 60.73C46.517 60.73 46.83 61.043 46.83 61.43L46.83 66.54C46.83 66.927 46.517 67.24 46.13 67.24L45.25 67.24C44.863 67.24 44.55 66.927 44.55 66.54L44.55 61.43C44.55 61.043 44.863 60.73 45.25 60.73Z"
-                    android:valueType="pathType"
-                    android:duration="258"
-                    android:startOffset="260">
-                    <aapt:attr name="android:interpolator">
-                        <pathInterpolator android:pathData="M0,0 L0.0250,0.0170 L0.0500,0.0615 L0.0750,0.1253 L0.1000,0.2013 L0.1250,0.2840 L0.1500,0.3691 L0.1750,0.4532 L0.2000,0.5338 L0.2250,0.6092 L0.2500,0.6783 L0.2750,0.7404 L0.3000,0.7953 L0.3250,0.8429 L0.3500,0.8837 L0.3750,0.9180 L0.4000,0.9462 L0.4250,0.9691 L0.4500,0.9873 L0.4750,1.0012 L0.5000,1.0117 L0.5250,1.0191 L0.5500,1.0240 L0.5750,1.0269 L0.6000,1.0282 L0.6250,1.0283 L0.6500,1.0274 L0.6750,1.0259 L0.7000,1.0239 L0.7250,1.0216 L0.7500,1.0192 L0.7750,1.0168 L0.8000,1.0145 L0.8250,1.0122 L0.8500,1.0102 L0.8750,1.0083 L0.9000,1.0066 L0.9250,1.0052 L0.9500,1.0039 L0.9750,1.0028 L1,1" />
-                    </aapt:attr>
-                </objectAnimator>
         </aapt:attr>
     </target>
 </animated-vector>

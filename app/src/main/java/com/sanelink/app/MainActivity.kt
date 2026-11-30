@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
     /**
      * Hands the screen from the system splash to PortalSplash without the default fade.
      *
-     * The system splash plays the first half of the portal animation (`avd_splash_logo`) while
+     * The system splash plays the first beat of the portal animation (`avd_splash_logo`) while
      * the app starts. If the app is ready before that finishes, the hand-off waits for its last
      * frame, then PortalSplash continues from exactly there, lined up with where the platform
      * drew the icon.
