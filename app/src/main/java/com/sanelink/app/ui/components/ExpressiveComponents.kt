@@ -868,7 +868,10 @@ fun ExpressiveDualActionButtonBar(
     primaryContainerColor: Color = MaterialTheme.colorScheme.primary,
     primaryContentColor: Color = MaterialTheme.colorScheme.onPrimary,
     secondaryContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    secondaryContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    secondaryContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    shape: Shape = RectangleShape,
+    tonalElevation: Dp = 2.dp
 ) {
     val navBarBottom = WindowInsets.navigationBars
         .exclude(WindowInsets.ime)
@@ -876,8 +879,9 @@ fun ExpressiveDualActionButtonBar(
         .calculateBottomPadding()
 
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        color = containerColor,
+        shape = shape,
+        tonalElevation = tonalElevation,
         modifier = modifier
     ) {
         Column(
@@ -1003,7 +1007,8 @@ fun ExpressiveDualActionButtonBar(
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
                         color = primaryTextColor,
-                        maxLines = 1
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
                     )
                 }
 
@@ -1032,7 +1037,8 @@ fun ExpressiveDualActionButtonBar(
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleSmall,
                         color = secondaryContentColor,
-                        maxLines = 1
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
                     )
                 }
             }
@@ -1252,42 +1258,3 @@ fun SectionLabel(
     )
 }
 
-/** Small rounded tag used on rule cards ("12 params", "Cleans Path", ...). */
-@Composable
-fun RuleTag(
-    text: String,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(containerColor)
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = contentColor
-        )
-    }
-}
-
-/** "User Patched" or "Patched" tag for a built-in rule; shows nothing when it isn't patched. */
-@Composable
-fun PatchedBadge(isUserPatched: Boolean, isBundledPatched: Boolean) {
-    when {
-        isUserPatched -> RuleTag(
-            text = "User Patched",
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-        )
-        isBundledPatched -> RuleTag(
-            text = "Patched",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-    }
-}

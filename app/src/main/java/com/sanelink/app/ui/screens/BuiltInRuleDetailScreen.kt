@@ -1,93 +1,135 @@
 package com.sanelink.app.ui.screens
 
-import com.sanelink.app.ui.theme.pageTransition
-import com.sanelink.app.util.formatProviderName
-import com.sanelink.app.ui.components.PatchedBadge
-import com.sanelink.app.ui.components.SectionLabel
-import com.sanelink.app.ui.theme.rememberReducedMotion
-import com.sanelink.app.ui.theme.titleSwapTransition
-import com.sanelink.app.ui.components.StringStateListSaver
-import androidx.compose.runtime.saveable.Saver
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
-import com.sanelink.app.core.model.ProviderRule
+import com.sanelink.app.core.history.RecentLink
+import com.sanelink.app.core.model.ClearUrlsData
 import com.sanelink.app.core.model.DomainSwap
+import com.sanelink.app.core.model.ProviderRule
+import com.sanelink.app.core.model.SanitizerResult
 import com.sanelink.app.core.model.UserPatch
 import com.sanelink.app.core.sanitizer.DomainSwapper
+import com.sanelink.app.core.sanitizer.ProviderMatcher
 import com.sanelink.app.core.sanitizer.UrlSanitizer
-import com.sanelink.app.core.model.ClearUrlsData
-import com.sanelink.app.ui.components.DomainSwapEditor
-import com.sanelink.app.ui.components.parseDomainSwapInput
+import com.sanelink.app.core.sanitizer.ruleSampleUrl
+import com.sanelink.app.ui.components.AddDecision
+import com.sanelink.app.ui.components.AddFeedback
+import com.sanelink.app.ui.components.AddTrackerField
+import com.sanelink.app.ui.components.AddedChip
+import com.sanelink.app.ui.components.AfterResultWell
 import com.sanelink.app.ui.components.AutoFitTitleText
+import com.sanelink.app.ui.components.CoveredLink
+import com.sanelink.app.ui.components.DomainSwapEditor
+import com.sanelink.app.ui.components.EditableBeforeWell
 import com.sanelink.app.ui.components.ExpressiveDualActionButtonBar
-import com.sanelink.app.ui.components.ExpressiveSwitch
-import com.sanelink.app.ui.theme.GoogleSansCode
+import com.sanelink.app.ui.components.ExpressiveSingleActionButtonBar
+import com.sanelink.app.ui.components.GLOBAL_RULES_ID
+import com.sanelink.app.ui.components.HowItWorksRows
+import com.sanelink.app.ui.components.KeepChip
+import com.sanelink.app.ui.components.ListSheetLead
+import com.sanelink.app.ui.components.LocalBottomBarHeight
+import com.sanelink.app.ui.components.ResetRuleRow
+import com.sanelink.app.ui.components.RuleMasthead
+import com.sanelink.app.ui.components.RuleOuterCorner
+import com.sanelink.app.ui.components.RuleSheetHead
+import com.sanelink.app.ui.components.RulesNoMatches
+import com.sanelink.app.ui.components.SamplePills
+import com.sanelink.app.ui.components.StringStateListSaver
+import com.sanelink.app.ui.components.TrackerBlock
+import com.sanelink.app.ui.components.buildEntries
+import com.sanelink.app.ui.components.chipsWithLeaving
+import com.sanelink.app.ui.components.decideAdd
+import com.sanelink.app.ui.components.listSheet
+import com.sanelink.app.ui.components.parseDomainSwapInput
+import com.sanelink.app.ui.components.pastedSample
+import com.sanelink.app.ui.components.patchDiff
+import com.sanelink.app.ui.components.rememberOff
+import com.sanelink.app.ui.components.ruleProvenance
 import com.sanelink.app.ui.theme.LocalMotionScheme
+import com.sanelink.app.ui.theme.collapseOut
+import com.sanelink.app.ui.theme.expandIn
+import com.sanelink.app.ui.theme.fadeThrough
+import com.sanelink.app.ui.theme.pageTransition
+import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.ui.theme.titleSwapTransition
+import com.sanelink.app.util.performClickHapticIfEnabled
+import com.sanelink.app.util.performConfirmHapticIfEnabled
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Values carried over from the custom rule editor when the user chooses to patch the matching
@@ -120,6 +162,18 @@ val PatchPrefillSaver: Saver<PatchPrefill?, Any> = Saver(
     }
 )
 
+/** How many of your recent links are scanned for ones this rule covers. */
+private const val CoveredScanLimit = 500
+
+/** Covered links offered as samples. */
+private const val CoveredShown = 4
+
+/**
+ * A built-in rule, opened from its Rules row: the row's monogram, name and switch as a
+ * masthead, then a raised sheet to try the rule on your own links, see its trackers and how it
+ * works. "Edit rule" keeps the masthead and Try it in place and turns the lower part into keep
+ * toggles, an add field and an "open on another site" editor; the links above update live.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BuiltInRuleDetailScreen(
@@ -132,9 +186,16 @@ fun BuiltInRuleDetailScreen(
 ) {
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
-    val motionScheme = LocalMotionScheme.current
+    val context = LocalContext.current
+    val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val scheme = MaterialTheme.colorScheme
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
 
     val clearUrlsData by app.repository.clearUrlsData.collectAsState()
     val disabledProviderIds by app.repository.disabledProviderIds.collectAsState()
@@ -145,36 +206,64 @@ fun BuiltInRuleDetailScreen(
     val isProviderActive = !disabledProviderIds.contains(providerId)
     val isBundled = bundledPatchedProviderIds.contains(providerId)
     val isUser = userPatchedProviderIds.contains(providerId)
+    val everySite = providerId == GLOBAL_RULES_ID
+    // Only once the rules have loaded, or every page would flash "Rule not found" on a cold start
+    val missing = clearUrlsData.providers.isNotEmpty() && providerId !in clearUrlsData.providers
+    // Worked out exactly as its Rules row does
+    val entry = remember(providerId, rule, isBundled, isUser) {
+        buildEntries(
+            ClearUrlsData(mapOf(providerId to rule)),
+            if (isBundled) setOf(providerId) else emptySet(),
+            if (isUser) setOf(providerId) else emptySet()
+        ).first()
+    }
 
     var isPatchMode by rememberSaveable { mutableStateOf(initialPatchMode) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var savedPulse by remember { mutableIntStateOf(0) }
 
-
-    // Interactive Sample URL State
-    val defaultDummy = remember(providerId, rule) { generateDummyUrl(providerId, rule) }
-    var testUrlInput by rememberSaveable(defaultDummy) { mutableStateOf(defaultDummy) }
-
-    val sanitizer by app.repository.sanitizer.collectAsState()
-    val testResult = remember(testUrlInput, sanitizer) {
-        if (testUrlInput.isNotBlank()) sanitizer.sanitizeSingleUrl(testUrlInput) else null
+    // The switch flips at once; the saved state catches up
+    var pendingOn by remember { mutableStateOf<Boolean?>(null) }
+    var toggleWrites by remember { mutableIntStateOf(0) }
+    LaunchedEffect(disabledProviderIds) {
+        if (pendingOn == !disabledProviderIds.contains(providerId)) pendingOn = null
+    }
+    val on = pendingOn ?: isProviderActive
+    fun toggle(enable: Boolean) {
+        pendingOn = enable
+        val token = ++toggleWrites
+        scope.launch { context.performClickHapticIfEnabled() }
+        scope.launch {
+            try {
+                app.repository.toggleProvider(providerId, enable)
+                withTimeoutOrNull(1_000) { app.repository.disabledProviderIds.first { (providerId !in it) == enable } }
+            } finally {
+                if (toggleWrites == token) pendingOn = null
+            }
+        }
     }
 
-    // Patch Customization State
-    val userPatch = remember(providerId, userPatchedProviderIds) { app.repository.getUserPatch(providerId) }
+    // Patch Customization State. Keyed on the rules too, so a saved patch is the new baseline.
+    val userPatch = remember(providerId, userPatchedProviderIds, clearUrlsData) { app.repository.getUserPatch(providerId) }
     // Edit against the rule without the user's patch, so kept parameters stay listed and can be re-enabled.
     val unpatchedRule = remember(providerId, clearUrlsData) { app.repository.builtInRule(providerId) ?: rule }
     val baseRules = remember(unpatchedRule) { (unpatchedRule.rules + unpatchedRule.referralMarketing).distinct() }
+    // What the custom rule editor carried over is pending until it is saved, cancelled or reset.
+    // Only read inside the lists' init blocks, never a key, so clearing it on Save doesn't reset
+    // the lists from the old patch before the saved one lands.
+    var prefillPending by rememberSaveable { mutableStateOf(prefill?.hasContent == true) }
+    val pendingPrefill = prefill?.takeIf { prefillPending }
     val removedRules = rememberSaveable(userPatch, prefill, saver = StringStateListSaver) {
         mutableStateListOf<String>().apply {
             userPatch?.removedRules?.let { addAll(it) }
             // A carried-over parameter the user had marked "Kept" should be stripped again.
-            prefill?.params?.forEach { p -> removeAll { it.equals(p, ignoreCase = true) } }
+            pendingPrefill?.params?.forEach { p -> removeAll { it.equals(p, ignoreCase = true) } }
         }
     }
     val addedRules = rememberSaveable(userPatch, prefill, saver = StringStateListSaver) {
         mutableStateListOf<String>().apply {
             userPatch?.addedRules?.let { addAll(it) }
-            prefill?.params
+            pendingPrefill?.params
                 ?.filter { p ->
                     baseRules.none { it.equals(p, ignoreCase = true) } &&
                         none { it.equals(p, ignoreCase = true) }
@@ -190,18 +279,19 @@ fun BuiltInRuleDetailScreen(
     }
     var swapFromText by rememberSaveable(userPatch, defaultSwapFrom, prefill) {
         mutableStateOf(
-            prefill?.swapFrom?.takeIf { !prefill.swapTo.isNullOrBlank() }
+            pendingPrefill?.swapFrom?.takeIf { !pendingPrefill.swapTo.isNullOrBlank() }
                 ?: userPatch?.frontendSwaps?.firstOrNull()?.from
                 ?: defaultSwapFrom
         )
     }
     var swapToText by rememberSaveable(userPatch, prefill) {
         mutableStateOf(
-            prefill?.swapTo?.takeIf { it.isNotBlank() }
+            pendingPrefill?.swapTo?.takeIf { it.isNotBlank() }
                 ?: userPatch?.frontendSwaps?.firstOrNull()?.to.orEmpty()
         )
     }
     val swapInput = parseDomainSwapInput(swapFromText, swapToText)
+    val draftSwap = if (swapInput.isValid) DomainSwap(swapInput.from!!, swapInput.to!!) else null
 
     // Leaving patch mode without saving (Cancel or system back) discards the edits
     val discardPatchEdits = {
@@ -211,46 +301,229 @@ fun BuiltInRuleDetailScreen(
         userPatch?.addedRules?.let { addedRules.addAll(it) }
         swapFromText = userPatch?.frontendSwaps?.firstOrNull()?.from ?: defaultSwapFrom
         swapToText = userPatch?.frontendSwaps?.firstOrNull()?.to.orEmpty()
+        newParamInput = ""
+        prefillPending = false
+        focusManager.clearFocus()
+        keyboardController?.hide()
         isPatchMode = false
     }
 
     // Back leaves patch mode first; otherwise the page host closes the page (predictive back)
     BackHandler(enabled = isPatchMode) { discardPatchEdits() }
-    val canSavePatch = swapInput.isEmpty || swapInput.isValid
 
     val activePatchParams = remember(baseRules, removedRules.toList(), addedRules.toList()) {
         (baseRules.filterNot { removedRules.contains(it) } + addedRules).distinct()
     }
-    // Preview with the real engine: this provider's rule replaced by the edited one.
-    val patchSimulatedResult = remember(testUrlInput, activePatchParams, swapInput, clearUrlsData, unpatchedRule) {
-        val swaps = if (swapInput.isValid) listOf(DomainSwap(swapInput.from!!, swapInput.to!!)) else emptyList()
-        val edited = unpatchedRule.copy(
-            rules = activePatchParams,
-            referralMarketing = emptyList(),
-            frontendSwaps = swaps + unpatchedRule.frontendSwaps
+
+    // ---- Try it: your own links this rule covers, or its example ----
+    val recent: List<RecentLink>? by app.preferences.recentLinks.collectAsState(initial = null)
+    val links by produceState<List<CoveredLink>?>(null, recent, providerId, rule.urlPattern, rule.exceptions) {
+        val all = recent ?: return@produceState
+        val matchRule = rule
+        value = withContext(Dispatchers.Default) {
+            val matcher = ProviderMatcher.from(providerId, matchRule) ?: return@withContext emptyList()
+            all.asSequence()
+                .take(CoveredScanLimit)
+                .mapNotNull { r -> UrlSanitizer.urlsIn(r.original).firstOrNull(matcher::appliesTo)?.let { CoveredLink(r, it) } }
+                .distinctBy { it.url }
+                .take(CoveredShown)
+                .toList()
+        }
+    }
+    // From the unpatched rule, so saving a patch doesn't change the example under you
+    val example = remember(providerId, unpatchedRule) { ruleSampleUrl(providerId, unpatchedRule) }
+    var userSample by rememberSaveable(providerId) { mutableStateOf<String?>(null) }
+    val coveredLinks = links
+    // Nothing until the links are known, so the example never flashes before your own link
+    val sample = userSample ?: coveredLinks?.firstOrNull()?.url ?: (if (coveredLinks == null) null else example)
+
+    // The field mirrors the sample. Only values it didn't send (a pill, Paste) move the cursor.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(sample.orEmpty(), TextRange(sample.orEmpty().length))) }
+    var lastReportedText by remember { mutableStateOf(sample.orEmpty()) }
+    LaunchedEffect(sample) {
+        val s = sample.orEmpty()
+        if (s != lastReportedText) {
+            lastReportedText = s
+            fieldValue = TextFieldValue(text = s, selection = TextRange(s.length))
+        }
+    }
+
+    // ---- Preview engines: built off the main thread, never per keystroke ----
+    val viewEngine by app.repository.sanitizer.collectAsState()
+    val customRules by app.repository.customRules.collectAsState()
+    val draftEngine by produceState<UrlSanitizer?>(
+        null, isPatchMode, activePatchParams, draftSwap, clearUrlsData, unpatchedRule, customRules, disabledProviderIds
+    ) {
+        if (!isPatchMode) {
+            value = null
+            return@produceState
+        }
+        val params = activePatchParams
+        val swaps = listOfNotNull(draftSwap)
+        val base = unpatchedRule
+        val providers = clearUrlsData.providers
+        val customs = customRules
+        // Previewing your edits turns this rule on; every other one stays as you set it
+        val disabled = disabledProviderIds - providerId
+        // The old engine stays in place while the new one builds, so the wells never blink
+        value = withContext(Dispatchers.Default) {
+            // Preview with the live engine's inputs: this provider's rule replaced by the edited one.
+            val edited = base.copy(
+                rules = params,
+                referralMarketing = emptyList(),
+                frontendSwaps = swaps + base.frontendSwaps
+            )
+            UrlSanitizer(ClearUrlsData(providers + (providerId to edited)), customs, disabled)
+        }
+    }
+    val engine = if (isPatchMode) draftEngine else viewEngine
+    val result by produceState<Pair<String, SanitizerResult>?>(null, sample, engine) {
+        val s = sample
+        if (s.isNullOrBlank()) {
+            value = null
+            return@produceState
+        }
+        val e = engine ?: return@produceState
+        value = s to withContext(Dispatchers.Default) { e.sanitizeSingleUrl(s) }
+    }
+    val current = result?.second
+    val hasSample = !sample.isNullOrBlank()
+    val modified = hasSample && current?.wasModified == true
+    val removedCount = if (hasSample) current?.removedParameters?.count { !it.startsWith("redirect:") } ?: 0 else 0
+    val draftDiffers = addedRules.isNotEmpty() || removedRules.isNotEmpty() || draftSwap != null
+    val afterLabel = when {
+        !modified -> "Already sane"
+        isPatchMode && draftDiffers -> "With your edits"
+        else -> "Clean link"
+    }
+    val clean = if (hasSample) current?.cleanText else null
+
+    // ---- Masthead line ----
+    val addedCount = addedRules.count { a -> baseRules.none { it.equals(a, ignoreCase = true) } }
+    val keptCount = removedRules.count { it in baseRules }
+    val fromCustom = prefillPending
+    val diff = remember(fromCustom, addedCount, keptCount, draftSwap, scheme) {
+        patchDiff(fromCustom, addedCount, keptCount, draftSwap?.to, scheme)
+    }
+    val provenance = remember(isBundled, isUser, scheme) { ruleProvenance(isBundled, isUser, scheme) }
+    val subline = when {
+        missing -> null
+        isPatchMode -> diff.first
+        else -> provenance?.first
+    }
+    val spoken = if (isPatchMode) "Editing ${entry.title}, ${diff.second}" else entry.title + provenance?.second?.let { ", $it" }.orEmpty()
+
+    // ---- Save ----
+    val changed = addedRules.toSet() != userPatch?.addedRules.orEmpty().toSet() ||
+        removedRules.toSet() != userPatch?.removedRules.orEmpty().toSet() ||
+        draftSwap != userPatch?.frontendSwaps?.firstOrNull()
+    val canSave = (swapInput.isEmpty || swapInput.isValid) && (changed || fromCustom)
+    fun save() {
+        val patch = UserPatch(
+            providerId = providerId,
+            isEnabled = true,
+            addedRules = addedRules.toList(),
+            removedRules = removedRules.toList(),
+            frontendSwaps = listOfNotNull(draftSwap)
         )
-        val preview = UrlSanitizer(ClearUrlsData(clearUrlsData.providers + (providerId to edited)))
-            .sanitizeSingleUrl(testUrlInput)
-        val swapped = swaps.isNotEmpty() && preview.cleanText.contains("://${swapInput.to}", ignoreCase = true)
-        Triple(preview.cleanText, preview.removedParameters, swapped)
+        // An "Edited" tag never sits on a rule identical to the built-in one
+        if (patch.addedRules.isEmpty() && patch.removedRules.isEmpty() && patch.frontendSwaps.isEmpty()) {
+            if (isUser) onResetPatch()
+        } else {
+            onSavePatch(patch)
+        }
+        prefillPending = false
+        scope.launch { context.performConfirmHapticIfEnabled() }
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        isPatchMode = false
+        savedPulse++
+    }
+
+    // ---- Adding trackers ----
+    val decision = remember(newParamInput, baseRules, removedRules.toList(), addedRules.toList()) {
+        decideAdd(newParamInput, baseRules, removedRules, addedRules)
+    }
+    val feedback = when (decision) {
+        AddDecision.Invalid -> AddFeedback.Invalid
+        is AddDecision.AlreadyStripped -> AddFeedback.AlreadyStripped
+        else -> AddFeedback.None
+    }
+    val pops = remember { mutableStateMapOf<String, Int>() }
+    fun pop(name: String) {
+        val k = name.lowercase()
+        pops[k] = (pops[k] ?: 0) + 1
+    }
+    fun addTracker() {
+        when (val d = decision) {
+            is AddDecision.Add -> {
+                addedRules.add(d.name)
+                newParamInput = ""
+                scope.launch { context.performClickHapticIfEnabled() }
+            }
+            is AddDecision.Unkeep -> {
+                removedRules.remove(d.name)
+                pop(d.name)
+                newParamInput = ""
+                scope.launch { context.performClickHapticIfEnabled() }
+            }
+            is AddDecision.AlreadyStripped -> pop(d.name)
+            else -> Unit
+        }
+    }
+
+    fun pickSample(url: String) {
+        userSample = url
+        focusManager.clearFocus()
+        scope.launch { context.performClickHapticIfEnabled() }
+    }
+
+    fun paste() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+        if (text.isBlank()) {
+            Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val pastedRule = rule
+        scope.launch {
+            // The link in the text, preferring one this rule covers, as the covered-link pills pick
+            userSample = withContext(Dispatchers.Default) {
+                val matcher = ProviderMatcher.from(providerId, pastedRule)
+                pastedSample(text) { url -> matcher?.appliesTo(url) == true }
+            }
+            context.performClickHapticIfEnabled()
+        }
+    }
+
+    val scroll = rememberScrollState()
+    var sheetTopPx by remember { mutableFloatStateOf(Float.NaN) }
+    var nameBottomPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    // The bar takes the name over only once the masthead's name has scrolled under it
+    val nameAway by remember { derivedStateOf { scroll.value > nameBottomPx } }
+    val title = when {
+        isPatchMode -> "Edit rule"
+        nameAway -> entry.title
+        else -> "Built-in rule"
+    }
+    val off = rememberOff(on)
+    val guessedDomain = remember(rule.urlPattern, providerId, everySite) {
+        if (everySite) null else DomainSwapper.guessDomain(rule.urlPattern, providerId)
     }
 
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .imePadding(),
+        containerColor = scheme.background,
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
-                    val targetTitle = if (isPatchMode) {
-                        "Patch ${formatProviderName(providerId)}"
-                    } else {
-                        formatProviderName(providerId)
-                    }
                     AnimatedContent(
-                        targetState = targetTitle,
+                        targetState = title,
                         modifier = Modifier.fillMaxWidth(),
-                        transitionSpec = { motionScheme.titleSwapTransition(reducedMotion) },
+                        transitionSpec = { motion.titleSwapTransition(reducedMotion) },
                         label = "builtInTitleTransition"
                     ) { titleText ->
                         AutoFitTitleText(
@@ -261,745 +534,240 @@ fun BuiltInRuleDetailScreen(
                     }
                 },
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = scheme.background,
+                    scrolledContainerColor = scheme.background
                 )
             )
         },
         bottomBar = {
-            if (!isPatchMode) {
-                ExpressiveDualActionButtonBar(
-                    primaryText = "Patch it",
-                    secondaryText = "Close",
-                    onPrimaryClick = { isPatchMode = true },
-                    onSecondaryClick = onClose
+            val barShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            if (missing) {
+                ExpressiveSingleActionButtonBar(
+                    text = "Close",
+                    onClick = onClose,
+                    containerColor = scheme.surfaceContainerHighest,
+                    shape = barShape,
+                    tonalElevation = 0.dp
                 )
             } else {
-                ExpressiveDualActionButtonBar(
-                    primaryText = "Save Patch",
-                    secondaryText = "Cancel",
-                    primaryEnabled = canSavePatch,
-                    onPrimaryClick = {
-                        val patch = UserPatch(
-                            providerId = providerId,
-                            isEnabled = true,
-                            addedRules = addedRules.toList(),
-                            removedRules = removedRules.toList(),
-                            frontendSwaps = if (swapInput.isValid) {
-                                listOf(DomainSwap(swapInput.from!!, swapInput.to!!))
-                            } else {
-                                emptyList()
-                            }
-                        )
-                        onSavePatch(patch)
-                        isPatchMode = false
-                    },
-                    onSecondaryClick = discardPatchEdits
-                )
+                // The bar stays; only its buttons fade through between modes
+                Surface(color = scheme.surfaceContainerHighest, shape = barShape) {
+                    AnimatedContent(
+                        targetState = isPatchMode,
+                        transitionSpec = { motion.fadeThrough(reducedMotion) },
+                        label = "ruleBar"
+                    ) { editing ->
+                        if (editing) {
+                            ExpressiveDualActionButtonBar(
+                                primaryText = "Save",
+                                secondaryText = "Cancel",
+                                primaryEnabled = canSave,
+                                onPrimaryClick = ::save,
+                                onSecondaryClick = discardPatchEdits,
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp
+                            )
+                        } else {
+                            ExpressiveDualActionButtonBar(
+                                primaryText = "Edit rule",
+                                secondaryText = "Close",
+                                onPrimaryClick = {
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                    isPatchMode = true
+                                },
+                                onSecondaryClick = onClose,
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp
+                            )
+                        }
+                    }
+                }
             }
         }
-    ) { innerPadding ->
-        AnimatedContent(
-            targetState = isPatchMode,
-            // Patch mode is a level deeper than the rule: forward and backward
-            transitionSpec = { motionScheme.pageTransition(forward = targetState, reducedMotion = reducedMotion) },
-            label = "ruleDetailModeTransition",
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) { patchModeActive ->
-            if (!patchModeActive) {
-                // ==========================================
-                // 1. DETAIL / PREVIEW VIEW
-                // ==========================================
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .imeNestedScroll()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                ) {
-                    // Header Status & Switch Card
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = formatProviderName(providerId),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-
-                                    PatchedBadge(isUserPatched = isUser, isBundledPatched = isBundled)
-                                }
-
-                                Spacer(modifier = Modifier.height(2.dp))
-
-                                Text(
-                                    text = if (isProviderActive) "Active rule" else "Disabled rule",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            ExpressiveSwitch(
-                                checked = isProviderActive,
-                                onCheckedChange = { enable ->
-                                    scope.launch { app.repository.toggleProvider(providerId, enable) }
-                                }
-                            )
-                        }
+    ) { inner ->
+        val overscroll = rememberOverscrollEffect()
+        CompositionLocalProvider(LocalBottomBarHeight provides inner.calculateBottomPadding()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = inner.calculateTopPadding())
+                    // The stretch moves the painted sheet with the content, so its curve never steps
+                    .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                    // One sheet behind everything under the masthead, read only while drawing
+                    .listSheet(
+                        top = { if (sheetTopPx.isNaN()) null else sheetTopPx - scroll.value },
+                        color = scheme.surfaceContainerHigh
+                    )
+                    .verticalScroll(scroll, overscrollEffect = overscroll?.withoutVisualEffect())
+                    .imeNestedScroll()
+            ) {
+                RuleMasthead(
+                    entry = entry,
+                    everySite = everySite,
+                    on = on,
+                    editing = isPatchMode,
+                    showSwitch = !missing,
+                    subline = subline,
+                    spoken = spoken,
+                    compact = compact,
+                    gutter = gutter,
+                    savedPulse = savedPulse,
+                    onToggle = ::toggle,
+                    onNameBottom = { nameBottomPx = it }
+                )
+                // The sheet's top edge; the column paints the sheet itself
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(if (compact) 12.dp else ListSheetLead)
+                        .onPlaced { sheetTopPx = it.positionInParent().y }
+                )
+                if (missing) {
+                    RulesNoMatches(title = "Rule not found", body = null, action = "Close", onAction = onClose)
+                } else {
+                    val trackersShown = if (removedCount > 0) removedCount else null
+                    val cleanedOnly = trackersShown == null && modified
+                    RuleSheetHead(
+                        title = "Try it",
+                        first = true,
+                        gutter = gutter,
+                        amount = trackersShown,
+                        amountPrefix = "−",
+                        check = cleanedOnly,
+                        spoken = when {
+                            trackersShown != null -> "Try it, " + if (trackersShown == 1) "1 tracker removed" else "$trackersShown trackers removed"
+                            cleanedOnly -> "Try it, link cleaned"
+                            hasSample && current != null -> "Try it, already sane"
+                            else -> "Try it"
+                        },
+                        live = true
+                    )
+                    if (coveredLinks != null && (coveredLinks.isNotEmpty() || sample != example)) {
+                        SamplePills(
+                            links = coveredLinks,
+                            everySite = everySite,
+                            example = example,
+                            current = sample,
+                            gutter = gutter,
+                            onPick = ::pickSample
+                        )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Live Conversion Preview Card
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                SectionLabel("LIVE CONVERSION PREVIEW")
-
-                                IconButton(
-                                    onClick = { testUrlInput = defaultDummy },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_refresh),
-                                        contentDescription = "Reset Dummy URL",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedTextField(
-                                value = testUrlInput,
-                                onValueChange = { testUrlInput = it },
-                                label = { Text("Sample URL (Editable)") },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { if (it.isFocused) keyboardController?.show() },
-                                shape = RoundedCornerShape(12.dp),
-                                maxLines = 3,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = GoogleSansCode,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            if (testResult != null && testResult.wasModified) {
-                                SectionLabel("CONVERTED RESULT")
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = testResult.cleanText,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = GoogleSansCode,
-                                            fontWeight = FontWeight.Medium,
-                                            letterSpacing = 0.2.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                if (testResult.removedParameters.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        testResult.removedParameters.forEach { p ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f))
-                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(
-                                                    text = "-$p",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontFamily = GoogleSansCode,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                Text(
-                                    text = "URL is clean / No parameters removed",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = GoogleSansCode,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Matched URL Pattern
-                    SectionLabel("MATCHED URL PATTERN")
-                    Spacer(modifier = Modifier.height(6.dp))
                     Box(
-                        modifier = Modifier
+                        Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                RoundedCornerShape(12.dp)
-                            )
-                            .padding(12.dp)
+                            // Room for the wells while your links are looked up, so nothing jumps
+                            .heightIn(min = if (coveredLinks == null && userSample == null) 160.dp else 0.dp)
                     ) {
-                        Text(
-                            text = rule.urlPattern,
-                            fontFamily = GoogleSansCode,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 0.2.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    // Frontend swaps (from user patch)
-                    if (rule.frontendSwaps.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("OPENS ON A DIFFERENT SITE", color = MaterialTheme.colorScheme.tertiary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        rule.frontendSwaps.forEach { swap ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.tertiaryContainer)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Text(
-                                    text = "${swap.from} → ${swap.to}",
-                                    fontFamily = GoogleSansCode,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    // Stripped Tracking Parameters
-                    val allRules = rule.rules + rule.referralMarketing
-                    if (allRules.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("TRACKING PARAMETERS STRIPPED (${allRules.size})", color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            allRules.forEach { param ->
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = param,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = GoogleSansCode,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onErrorContainer
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Raw Rules (Path Cleanup)
-                    if (rule.rawRules.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("PATH CLEANUP (RAW RULES)", color = MaterialTheme.colorScheme.secondary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        rule.rawRules.forEach { raw ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = raw,
-                                    fontFamily = GoogleSansCode,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    // Redirection Unwraps
-                    if (rule.redirections.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("REDIRECTION UNWRAPPING")
-                        Spacer(modifier = Modifier.height(6.dp))
-                        rule.redirections.forEach { redir ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = redir,
-                                    fontFamily = GoogleSansCode,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-
-                    // Exceptions
-                    if (rule.exceptions.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("EXCEPTIONS (IGNORED URLS)", color = MaterialTheme.colorScheme.outline)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        rule.exceptions.forEach { exc ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    .border(
-                                        1.dp,
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = exc,
-                                    fontFamily = GoogleSansCode,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    // If User Patched, option to Reset to Default with confirmation dialog
-                    if (isUser) {
-                        Spacer(modifier = Modifier.height(24.dp))
-                        OutlinedButton(
-                            onClick = { showResetConfirm = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
-                        ) {
-                            Text(
-                                text = "Reset to Default",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
-            } else {
-                // ==========================================
-                // 2. PATCH CUSTOMIZATION VIEW
-                // ==========================================
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .imeNestedScroll()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = "Customize stripped parameters for this site",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    if (prefill?.hasContent == true) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_auto_fix_high),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = "Filled in from your custom rule. Review and save to apply.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Live Patch Simulation Card
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            SectionLabel("LIVE PATCH PREVIEW")
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            OutlinedTextField(
-                                value = testUrlInput,
-                                onValueChange = { testUrlInput = it },
-                                label = { Text("Sample URL") },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onFocusChanged { if (it.isFocused) keyboardController?.show() },
-                                shape = RoundedCornerShape(12.dp),
-                                maxLines = 3,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    fontFamily = GoogleSansCode,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            if (patchSimulatedResult.second.isNotEmpty() || patchSimulatedResult.third) {
-                                SectionLabel(if (patchSimulatedResult.third) "RESULT WITH YOUR PATCH" else "STRIPPED BY YOUR PATCH")
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = patchSimulatedResult.first,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = GoogleSansCode,
-                                            fontWeight = FontWeight.Medium,
-                                            letterSpacing = 0.2.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(6.dp))
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    patchSimulatedResult.second.forEach { p ->
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f))
-                                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "-$p",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = GoogleSansCode,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onErrorContainer
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                Text(
-                                    text = "URL is clean / No parameters removed",
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = GoogleSansCode,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(18.dp))
-
-                    // Add Custom Parameters to Strip
-                    SectionLabel("ADD CUSTOM PARAMETERS TO STRIP")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = newParamInput,
-                            onValueChange = { newParamInput = it },
-                            placeholder = { Text("e.g. tracking_id") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .onFocusChanged { if (it.isFocused) keyboardController?.show() },
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = GoogleSansCode
-                            )
-                        )
-
-                        ElevatedButton(
-                            onClick = {
-                                val trimmed = newParamInput.trim()
-                                if (trimmed.isNotBlank() && !addedRules.contains(trimmed)) {
-                                    addedRules.add(trimmed)
-                                    newParamInput = ""
-                                }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            enabled = newParamInput.isNotBlank()
-                        ) {
-                            Text("Add", fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    if (addedRules.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            addedRules.forEach { param ->
-                                Surface(
-                                    onClick = { addedRules.remove(param) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "+$param",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = GoogleSansCode,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_close),
-                                            contentDescription = "Remove parameter",
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Frontend swap
-                    Spacer(modifier = Modifier.height(18.dp))
-                    SectionLabel("OPEN ON A DIFFERENT SITE (OPTIONAL)")
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Send ${formatProviderName(providerId)} links to an alternative frontend. Type plain website names; tracking is still removed by this rule.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    DomainSwapEditor(
-                        fromText = swapFromText,
-                        onFromChange = { swapFromText = it },
-                        toText = swapToText,
-                        onToChange = { swapToText = it }
-                    )
-
-                    // Built-in parameters toggle list
-                    if (baseRules.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        SectionLabel("BUILT-IN PARAMETERS (TAP TO KEEP)", color = MaterialTheme.colorScheme.secondary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Parameters marked as (Kept) will NOT be stripped for this site.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            baseRules.forEach { param ->
-                                val isKept = removedRules.contains(param)
-                                Surface(
-                                    onClick = {
-                                        if (isKept) {
-                                            removedRules.remove(param)
-                                        } else {
-                                            removedRules.add(param)
+                        if (coveredLinks != null || userSample != null) {
+                            Column(Modifier.padding(horizontal = gutter)) {
+                                EditableBeforeWell(
+                                    value = fieldValue,
+                                    onValueChange = { v ->
+                                        fieldValue = v
+                                        if (v.text != lastReportedText) {
+                                            lastReportedText = v.text
+                                            userSample = v.text
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isKept) {
-                                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
-                                    } else {
-                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isKept) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f) else Color.Transparent
-                                    )
-                                ) {
-                                    Text(
-                                        text = if (isKept) "$param (Kept)" else param,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = GoogleSansCode,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = if (isKept) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                                        } else {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        },
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
+                                    result = current,
+                                    resultFor = result?.first,
+                                    compact = compact,
+                                    joined = clean != null,
+                                    onPaste = ::paste,
+                                    onDone = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                    }
+                                )
+                                AfterResultWell(clean = clean, label = afterLabel, compact = compact)
                             }
                         }
                     }
 
-                    // Reset button in patch view if already user-patched
-                    if (isUser) {
-                        Spacer(modifier = Modifier.height(24.dp))
-                        OutlinedButton(
-                            onClick = { showResetConfirm = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
-                        ) {
-                            Text(
-                                text = "Reset to Default",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                    // Only the lower part goes a level deeper; the masthead and Try it stay put
+                    AnimatedContent(
+                        targetState = isPatchMode,
+                        transitionSpec = {
+                            motion.pageTransition(forward = targetState, reducedMotion = reducedMotion) using
+                                SizeTransform(clip = false) { _, _ -> motion.defaultPageSpec() }
+                        },
+                        label = "ruleLower"
+                    ) { editing ->
+                        if (editing) {
+                            EditLower(
+                                baseRules = baseRules,
+                                removedRules = removedRules,
+                                addedRules = addedRules,
+                                activeCount = activePatchParams.size,
+                                input = newParamInput,
+                                onInputChange = { newParamInput = it },
+                                feedback = feedback,
+                                canAdd = decision is AddDecision.Add || decision is AddDecision.Unkeep,
+                                onAdd = ::addTracker,
+                                pops = pops,
+                                onToggleKeep = { p ->
+                                    if (removedRules.contains(p)) removedRules.remove(p) else removedRules.add(p)
+                                    scope.launch { context.performClickHapticIfEnabled() }
+                                },
+                                swapFromText = swapFromText,
+                                onSwapFromChange = { swapFromText = it },
+                                swapToText = swapToText,
+                                onSwapToChange = { swapToText = it },
+                                gutter = gutter,
+                                compact = compact
+                            )
+                        } else {
+                            ViewLower(
+                                rule = rule,
+                                userPatch = userPatch,
+                                everySite = everySite,
+                                guessedDomain = guessedDomain,
+                                off = off,
+                                gutter = gutter,
+                                compact = compact
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(32.dp))
+                    AnimatedVisibility(
+                        visible = isUser,
+                        enter = motion.expandIn(reducedMotion),
+                        exit = motion.collapseOut(reducedMotion)
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(28.dp))
+                            ResetRuleRow(
+                                onClick = {
+                                    showResetConfirm = true
+                                    scope.launch { context.performClickHapticIfEnabled() }
+                                },
+                                gutter = gutter
+                            )
+                        }
+                    }
                 }
+                Spacer(Modifier.height(inner.calculateBottomPadding() + 24.dp))
             }
         }
     }
 
-    // Confirmation dialog before resetting user patch
+    // Confirmation dialog before resetting user patch: the page's only error-colored action
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             title = {
                 Text(
-                    text = "Reset Rule to Default?",
+                    text = "Reset to built-in?",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "Are you sure you want to discard your custom patch for ${formatProviderName(providerId)}? This will restore the built-in tracking rules.",
+                    text = "Your edits to ${entry.title} go away and its built-in rule applies again.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant
                 )
             },
             confirmButton = {
@@ -1008,13 +776,17 @@ fun BuiltInRuleDetailScreen(
                         showResetConfirm = false
                         removedRules.clear()
                         addedRules.clear()
+                        swapFromText = defaultSwapFrom
+                        swapToText = ""
+                        prefillPending = false
                         onResetPatch()
                         isPatchMode = false
+                        scope.launch { context.performConfirmHapticIfEnabled() }
                     }
                 ) {
                     Text(
                         text = "Reset",
-                        color = MaterialTheme.colorScheme.error,
+                        color = scheme.error,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1024,75 +796,143 @@ fun BuiltInRuleDetailScreen(
                     Text("Cancel")
                 }
             },
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(28.dp),
+            containerColor = scheme.surfaceContainerHigh
         )
     }
 }
 
-fun generateDummyUrl(name: String, rule: ProviderRule): String {
-    if (rule.redirections.isNotEmpty()) {
-        val redir = rule.redirections.first()
-        if (redir.contains("google")) {
-            return "https://www.google.com/url?q=https%3A%2F%2Fgithub.com%2Ftrending%3Futm_source%3Dgoogle_search&sa=D"
+/** View mode's lower part: the trackers the rule strips and how it works. */
+@Composable
+private fun ViewLower(
+    rule: ProviderRule,
+    userPatch: UserPatch?,
+    everySite: Boolean,
+    guessedDomain: String?,
+    off: State<Float>,
+    gutter: Dp,
+    compact: Boolean
+) {
+    val added = userPatch?.addedRules.orEmpty()
+    val kept = userPatch?.removedRules.orEmpty()
+    val stripped = remember(rule, added) {
+        (rule.rules + rule.referralMarketing).distinct().filterNot { it in added }
+    }
+    // The same count as the rule's row
+    val count = rule.rules.size + rule.referralMarketing.size
+    Column(Modifier.fillMaxWidth()) {
+        if (stripped.isNotEmpty() || added.isNotEmpty() || kept.isNotEmpty()) {
+            RuleSheetHead(
+                title = "Trackers",
+                first = false,
+                gutter = gutter,
+                amount = count.takeIf { it > 0 },
+                spoken = if (count == 1) "Trackers, 1 stripped" else "Trackers, $count stripped"
+            )
+            TrackerBlock(stripped = stripped, added = added, kept = kept, off = off, gutter = gutter, compact = compact)
         }
-        if (redir.contains("reddit")) {
-            return "https://out.reddit.com/url?url=https%3A%2F%2Fwikipedia.org%2Fwiki%2FPrivacy%3Ffbclid%3D123"
-        }
-        if (redir.contains("youtube")) {
-            return "https://www.youtube.com/redirect?q=https%3A%2F%2Fandroid.com%3Futm_campaign%3Dvideo"
-        }
+        RuleSheetHead(title = "How it works", first = false, gutter = gutter)
+        HowItWorksRows(rule = rule, everySite = everySite, guessedDomain = guessedDomain, off = off, gutter = gutter, compact = compact)
     }
-
-    val lowerName = name.lowercase()
-    if (lowerName.contains("amazon")) {
-        return "https://www.amazon.com/dp/B08N5WRWNW?tag=affiliate-20&ref_=sr_1_1&keywords=wireless+headphones&qid=1600000000"
-    }
-    if (lowerName == "x" || lowerName.contains("twitter")) {
-        return "https://x.com/username/status/1234567890?s=20&t=487abcdef123&ref_src=twsrc"
-    }
-    if (lowerName.contains("youtube")) {
-        return "https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=trackingToken123&feature=share&t=42s"
-    }
-    if (lowerName.contains("reddit")) {
-        return "https://www.reddit.com/r/technology/comments/xyz/?utm_source=share&share_id=track123&rdt=456"
-    }
-    if (lowerName.contains("tiktok")) {
-        return "https://www.tiktok.com/@user/video/1234567890?_r=1&_t=8aBCdef&is_from_webapp=1"
-    }
-    if (lowerName.contains("instagram")) {
-        return "https://www.instagram.com/p/Cxyz123/?igshid=YmMyMTA2M2Y%3D&utm_source=ig_web_copy_link"
-    }
-    if (lowerName.contains("spotify")) {
-        return "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=ab12cd34ef56&context=spotify%3Aplaylist"
-    }
-    if (lowerName.contains("aliexpress")) {
-        return "https://www.aliexpress.com/item/100500123.html?spm=a2g0o.productlist.0.0&aff_fcid=123456"
-    }
-    if (lowerName.contains("ebay")) {
-        return "https://www.ebay.com/itm/1234567890?mkevt=1&mkcid=1&campid=533123456"
-    }
-
-    val domain = extractDomainFromPattern(rule.urlPattern, name)
-    val queryParams = mutableListOf<String>()
-
-    for (r in rule.rules.take(3)) {
-        val cleanKey = r.replace(Regex("[^a-zA-Z0-9_]"), "")
-        if (cleanKey.isNotBlank()) {
-            queryParams.add("$cleanKey=tracking123")
-        }
-    }
-    if (rule.referralMarketing.isNotEmpty()) {
-        val refKey = rule.referralMarketing.first().replace(Regex("[^a-zA-Z0-9_]"), "")
-        if (refKey.isNotBlank()) queryParams.add("$refKey=affiliate99")
-    }
-    queryParams.add("utm_source=social_share")
-
-    val queryString = if (queryParams.isNotEmpty()) "?" + queryParams.joinToString("&") else ""
-    return "https://$domain/item$queryString"
 }
 
-private fun extractDomainFromPattern(pattern: String, defaultName: String): String {
-    val clean = pattern.replace("\\", "").replace("^", "").replace("https?://", "")
-    val match = Regex("([a-zA-Z0-9-]+\\.[a-zA-Z]{2,})").find(clean)
-    return match?.value ?: "$defaultName.com"
+/** Edit mode's lower part: keep toggles and added trackers, the add field and the site swap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditLower(
+    baseRules: List<String>,
+    removedRules: SnapshotStateList<String>,
+    addedRules: SnapshotStateList<String>,
+    activeCount: Int,
+    input: String,
+    onInputChange: (String) -> Unit,
+    feedback: AddFeedback,
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    pops: Map<String, Int>,
+    onToggleKeep: (String) -> Unit,
+    swapFromText: String,
+    onSwapFromChange: (String) -> Unit,
+    swapToText: String,
+    onSwapToChange: (String) -> Unit,
+    gutter: Dp,
+    compact: Boolean
+) {
+    val scheme = MaterialTheme.colorScheme
+    // Removed chips still shrinking away, with the place they had. Display only: the rule has
+    // dropped them already, so Save, Cancel, the count and the preview never wait on an animation.
+    val leaving = remember { mutableStateMapOf<String, Int>() }
+    val chips = chipsWithLeaving(addedRules.toList(), leaving)
+    Column(Modifier.fillMaxWidth()) {
+        RuleSheetHead(
+            title = "Trackers",
+            first = false,
+            gutter = gutter,
+            amount = activeCount,
+            spoken = if (activeCount == 1) "Trackers, 1 stripped" else "Trackers, $activeCount stripped"
+        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .padding(horizontal = gutter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(RuleOuterCorner))
+                .background(scheme.surfaceBright)
+                .padding(if (compact) 12.dp else 16.dp)
+        ) {
+            if (baseRules.isNotEmpty() || chips.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    baseRules.forEachIndexed { i, param ->
+                        key("base", param) {
+                            KeepChip(
+                                param = param,
+                                kept = removedRules.contains(param),
+                                wakeIndex = i,
+                                popKey = pops[param.lowercase()] ?: 0,
+                                onToggle = { onToggleKeep(param) }
+                            )
+                        }
+                    }
+                    chips.forEach { param ->
+                        key("added", param) {
+                            AddedChip(
+                                param = param,
+                                popKey = pops[param.lowercase()] ?: 0,
+                                // Back in the rule (re-added, or restored by Cancel): it grows back
+                                leaving = param !in addedRules,
+                                onRemove = {
+                                    val at = addedRules.indexOf(param)
+                                    if (addedRules.remove(param)) leaving[param] = at
+                                },
+                                onGone = { leaving.remove(param) }
+                            )
+                        }
+                    }
+                }
+            }
+            AddTrackerField(
+                value = input,
+                onValueChange = onInputChange,
+                feedback = feedback,
+                canAdd = canAdd,
+                onAdd = onAdd
+            )
+        }
+        RuleSheetHead(title = "Open on another site", first = false, gutter = gutter, wrap = true, minTitleSize = 18.sp)
+        DomainSwapEditor(
+            fromText = swapFromText,
+            onFromChange = onSwapFromChange,
+            toText = swapToText,
+            onToChange = onSwapToChange,
+            modifier = Modifier.padding(horizontal = gutter),
+            containerColor = scheme.surfaceBright,
+            border = null,
+            shape = RoundedCornerShape(RuleOuterCorner),
+            pillFields = true,
+            showPreview = false
+        )
+    }
 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,13 +52,15 @@ fun FilterPill(
     modifier: Modifier = Modifier,
     monogram: String? = null,
     // Sharing a row equally with its siblings: the label centres and the side padding tightens
-    equalWidth: Boolean = false
+    equalWidth: Boolean = false,
+    // On a surface of the default color (a raised sheet), pass a lifted tone so the pill shows
+    unselectedContainer: Color = MaterialTheme.colorScheme.surfaceContainerHigh
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) scheme.secondary else scheme.surfaceContainerHigh, motion.defaultColorEffects, label = "pillContainer"
+        if (selected) scheme.secondary else unselectedContainer, motion.defaultColorEffects, label = "pillContainer"
     )
     val content by animateColorAsState(
         if (selected) scheme.onSecondary else scheme.onSurface, motion.defaultColorEffects, label = "pillContent"

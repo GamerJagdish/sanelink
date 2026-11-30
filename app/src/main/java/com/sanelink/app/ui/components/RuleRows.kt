@@ -276,7 +276,7 @@ private fun rememberRuleSubline(entry: CatalogEntry, hit: String?, hitMore: Int,
 /** The leading badge of the "Every site" rule: a flower with an asterisk, not a site's letter. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EverySiteBadge(size: Dp, notch: NotchTurn, off: State<Float>) {
+internal fun EverySiteBadge(size: Dp, notch: NotchTurn, off: State<Float>) {
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialShapes.Flower.toShape()
     val container = scheme.secondaryContainer
