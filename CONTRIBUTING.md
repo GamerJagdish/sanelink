@@ -173,14 +173,15 @@ If you would like to contribute Kotlin or Jetpack Compose code:
    ```bash
    git checkout -b feat/my-improvement
    ```
-4. Make your changes and run the test suite:
+4. Make your changes and run the test suite for both builds (SaneLink and SaneLink Lite):
    ```bash
-   ./gradlew testDebugUnitTest
+   ./gradlew testFullDebugUnitTest testLiteDebugUnitTest
    ```
-5. Ensure the debug APK compiles without errors:
+5. Ensure both debug APKs compile without errors:
    ```bash
    ./gradlew assembleDebug
    ```
+   Code for one build only goes in `app/src/full` or `app/src/lite`; everything else is shared in `app/src/main`.
 6. Commit your changes using conventional commit messages:
    - `feat: ...` for new features
    - `fix: ...` for bug fixes
@@ -189,7 +190,9 @@ If you would like to contribute Kotlin or Jetpack Compose code:
 
 ### Releases & Signing
 
-[`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) builds a signed release APK and publishes a GitHub Release when a `v*` tag is pushed, when the version in `app/build.gradle.kts` changes on `main`, or when run manually.
+[`.github/workflows/build-release.yml`](.github/workflows/build-release.yml) builds two signed release APKs, `SaneLink-<version>.apk` and `SaneLink-Lite-<version>.apk`, and publishes a GitHub Release when a `v*` tag is pushed, when the version in `app/build.gradle.kts` changes on `main`, or when run manually. It refuses to publish a Lite APK that declares an accessibility service.
+
+F-Droid builds the full app only: from the first release with both builds, its recipe needs `gradle: [full]` instead of `gradle: [yes]` (the APK is then at `app/build/outputs/apk/full/release/`). Lite shares the full app's id and version, so it can't be a second F-Droid listing.
 
 So users can update without signature errors, set these repository secrets:
 
