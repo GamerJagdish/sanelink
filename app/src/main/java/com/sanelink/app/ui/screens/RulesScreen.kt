@@ -1,5 +1,9 @@
 package com.sanelink.app.ui.screens
 
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.animation.core.animateDpAsState
 import kotlin.math.min
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
@@ -462,8 +466,13 @@ fun RulesScreen(
         if (q.isEmpty()) scheme.onSurfaceVariant else scheme.onSecondaryContainer, motion.defaultColorEffects, label = "searchIcon"
     )
 
+    // M3 search: the bar grows wider while it's focused (its side margins shrink to 12dp)
+    var searchFocused by remember { mutableStateOf(false) }
+    // At rest it sits 12dp inside the page's gutter, so growing to 12dp margins reads clearly
+    val searchMargin = animateDpAsState(if (searchFocused) 12.dp else gutter + 12.dp, motion.defaultSpatialSpec(), label = "searchMargin")
+
     Column(modifier = modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = gutter).padding(top = 4.dp)) {
+        Column(Modifier.padding(top = 4.dp)) {
             ExpressiveSearchBar(
                 query = query,
                 onQueryChange = { query = it },
@@ -489,7 +498,14 @@ fun RulesScreen(
                         )
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .onFocusChanged { searchFocused = it.hasFocus }
+                    // The margin is read while laying out, so the growth doesn't recompose
+                    .layout { measurable, constraints ->
+                        val inset = searchMargin.value.roundToPx()
+                        val placeable = measurable.measure(constraints.offset(horizontal = -2 * inset))
+                        layout(constraints.maxWidth, placeable.height) { placeable.place(inset, 0) }
+                    }
             )
             Spacer(Modifier.height(12.dp))
             ExpressiveConnectedButtonGroup(
@@ -501,7 +517,9 @@ fun RulesScreen(
                 onSelect = { page ->
                     scope.launch { subTabPagerState.animateScrollToPage(page, animationSpec = motion.defaultPageSpec()) }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .padding(horizontal = gutter)
+                    .fillMaxWidth()
             )
         }
         Spacer(Modifier.height(12.dp))
