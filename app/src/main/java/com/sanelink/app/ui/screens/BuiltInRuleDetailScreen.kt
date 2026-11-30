@@ -229,10 +229,10 @@ fun BuiltInRuleDetailScreen(
         if (pendingOn == !disabledProviderIds.contains(providerId)) pendingOn = null
     }
     val on = pendingOn ?: isProviderActive
-    fun toggle(enable: Boolean) {
+    fun toggle(enable: Boolean, haptic: Boolean = true) {
         pendingOn = enable
         val token = ++toggleWrites
-        scope.launch { context.performClickHapticIfEnabled() }
+        if (haptic) scope.launch { context.performClickHapticIfEnabled() }
         scope.launch {
             try {
                 app.repository.toggleProvider(providerId, enable)
@@ -428,12 +428,16 @@ fun BuiltInRuleDetailScreen(
             removedRules = removedRules.toList(),
             frontendSwaps = listOfNotNull(draftSwap)
         )
+        val empty = patch.addedRules.isEmpty() && patch.removedRules.isEmpty() && patch.frontendSwaps.isEmpty()
         // An "Edited" tag never sits on a rule identical to the built-in one
-        if (patch.addedRules.isEmpty() && patch.removedRules.isEmpty() && patch.frontendSwaps.isEmpty()) {
+        if (empty) {
             if (isUser) onResetPatch()
         } else {
             onSavePatch(patch)
         }
+        // The preview ran with this rule on, so saving edits (or a custom rule's hand-off, whose
+        // trackers this rule may already strip) turns it on too
+        if (!on && (!empty || prefillPending)) toggle(true, haptic = false)
         prefillPending = false
         scope.launch { context.performConfirmHapticIfEnabled() }
         focusManager.clearFocus()
