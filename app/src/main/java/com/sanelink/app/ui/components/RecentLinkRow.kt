@@ -537,7 +537,7 @@ private fun CopiedStamp() {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boolean, onCopyOriginal: () -> Unit) {
+internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boolean, onCopyOriginal: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val maxLines = if (variant == RecentRowVariant.Dashboard) 4 else 8
@@ -687,7 +687,7 @@ private fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boo
 
 /** "Copy" for the original link: a small pill in the Before well (icon only when compact). */
 @Composable
-private fun CopyOriginalPill(compact: Boolean, onClick: () -> Unit) {
+internal fun CopyOriginalPill(compact: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     PressableSurface(
         onClick = onClick,
@@ -721,7 +721,7 @@ private fun PillIcon(@DrawableRes res: Int) {
 
 /** The clean link, joined to the Before well: the result, in the clean-result color. */
 @Composable
-private fun AfterWell(link: RecentLink, variant: RecentRowVariant) {
+internal fun AfterWell(link: RecentLink, variant: RecentRowVariant) {
     val scheme = MaterialTheme.colorScheme
     val text = remember(link.id, scheme) {
         cleanLinkAnnotated(link.clean, muted = scheme.onPrimaryContainer, strong = scheme.onPrimaryContainer)

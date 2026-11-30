@@ -132,9 +132,9 @@ fun buildEntries(data: ClearUrlsData, bundled: Set<String>, user: Set<String>): 
         )
     }.sortedBy { it.title.lowercase() }
 
-private val OuterCorner = 28.dp
-private val InnerCorner = 6.dp
-private val SqueezeCorner = 14.dp
+internal val RuleOuterCorner = 28.dp
+internal val RuleInnerCorner = 6.dp
+internal val RuleSqueezeCorner = 14.dp
 
 /**
  * The shell every Rules row shares with the Recent rows: a segmented group of rows on
@@ -142,7 +142,7 @@ private val SqueezeCorner = 14.dp
  * squash, and an off state that sinks toward the sheet. All of it is read while drawing.
  */
 @Composable
-private fun RuleRowShell(
+internal fun RuleRowShell(
     index: Int,
     count: Int,
     off: State<Float>,
@@ -156,8 +156,8 @@ private fun RuleRowShell(
     val pressed by interaction.collectIsPressedAsState()
     val first = index == 0
     val last = index == count - 1
-    val top = animateDpAsState(if (first) OuterCorner else if (pressed) SqueezeCorner else InnerCorner, motion.fastSpatialSpec(), label = "rowTop")
-    val bottom = animateDpAsState(if (last) OuterCorner else if (pressed) SqueezeCorner else InnerCorner, motion.fastSpatialSpec(), label = "rowBottom")
+    val top = animateDpAsState(if (first) RuleOuterCorner else if (pressed) RuleSqueezeCorner else RuleInnerCorner, motion.fastSpatialSpec(), label = "rowTop")
+    val bottom = animateDpAsState(if (last) RuleOuterCorner else if (pressed) RuleSqueezeCorner else RuleInnerCorner, motion.fastSpatialSpec(), label = "rowBottom")
     val scale = animateFloatAsState(if (pressed) 0.98f else 1f, motion.fastSpatial, label = "rowScale")
     val rowColor = scheme.surfaceBright
     val sheetColor = scheme.surfaceContainerHigh
@@ -179,16 +179,16 @@ private fun RuleRowShell(
 }
 
 /** A monogram that turns a notch forward or back each time [nudge] runs (pops when it can't turn). */
-private class NotchTurn(val turn: Animatable<Float, *>, val pop: Animatable<Float, *>) {
+internal class NotchTurn(val turn: Animatable<Float, *>, val pop: Animatable<Float, *>) {
     var target = 0f
 }
 
 @Composable
-private fun rememberNotchTurn(): NotchTurn = remember { NotchTurn(Animatable(0f), Animatable(1f)) }
+internal fun rememberNotchTurn(): NotchTurn = remember { NotchTurn(Animatable(0f), Animatable(1f)) }
 
 /** Turns [key]'s monogram a notch forward (or back) whenever [value] changes after the first time. */
 @Composable
-private fun NotchOn(value: Boolean, key: String, forward: (Boolean) -> Boolean, notch: NotchTurn) {
+internal fun NotchOn(value: Boolean, key: String, forward: (Boolean) -> Boolean, notch: NotchTurn) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
     var first by remember { mutableStateOf(true) }
@@ -211,13 +211,13 @@ private fun NotchOn(value: Boolean, key: String, forward: (Boolean) -> Boolean, 
 
 /** The tone of an off row: 0 on, 1 off, eased with the effects spring. */
 @Composable
-private fun rememberOff(on: Boolean): State<Float> {
+internal fun rememberOff(on: Boolean): State<Float> {
     val motion = LocalMotionScheme.current
     return animateFloatAsState(if (on) 0f else 1f, motion.defaultEffects, label = "ruleOff")
 }
 
 /** The plain words of a subline, joined for TalkBack. */
-private fun AnnotatedString.Builder.token(text: String, style: SpanStyle, plain: MutableList<String>) {
+internal fun AnnotatedString.Builder.token(text: String, style: SpanStyle, plain: MutableList<String>) {
     if (plain.isNotEmpty()) append(" · ")
     withStyle(style) { append(text) }
     plain += text
@@ -355,7 +355,7 @@ fun ProviderRow(
         // Its page grows out of the row (container transform)
         modifier = modifier.pageOrigin(
             PageOriginKeys.builtInRule(entry.id),
-            cornerRadius = if (first || last) OuterCorner else InnerCorner,
+            cornerRadius = if (first || last) RuleOuterCorner else RuleInnerCorner,
             color = scheme.surfaceBright
         )
     ) {
@@ -550,7 +550,7 @@ fun CustomRuleRow(
             .padding(start = if (compact) 12.dp else 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         modifier = modifier.pageOrigin(
             PageOriginKeys.customRule(rule.id),
-            cornerRadius = if (first || last) OuterCorner else InnerCorner,
+            cornerRadius = if (first || last) RuleOuterCorner else RuleInnerCorner,
             color = scheme.surfaceBright
         )
     ) {
