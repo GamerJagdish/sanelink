@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.bringIntoViewClearOf
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -593,7 +595,17 @@ fun BuiltInRuleDetailScreen(
         }
     ) { inner ->
         val overscroll = rememberOverscrollEffect()
-        CompositionLocalProvider(LocalBottomBarHeight provides inner.calculateBottomPadding()) {
+        // Bringing a focused field into view (Open on another site, Add a tracker) keeps it clear
+        // of the Save bar the sheet runs under, not just of the keyboard; the content inside keeps
+        // the usual behavior for its own scrollers
+        val defaultBringIntoView = LocalBringIntoViewSpec.current
+        // A little air above the bar too, so the field doesn't sit flush against it
+        val barPx = with(density) { (inner.calculateBottomPadding() + 12.dp).toPx() }
+        val clearOfBar = remember(defaultBringIntoView, barPx) { bringIntoViewClearOf(defaultBringIntoView, barPx) }
+        CompositionLocalProvider(
+            LocalBottomBarHeight provides inner.calculateBottomPadding(),
+            LocalBringIntoViewSpec provides clearOfBar
+        ) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -608,153 +620,155 @@ fun BuiltInRuleDetailScreen(
                     .verticalScroll(scroll, overscrollEffect = overscroll?.withoutVisualEffect())
                     .imeNestedScroll()
             ) {
-                RuleMasthead(
-                    entry = entry,
-                    everySite = everySite,
-                    on = on,
-                    editing = isPatchMode,
-                    showSwitch = !missing,
-                    subline = subline,
-                    spoken = spoken,
-                    compact = compact,
-                    gutter = gutter,
-                    savedPulse = savedPulse,
-                    onToggle = { toggle(it) },
-                    onNameBottom = { nameBottomPx = it }
-                )
-                // The sheet's top edge; the column paints the sheet itself
-                Spacer(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 12.dp else ListSheetLead)
-                        .onPlaced { sheetTopPx = it.positionInParent().y }
-                )
-                if (missing) {
-                    RulesNoMatches(title = "Rule not found", body = null, action = "Close", onAction = onClose)
-                } else {
-                    val trackersShown = if (removedCount > 0) removedCount else null
-                    val cleanedOnly = trackersShown == null && modified
-                    RuleSheetHead(
-                        title = "Try it",
-                        first = true,
+                CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoView) {
+                    RuleMasthead(
+                        entry = entry,
+                        everySite = everySite,
+                        on = on,
+                        editing = isPatchMode,
+                        showSwitch = !missing,
+                        subline = subline,
+                        spoken = spoken,
+                        compact = compact,
                         gutter = gutter,
-                        amount = trackersShown,
-                        amountPrefix = "−",
-                        check = cleanedOnly,
-                        spoken = when {
-                            trackersShown != null -> "Try it, " + if (trackersShown == 1) "1 tracker removed" else "$trackersShown trackers removed"
-                            cleanedOnly -> "Try it, link cleaned"
-                            hasSample && current != null -> "Try it, already sane"
-                            else -> "Try it"
-                        },
-                        live = true
+                        savedPulse = savedPulse,
+                        onToggle = { toggle(it) },
+                        onNameBottom = { nameBottomPx = it }
                     )
-                    if (coveredLinks != null && (coveredLinks.isNotEmpty() || sample != example)) {
-                        SamplePills(
-                            links = coveredLinks,
-                            everySite = everySite,
-                            example = example,
-                            current = sample,
-                            gutter = gutter,
-                            onPick = { pickSample(it) }
-                        )
-                    }
-                    Box(
+                    // The sheet's top edge; the column paints the sheet itself
+                    Spacer(
                         Modifier
                             .fillMaxWidth()
-                            // Room for the wells while your links are looked up, so nothing jumps
-                            .heightIn(min = if (coveredLinks == null && userSample == null) 160.dp else 0.dp)
-                    ) {
-                        if (coveredLinks != null || userSample != null) {
-                            Column(Modifier.padding(horizontal = gutter)) {
-                                EditableBeforeWell(
-                                    value = fieldValue,
-                                    onValueChange = { v ->
-                                        fieldValue = v
-                                        if (v.text != lastReportedText) {
-                                            lastReportedText = v.text
-                                            userSample = v.text
+                            .height(if (compact) 12.dp else ListSheetLead)
+                            .onPlaced { sheetTopPx = it.positionInParent().y }
+                    )
+                    if (missing) {
+                        RulesNoMatches(title = "Rule not found", body = null, action = "Close", onAction = onClose)
+                    } else {
+                        val trackersShown = if (removedCount > 0) removedCount else null
+                        val cleanedOnly = trackersShown == null && modified
+                        RuleSheetHead(
+                            title = "Try it",
+                            first = true,
+                            gutter = gutter,
+                            amount = trackersShown,
+                            amountPrefix = "−",
+                            check = cleanedOnly,
+                            spoken = when {
+                                trackersShown != null -> "Try it, " + if (trackersShown == 1) "1 tracker removed" else "$trackersShown trackers removed"
+                                cleanedOnly -> "Try it, link cleaned"
+                                hasSample && current != null -> "Try it, already sane"
+                                else -> "Try it"
+                            },
+                            live = true
+                        )
+                        if (coveredLinks != null && (coveredLinks.isNotEmpty() || sample != example)) {
+                            SamplePills(
+                                links = coveredLinks,
+                                everySite = everySite,
+                                example = example,
+                                current = sample,
+                                gutter = gutter,
+                                onPick = { pickSample(it) }
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                // Room for the wells while your links are looked up, so nothing jumps
+                                .heightIn(min = if (coveredLinks == null && userSample == null) 160.dp else 0.dp)
+                        ) {
+                            if (coveredLinks != null || userSample != null) {
+                                Column(Modifier.padding(horizontal = gutter)) {
+                                    EditableBeforeWell(
+                                        value = fieldValue,
+                                        onValueChange = { v ->
+                                            fieldValue = v
+                                            if (v.text != lastReportedText) {
+                                                lastReportedText = v.text
+                                                userSample = v.text
+                                            }
+                                        },
+                                        result = current,
+                                        resultFor = result?.first,
+                                        compact = compact,
+                                        joined = clean != null,
+                                        onPaste = { paste() },
+                                        onDone = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
                                         }
+                                    )
+                                    AfterResultWell(clean = clean, label = afterLabel, compact = compact)
+                                }
+                            }
+                        }
+
+                        // Only the lower part goes a level deeper; the masthead and Try it stay put
+                        AnimatedContent(
+                            targetState = isPatchMode,
+                            transitionSpec = {
+                                motion.pageTransition(forward = targetState, reducedMotion = reducedMotion) using
+                                    SizeTransform(clip = false) { _, _ -> motion.defaultPageSpec() }
+                            },
+                            label = "ruleLower"
+                        ) { editing ->
+                            if (editing) {
+                                EditLower(
+                                    baseRules = baseRules,
+                                    removedRules = removedRules,
+                                    addedRules = addedRules,
+                                    activeCount = activePatchParams.size,
+                                    input = newParamInput,
+                                    onInputChange = { newParamInput = it },
+                                    feedback = feedback,
+                                    canAdd = decision is AddDecision.Add || decision is AddDecision.Unkeep,
+                                    onAdd = { addTracker() },
+                                    pops = pops,
+                                    onToggleKeep = { p ->
+                                        if (removedRules.contains(p)) removedRules.remove(p) else removedRules.add(p)
+                                        scope.launch { context.performClickHapticIfEnabled() }
                                     },
-                                    result = current,
-                                    resultFor = result?.first,
-                                    compact = compact,
-                                    joined = clean != null,
-                                    onPaste = { paste() },
-                                    onDone = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                    }
+                                    swapFromText = swapFromText,
+                                    onSwapFromChange = { swapFromText = it },
+                                    swapToText = swapToText,
+                                    onSwapToChange = { swapToText = it },
+                                    everySite = everySite,
+                                    gutter = gutter,
+                                    compact = compact
                                 )
-                                AfterResultWell(clean = clean, label = afterLabel, compact = compact)
+                            } else {
+                                ViewLower(
+                                    rule = rule,
+                                    userPatch = userPatch,
+                                    everySite = everySite,
+                                    guessedDomain = guessedDomain,
+                                    off = off,
+                                    gutter = gutter,
+                                    compact = compact
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = isUser,
+                            enter = motion.expandIn(reducedMotion),
+                            exit = motion.collapseOut(reducedMotion)
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(28.dp))
+                                ResetRuleRow(
+                                    onClick = {
+                                        showResetConfirm = true
+                                        scope.launch { context.performClickHapticIfEnabled() }
+                                    },
+                                    gutter = gutter
+                                )
                             }
                         }
                     }
-
-                    // Only the lower part goes a level deeper; the masthead and Try it stay put
-                    AnimatedContent(
-                        targetState = isPatchMode,
-                        transitionSpec = {
-                            motion.pageTransition(forward = targetState, reducedMotion = reducedMotion) using
-                                SizeTransform(clip = false) { _, _ -> motion.defaultPageSpec() }
-                        },
-                        label = "ruleLower"
-                    ) { editing ->
-                        if (editing) {
-                            EditLower(
-                                baseRules = baseRules,
-                                removedRules = removedRules,
-                                addedRules = addedRules,
-                                activeCount = activePatchParams.size,
-                                input = newParamInput,
-                                onInputChange = { newParamInput = it },
-                                feedback = feedback,
-                                canAdd = decision is AddDecision.Add || decision is AddDecision.Unkeep,
-                                onAdd = { addTracker() },
-                                pops = pops,
-                                onToggleKeep = { p ->
-                                    if (removedRules.contains(p)) removedRules.remove(p) else removedRules.add(p)
-                                    scope.launch { context.performClickHapticIfEnabled() }
-                                },
-                                swapFromText = swapFromText,
-                                onSwapFromChange = { swapFromText = it },
-                                swapToText = swapToText,
-                                onSwapToChange = { swapToText = it },
-                                everySite = everySite,
-                                gutter = gutter,
-                                compact = compact
-                            )
-                        } else {
-                            ViewLower(
-                                rule = rule,
-                                userPatch = userPatch,
-                                everySite = everySite,
-                                guessedDomain = guessedDomain,
-                                off = off,
-                                gutter = gutter,
-                                compact = compact
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = isUser,
-                        enter = motion.expandIn(reducedMotion),
-                        exit = motion.collapseOut(reducedMotion)
-                    ) {
-                        Column {
-                            Spacer(Modifier.height(28.dp))
-                            ResetRuleRow(
-                                onClick = {
-                                    showResetConfirm = true
-                                    scope.launch { context.performClickHapticIfEnabled() }
-                                },
-                                gutter = gutter
-                            )
-                        }
-                    }
+                    Spacer(Modifier.height(inner.calculateBottomPadding() + 24.dp))
                 }
-                Spacer(Modifier.height(inner.calculateBottomPadding() + 24.dp))
             }
         }
     }

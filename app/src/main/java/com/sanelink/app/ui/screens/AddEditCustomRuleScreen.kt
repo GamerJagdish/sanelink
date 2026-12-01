@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.bringIntoViewClearOf
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -590,7 +591,8 @@ fun AddEditCustomRuleScreen(
         // Bringing a focused field into view keeps it clear of the bar the sheet runs under;
         // the content inside keeps the usual behavior for its own scrollers (text fields, presets)
         val defaultBringIntoView = LocalBringIntoViewSpec.current
-        val barPx = with(density) { innerPadding.calculateBottomPadding().toPx() }
+        // A little air above the bar too, so the field doesn't sit flush against it
+        val barPx = with(density) { (innerPadding.calculateBottomPadding() + 12.dp).toPx() }
         val clearOfBar = remember(defaultBringIntoView, barPx) { bringIntoViewClearOf(defaultBringIntoView, barPx) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBar) {
             Column(
@@ -1883,12 +1885,3 @@ private fun findMatchingProvider(
     }?.id
 }
 
-/**
- * [base], for a scroller whose bottom [barPx] sits under a bar: what it brings into view stops
- * above the bar instead of behind it.
- */
-@OptIn(ExperimentalFoundationApi::class)
-private fun bringIntoViewClearOf(base: BringIntoViewSpec, barPx: Float): BringIntoViewSpec = object : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        base.calculateScrollDistance(offset, size, (containerSize - barPx).coerceAtLeast(0f))
-}
