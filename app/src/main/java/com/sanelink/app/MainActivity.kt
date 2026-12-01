@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.BottomBarCorner
 import androidx.compose.ui.layout.onSizeChanged
@@ -393,7 +394,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                     colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                                         containerColor = MaterialTheme.colorScheme.background
-                                    )
+                                    ),
+                                    // The space under the title is each page's, where it fades scrolled content
+                                    windowInsets = HeaderBar.windowInsets,
+                                    expandedHeight = HeaderBar.Height
                                 )
                             }
                         ) { innerPadding ->

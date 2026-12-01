@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import android.content.ClipboardManager
@@ -132,6 +134,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** The space between the header and the masthead, where scrolled content fades out. */
+private val HeaderGap = HeaderBar.Shift
 
 /**
  * Values carried over from the custom rule editor when the user chooses to patch the matching
@@ -508,8 +513,9 @@ fun BuiltInRuleDetailScreen(
     val scroll = rememberScrollState()
     var sheetTopPx by remember { mutableFloatStateOf(Float.NaN) }
     var nameBottomPx by remember { mutableFloatStateOf(Float.MAX_VALUE) }
-    // The bar takes the name over only once the masthead's name has scrolled under it
-    val nameAway by remember { derivedStateOf { scroll.value > nameBottomPx } }
+    // The bar takes the name over only once the masthead's name has scrolled into the fade under it
+    val gapPx = with(LocalDensity.current) { HeaderGap.toPx() }
+    val nameAway by remember(gapPx) { derivedStateOf { scroll.value > nameBottomPx - gapPx } }
     val title = when {
         isPatchMode -> "Edit rule"
         nameAway -> entry.title
@@ -544,7 +550,10 @@ fun BuiltInRuleDetailScreen(
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = scheme.background,
                     scrolledContainerColor = scheme.background
-                )
+                ),
+                // The space under the title is the page's, where it fades scrolled content
+                windowInsets = HeaderBar.windowInsets,
+                expandedHeight = HeaderBar.Height
             )
         },
         bottomBar = {
@@ -601,7 +610,9 @@ fun BuiltInRuleDetailScreen(
         val defaultBringIntoView = LocalBringIntoViewSpec.current
         // A little air above the bar too, so the field doesn't sit flush against it
         val barPx = with(density) { (inner.calculateBottomPadding() + 12.dp).toPx() }
-        val clearOfBar = remember(defaultBringIntoView, barPx) { bringIntoViewClearOf(defaultBringIntoView, barPx) }
+        // And below the faded gap under the header
+        val gapPx = with(density) { HeaderGap.toPx() }
+        val clearOfBar = remember(defaultBringIntoView, barPx, gapPx) { bringIntoViewClearOf(defaultBringIntoView, barPx, gapPx) }
         CompositionLocalProvider(
             LocalBottomBarHeight provides inner.calculateBottomPadding(),
             LocalBringIntoViewSpec provides clearOfBar
@@ -612,6 +623,8 @@ fun BuiltInRuleDetailScreen(
                     .padding(top = inner.calculateTopPadding())
                     // The stretch moves the painted sheet with the content, so its curve never steps
                     .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                    // The gap under the header: empty at rest, where content scrolling up fades out
+                    .topScrollFade(scheme.background, height = HeaderGap)
                     // One sheet behind everything under the masthead, read only while drawing
                     .listSheet(
                         top = { if (sheetTopPx.isNaN()) null else sheetTopPx - scroll.value },
@@ -621,6 +634,7 @@ fun BuiltInRuleDetailScreen(
                     .imeNestedScroll()
             ) {
                 CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoView) {
+                    Spacer(Modifier.height(HeaderBar.Shift))
                     RuleMasthead(
                         entry = entry,
                         everySite = everySite,

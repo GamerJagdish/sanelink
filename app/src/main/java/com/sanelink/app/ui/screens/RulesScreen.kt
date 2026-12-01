@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.rememberOuterPagerHandoff
 import com.sanelink.app.ui.components.rememberEdgeReleasingFling
 import androidx.compose.ui.unit.offset
@@ -128,6 +129,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The space between the Built-in | Custom switch and each list, where scrolled rows fade out. */
+private val ListGap = 12.dp
 
 /** The Built-in page's quick filters. */
 enum class RuleFilter(val label: String) {
@@ -498,7 +502,7 @@ fun RulesScreen(
     val searchMargin = animateDpAsState(if (searchFocused) 12.dp else gutter + 12.dp, motion.defaultSpatialSpec(), label = "searchMargin")
 
     Column(modifier = modifier.fillMaxSize()) {
-        Column(Modifier.padding(top = 4.dp)) {
+        Column(Modifier.padding(top = 12.dp)) {
             ExpressiveSearchBar(
                 query = query,
                 onQueryChange = { query = it },
@@ -549,12 +553,14 @@ fun RulesScreen(
                     .fillMaxWidth()
             )
         }
-        Spacer(Modifier.height(12.dp))
 
         Box(
             Modifier
                 .fillMaxSize()
                 .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
+                // The gap under the switch (the top of each list): empty at rest, where rows
+                // scrolling up fade out instead of being cut off at its edge
+                .topScrollFade(MaterialTheme.colorScheme.background, height = ListGap)
                 // Any touch on the lists (a tap, a scroll) ends the search; seen before the rows
                 // and never consumed, so the touch still does what it was for
                 .pointerInput(Unit) {
@@ -597,6 +603,7 @@ fun RulesScreen(
                     ) {
                         item(key = "lead", contentType = "lead") {
                             Column {
+                                Spacer(Modifier.height(ListGap))
                                 AnimatedVisibility(
                                     visibleState = pillsShown,
                                     enter = motion.expandIn(reducedMotion),
@@ -756,7 +763,7 @@ fun RulesScreen(
                     }
                 } else {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val emptyMin = maxHeight - 76.dp - bottomBar - 24.dp
+                        val emptyMin = maxHeight - ListGap - 76.dp - bottomBar - 24.dp
                         LazyColumn(
                             state = customListState,
                             overscrollEffect = overscroll?.withoutVisualEffect(),
@@ -769,7 +776,7 @@ fun RulesScreen(
                             item(key = "lead", contentType = "lead") {
                                 AddRulePill(
                                     onClick = onAddCustomRule,
-                                    modifier = Modifier.padding(start = gutter, end = gutter, top = 2.dp, bottom = 10.dp)
+                                    modifier = Modifier.padding(start = gutter, end = gutter, top = ListGap + 2.dp, bottom = 10.dp)
                                 )
                             }
                             item(key = SHEET_TOP_KEY, contentType = "sheet-top") {
@@ -831,7 +838,9 @@ fun RulesScreen(
             onPick = { letter ->
                 jumpOpen = false
                 scope.launch { context.performClickHapticIfEnabled() }
-                headIndex[letter]?.let { target -> scope.launch { builtInListState.scrollToItem(target) } }
+                // Below the faded gap at the top of the list, where it landed before the gap moved in
+                val gapPx = with(density) { ListGap.roundToPx() }
+                headIndex[letter]?.let { target -> scope.launch { builtInListState.scrollToItem(target, -gapPx) } }
             },
             onDismiss = { jumpOpen = false }
         )

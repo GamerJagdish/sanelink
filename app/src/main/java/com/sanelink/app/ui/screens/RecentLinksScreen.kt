@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.sheetTop
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.ListSheetLead
@@ -133,6 +135,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.min
+
+/** The space between the header and the site chips (the bar's share plus the chips' own 4dp), where scrolled content fades out. */
+private val HeaderGap = 4.dp + HeaderBar.Shift
 
 private val SheetCorner = ListSheetCorner
 private val SheetLead = ListSheetLead
@@ -273,7 +278,10 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = scheme.background,
                     scrolledContainerColor = scheme.background
-                )
+                ),
+                // The space under the title is the page's, where it fades scrolled content
+                windowInsets = HeaderBar.windowInsets,
+                expandedHeight = HeaderBar.Height
             )
         },
         bottomBar = {
@@ -357,6 +365,8 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                         .fillMaxSize()
                         .padding(top = inner.calculateTopPadding())
                         .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                        // The gap under the header: empty at rest, where content scrolling up fades out
+                        .topScrollFade(scheme.background, height = HeaderGap)
                         // One sheet behind every day, curve included: its curve runs on past the
                         // short lead item into the first day
                         .listSheet(
@@ -424,6 +434,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                                         index = i,
                                         count = group.rows.size,
                                         variant = RecentRowVariant.Page,
+                                        topGap = HeaderGap,
                                         expanded = expandedId == link.id,
                                         copied = copiedId == link.id,
                                         aboveExpanded = i > 0 && expandedId == group.rows[i - 1].link.id,
@@ -542,7 +553,7 @@ private fun JournalTop(
         }
         if (delta != 0) chips.animateScrollBy(delta.toFloat(), motion.defaultPageSpec())
     }
-    Column(Modifier.padding(bottom = 20.dp)) {
+    Column(Modifier.padding(top = HeaderBar.Shift, bottom = 20.dp)) {
         AnimatedVisibility(
             visible = sites.size > 1,
             enter = motion.expandIn(reducedMotion),
@@ -647,7 +658,7 @@ private fun JournalEmpty(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .padding(top = 8.dp)
+            .padding(top = 8.dp + HeaderBar.Shift)
             .background(sheetColor, RoundedCornerShape(topStart = SheetCorner, topEnd = SheetCorner)),
         contentAlignment = Alignment.Center
     ) {

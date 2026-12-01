@@ -115,6 +115,8 @@ import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
 import com.sanelink.app.ui.components.AutoFitTitleText
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.FilterPill
 import com.sanelink.app.ui.components.ListSheetCorner
@@ -153,6 +155,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/** The space between the header and the first row, where scrolled rows fade out. */
+private val HeaderGap = 4.dp + HeaderBar.Shift
 
 /** The item that marks the raised sheet's top edge, and its position (after "auto" and "feel"). */
 private const val SHEET_TOP_KEY = "sheet-top"
@@ -261,6 +266,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                // The gap under the header: empty at rest, where rows scrolling up fade out
+                .topScrollFade(scheme.background, height = HeaderGap)
                 .listSheet(top = sheetTop, color = scheme.surfaceContainerHigh)
         ) {
             item(key = "auto", contentType = "auto") {
@@ -272,7 +279,7 @@ fun SettingsScreen(
                         onOpen = onOpenAutoSanitize,
                         modifier = Modifier
                             .padding(horizontal = gutter)
-                            .padding(top = 4.dp)
+                            .padding(top = HeaderGap)
                     )
                 }
             }

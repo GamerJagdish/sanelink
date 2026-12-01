@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
 import android.content.ClipboardManager
 import android.content.Context
@@ -182,6 +184,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.min
+
+/** The space between the header and the page, where scrolled content fades out. */
+private val HeaderGap = 4.dp + HeaderBar.Shift
 
 /** One-tap starting points. Plain domains only; no regex. */
 private data class RulePreset(
@@ -568,7 +573,10 @@ fun AddEditCustomRuleScreen(
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = scheme.background,
                     scrolledContainerColor = scheme.background
-                )
+                ),
+                // The space under the title is the page's, where it fades scrolled content
+                windowInsets = HeaderBar.windowInsets,
+                expandedHeight = HeaderBar.Height
             )
         },
         bottomBar = {
@@ -593,7 +601,9 @@ fun AddEditCustomRuleScreen(
         val defaultBringIntoView = LocalBringIntoViewSpec.current
         // A little air above the bar too, so the field doesn't sit flush against it
         val barPx = with(density) { (innerPadding.calculateBottomPadding() + 12.dp).toPx() }
-        val clearOfBar = remember(defaultBringIntoView, barPx) { bringIntoViewClearOf(defaultBringIntoView, barPx) }
+        // And below the faded gap under the header
+        val gapPx = with(density) { HeaderGap.toPx() }
+        val clearOfBar = remember(defaultBringIntoView, barPx, gapPx) { bringIntoViewClearOf(defaultBringIntoView, barPx, gapPx) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBar) {
             Column(
                 modifier = Modifier
@@ -602,6 +612,8 @@ fun AddEditCustomRuleScreen(
                     .padding(top = innerPadding.calculateTopPadding())
                     // The stretch moves the painted sheet with the content, so its curve never steps
                     .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                    // The gap under the header: empty at rest, where content scrolling up fades out
+                    .topScrollFade(scheme.background, height = HeaderGap)
                     // Painted in viewport space (before the scroll), so it always reaches the bar
                     .listSheet(top = { sheetTop.takeUnless { it.isNaN() }?.minus(scroll.value) }, color = scheme.surfaceContainerHigh)
                     .verticalScroll(scroll, overscrollEffect = overscroll?.withoutVisualEffect())
@@ -625,7 +637,7 @@ fun AddEditCustomRuleScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = gutter)
-                            .padding(top = 4.dp)
+                            .padding(top = HeaderGap)
                     )
 
                     // Presets: only when creating a rule. Picked while the form still equals it.

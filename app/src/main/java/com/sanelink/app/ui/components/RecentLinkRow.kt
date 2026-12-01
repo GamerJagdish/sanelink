@@ -87,6 +87,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -182,7 +183,9 @@ fun RecentLinkRow(
     onCopyOriginal: () -> Unit,
     onShare: () -> Unit,
     onDelete: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** The faded gap at the top of the list it's in, which an opened row stays clear of. */
+    topGap: Dp = 0.dp
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
@@ -260,7 +263,7 @@ fun RecentLinkRow(
         }
     }
 
-    // Opening keeps the whole row in view, clear of the docked bar
+    // Opening keeps the whole row in view, clear of the docked bar and the fade at the top
     val bringIntoView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val bottomBarPx = with(density) { LocalBottomBarHeight.current.toPx() }
@@ -270,7 +273,7 @@ fun RecentLinkRow(
         // Only after an actual open: a row composed already open (scrolled back) stays put
         if (!expanded || body.currentState) return@LaunchedEffect
         snapshotFlow { body.isIdle && body.currentState }.first { it }
-        bringIntoView.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + bottomBarPx))
+        bringIntoView.bringIntoView(Rect(0f, -with(density) { topGap.toPx() }, size.width.toFloat(), size.height + bottomBarPx))
     }
 
     val context = LocalContext.current

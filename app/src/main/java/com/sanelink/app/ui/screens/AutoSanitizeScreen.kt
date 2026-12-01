@@ -92,6 +92,8 @@ import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.AutoCoverageLanes
 import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.AutoLaneModel
@@ -136,6 +138,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
 import kotlinx.coroutines.launch
+
+/** The space between the header and the page, where scrolled content fades out. */
+private val HeaderGap = 4.dp + HeaderBar.Shift
 
 // ---- Shared state -------------------------------------------------------------------------
 
@@ -414,11 +419,13 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
     fun showStep(target: String) {
         scope.launch { context.performClickHapticIfEnabled() }
         scope.launch {
+            // Lands just below the faded gap under the header, never in it
+            val gapPx = with(density) { HeaderGap.roundToPx() }
             val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == target }
             if (info != null && !reducedMotion) {
-                listState.animateScrollBy(info.offset.toFloat(), motion.defaultPageSpec())
+                listState.animateScrollBy((info.offset - gapPx).toFloat(), motion.defaultPageSpec())
             } else {
-                listState.scrollToItem(keys.indexOf(target))
+                listState.scrollToItem(keys.indexOf(target), -gapPx)
             }
         }
     }
@@ -445,7 +452,10 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                 colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                     containerColor = scheme.background,
                     scrolledContainerColor = scheme.background
-                )
+                ),
+                // The space under the title is the page's, where it fades scrolled content
+                windowInsets = HeaderBar.windowInsets,
+                expandedHeight = HeaderBar.Height
             )
         },
         bottomBar = {
@@ -466,6 +476,8 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(top = inner.calculateTopPadding())
                 .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+                // The gap under the header: empty at rest, where content scrolling up fades out
+                .topScrollFade(scheme.background, height = HeaderGap)
                 .listSheet(
                     top = { listState.sheetTop(SHEET_TOP_KEY, SHEET_TOP_INDEX, leadPx, cornerPx) },
                     color = scheme.surfaceContainerHigh
@@ -506,7 +518,7 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                     },
                     modifier = Modifier
                         .padding(horizontal = gutter)
-                        .padding(top = 4.dp, bottom = 20.dp)
+                        .padding(top = HeaderGap, bottom = 20.dp)
                 )
             }
             item(key = SHEET_TOP_KEY) {

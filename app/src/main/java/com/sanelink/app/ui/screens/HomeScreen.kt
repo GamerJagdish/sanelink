@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.topScrollFade
 import androidx.compose.ui.platform.LocalConfiguration
 import com.sanelink.app.util.performConfirmHapticIfEnabled
 import com.sanelink.app.ui.components.relativeTime
@@ -105,6 +107,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
+/** The space between the header and the page, where scrolled content fades out. */
+private val HeaderGap = 12.dp + HeaderBar.Shift
+
 /** Top corners of the Recent sheet. */
 private val SheetCorner = 40.dp
 
@@ -165,10 +170,11 @@ fun HomeScreen(
             sandboxInput = text.trim()
             scope.launch { context.performClickHapticIfEnabled() }
             scope.launch {
-                val gutterPx = with(density) { gutter.toPx() }
+                // Lands where the page's content starts at rest, clear of the fade in the header gap
+                val gapPx = with(density) { HeaderGap.toPx() }
                 val viewportPx = with(density) { viewport.toPx() }
-                val target = (testTop - gutterPx).roundToInt().coerceAtLeast(0)
-                if (testTop - scroll.value !in 0f..viewportPx * 0.35f) {
+                val target = (testTop - gapPx).roundToInt().coerceAtLeast(0)
+                if (testTop - scroll.value !in gapPx..viewportPx * 0.35f) {
                     // Wait for the result to grow the page so the scroll can reach the tester
                     withTimeoutOrNull(600) { snapshotFlow { scroll.maxValue }.first { it >= target } }
                     val to = target.coerceAtMost(scroll.maxValue)
@@ -182,6 +188,9 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
+                // The gap under the header: empty at rest, and content scrolling up fades out in it
+                // instead of meeting the header at a hard edge
+                .topScrollFade(MaterialTheme.colorScheme.background, height = HeaderGap)
                 .verticalScroll(scroll)
                 .heightIn(min = viewport)
                 .drawBehind {
@@ -194,7 +203,7 @@ fun HomeScreen(
                     }
                 }
         ) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(HeaderGap))
             // Rebuilt once the status is known, so it appears in that state instead of morphing
             key(protection != null) {
                 ProtectionHero(
@@ -334,6 +343,7 @@ private fun RecentSheet(
                                 index = i,
                                 count = rows.size,
                                 variant = RecentRowVariant.Dashboard,
+                                topGap = HeaderGap,
                                 expanded = expandedId == link.id,
                                 copied = copiedId == link.id,
                                 aboveExpanded = i > 0 && expandedId == rows[i - 1].link.id,
