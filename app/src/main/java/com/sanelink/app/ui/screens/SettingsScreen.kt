@@ -1,6 +1,8 @@
 package com.sanelink.app.ui.screens
 
-import com.sanelink.app.ui.components.rememberSharedTextAutoSize
+import com.sanelink.app.ui.components.rememberSharedTextSize
+import com.sanelink.app.ui.components.SharedFitText
+import com.sanelink.app.ui.components.SharedTextSize
 import com.sanelink.app.edition.Edition
 import kotlin.math.min
 import android.content.ActivityNotFoundException
@@ -720,7 +722,7 @@ private fun FeelPair(
     val fontScale = LocalDensity.current.fontScale
     // Both titles share one size: if "notification" has to shrink to fit, "feedback" follows
     val titleCap = min(fontScale, 1.3f) / fontScale
-    val titleSize = rememberSharedTextAutoSize(min = 12.sp, max = (22f * titleCap).sp)
+    val titleSize = rememberSharedTextSize(min = 12.sp, max = (22f * titleCap).sp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidth = maxWidth
         val tileWidth = (fullWidth - 6.dp) / 2
@@ -740,7 +742,7 @@ private fun FeelPair(
                 stacked = stacked,
                 tileWidth = width,
                 wiggle = true,
-                titleSize = titleSize.member("haptic"),
+                titleSize = titleSize,
                 onToggle = onHaptic,
                 modifier = m
             )
@@ -760,7 +762,7 @@ private fun FeelPair(
                 stacked = stacked,
                 tileWidth = width,
                 wiggle = false,
-                titleSize = titleSize.member("toast"),
+                titleSize = titleSize,
                 onToggle = onToast,
                 modifier = m
             )
@@ -817,7 +819,7 @@ private fun FeelTile(
     stacked: Boolean,
     tileWidth: Dp,
     wiggle: Boolean,
-    titleSize: TextAutoSize,
+    titleSize: SharedTextSize,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -923,21 +925,18 @@ private fun FeelTile(
             lineHeight = (26f / 22f).em,
             letterSpacing = (-0.5).sp
         )
-        // One word per line and no soft wrapping: a word too wide for the tile overflows, so
-        // autoSize steps the size down instead of the line breaker splitting it mid-word
+        // One word per line and no soft wrapping: a word too wide for the tile shrinks the size
+        // instead of the line breaker splitting it mid-word. Both tiles' titles share that size,
+        // so when "notification" has to shrink, "feedback" shrinks with it
         val shownTitle = remember(title) { feelTitleLines(title) }
         val titleText: @Composable (Modifier) -> Unit = { m ->
-            BasicText(
+            SharedFitText(
                 text = shownTitle,
                 style = titleStyle,
+                group = titleSize,
+                key = title,
                 color = { lerp(onContainer, offTitle, off.value) },
-                softWrap = false,
                 maxLines = 2,
-                // Not Ellipsis: with soft wrap off, Ellipsis caps the text at one line. autoSize
-                // already shrinks a word that doesn't fit, so nothing is cut at the sizes it allows.
-                // Shared with the other tile's title, so the two always match
-                overflow = TextOverflow.Clip,
-                autoSize = titleSize,
                 modifier = m.clearAndSetSemantics { }
             )
         }
