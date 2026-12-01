@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.rememberSharedTextAutoSize
 import com.sanelink.app.edition.Edition
 import kotlin.math.min
 import android.content.ActivityNotFoundException
@@ -717,6 +718,9 @@ private fun FeelPair(
 ) {
     val scheme = MaterialTheme.colorScheme
     val fontScale = LocalDensity.current.fontScale
+    // Both titles share one size: if "notification" has to shrink to fit, "feedback" follows
+    val titleCap = min(fontScale, 1.3f) / fontScale
+    val titleSize = rememberSharedTextAutoSize(min = 12.sp, max = (22f * titleCap).sp)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidth = maxWidth
         val tileWidth = (fullWidth - 6.dp) / 2
@@ -736,6 +740,7 @@ private fun FeelPair(
                 stacked = stacked,
                 tileWidth = width,
                 wiggle = true,
+                titleSize = titleSize.member("haptic"),
                 onToggle = onHaptic,
                 modifier = m
             )
@@ -755,6 +760,7 @@ private fun FeelPair(
                 stacked = stacked,
                 tileWidth = width,
                 wiggle = false,
+                titleSize = titleSize.member("toast"),
                 onToggle = onToast,
                 modifier = m
             )
@@ -811,6 +817,7 @@ private fun FeelTile(
     stacked: Boolean,
     tileWidth: Dp,
     wiggle: Boolean,
+    titleSize: TextAutoSize,
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -927,9 +934,10 @@ private fun FeelTile(
                 softWrap = false,
                 maxLines = 2,
                 // Not Ellipsis: with soft wrap off, Ellipsis caps the text at one line. autoSize
-                // already shrinks a word that doesn't fit, so nothing is cut at the sizes it allows
+                // already shrinks a word that doesn't fit, so nothing is cut at the sizes it allows.
+                // Shared with the other tile's title, so the two always match
                 overflow = TextOverflow.Clip,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = (22f * titleCap).sp),
+                autoSize = titleSize,
                 modifier = m.clearAndSetSemantics { }
             )
         }
