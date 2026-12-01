@@ -45,6 +45,7 @@ class ClipboardReaderActivity : ComponentActivity() {
         if (!hasFocus || handled) return
         handled = true
         handler.removeCallbacks(giveUp)
+        ClipboardMonitor.onReaderFocused()
         lifecycleScope.launch {
             try {
                 ClipboardCleaner.cleanPrimaryClip(

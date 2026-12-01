@@ -57,6 +57,10 @@ object ClipboardMonitor {
     /** After the log-access prompt closes, how long to wait for proof of access before calling it declined. */
     private const val CONSENT_CHECK_MS = 4_000L
     private const val PROBE_LOOKBACK_MS = 5_000L
+    /** After SaneLink opens, how long the system's launch lines have to reach the log reader. */
+    private const val LIVENESS_CHECK_MS = 6_000L
+    /** How long the reader may take to get focus before it counts as blocked. */
+    private const val READER_FOCUS_TIMEOUT_MS = 2_000L
 
     data class Status(
         val serviceConnected: Boolean = false,
@@ -74,7 +78,18 @@ object ClipboardMonitor {
         /** Android 13+: the user declined the "access all device logs" prompt. */
         val logAccessDenied: Boolean = false,
         /** Android 13+: the stream must be (re)started while SaneLink is open. */
-        val logStreamNeedsAppOpen: Boolean = false
+        val logStreamNeedsAppOpen: Boolean = false,
+        /**
+         * The log reader runs but no other process's lines reach it any more (seen when SaneLink
+         * opened and the system's own launch lines never arrived). Some phones stop sharing
+         * device logs, e.g. when Developer options is turned off.
+         */
+        val logsSilent: Boolean = false,
+        /**
+         * A copy was noticed but SaneLink couldn't get focus to read it: the phone blocked its
+         * reader from opening in the background (an OEM "background pop-ups" setting).
+         */
+        val readerBlocked: Boolean = false
     )
 
     val guard = ClipboardLoopGuard()
@@ -95,6 +110,13 @@ object ClipboardMonitor {
     /** Android 13+: our log reader is running but access hasn't been confirmed yet. */
     @Volatile private var awaitingLogConsent = false
     private val consentCheck = Runnable { checkLogConsent() }
+    /** When the log reader last saw another process's line (uptime ms); proof logs still flow. */
+    @Volatile private var lastForeignLineAt = 0L
+    private var launchedAt = 0L
+    private val livenessCheck = Runnable { checkLiveness() }
+    /** When the reader activity was last opened for a copy and hasn't had focus since; 0 if none. */
+    private var readerOpenedAt = 0L
+    private val readerCheck = Runnable { checkReader() }
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener {
         val ctx = appContext ?: return@OnPrimaryClipChangedListener
@@ -161,7 +183,10 @@ object ClipboardMonitor {
         scope?.cancel()
         scope = null
         appContext = null
-        _status.update { it.copy(serviceConnected = false, logStreamRunning = false, shizukuActive = false, logStreamNeedsAppOpen = false) }
+        readerOpenedAt = 0L
+        _status.update {
+            it.copy(serviceConnected = false, logStreamRunning = false, shizukuActive = false, logStreamNeedsAppOpen = false, logsSilent = false)
+        }
     }
 
     /** SaneLink UI came to the foreground: good moment to (re)start the logcat stream. */
@@ -201,13 +226,58 @@ object ClipboardMonitor {
     private fun onLogAccessConfirmed() {
         awaitingLogConsent = false
         mainHandler.removeCallbacks(consentCheck)
-        if (!_status.value.logStreamVerified || _status.value.logAccessDenied) {
-            _status.update { it.copy(logStreamVerified = true, logAccessDenied = false) }
+        val s = _status.value
+        if (!s.logStreamVerified || s.logAccessDenied || s.logsSilent) {
+            _status.update { it.copy(logStreamVerified = true, logAccessDenied = false, logsSilent = false) }
         }
     }
 
     fun onAppBackground() {
         isAppInForeground = false
+    }
+
+    /**
+     * SaneLink's main screen was just started: the system logs that start under
+     * [ClipboardLogParser.PROBE_TAG], so a running log reader should see another process's line
+     * within moments. If none arrives, logs no longer reach SaneLink (some phones stop sharing
+     * them, e.g. when Developer options is turned off) and cleaning can't notice copies.
+     */
+    fun onAppLaunched() {
+        launchedAt = SystemClock.uptimeMillis()
+        mainHandler.removeCallbacks(livenessCheck)
+        mainHandler.postDelayed(livenessCheck, LIVENESS_CHECK_MS)
+    }
+
+    private fun checkLiveness() {
+        // Only a reader that already has access can prove anything; a new one has its own check
+        if (logcatProcess?.isAliveCompat() != true || awaitingLogConsent) return
+        if (_status.value.shizukuActive || ShizukuManager.cleaning.value) return
+        // The launch line is logged just before the screen starts, so allow for that
+        val silent = lastForeignLineAt < launchedAt - PROBE_LOOKBACK_MS
+        if (silent != _status.value.logsSilent) {
+            _status.update { it.copy(logsSilent = silent, logStreamVerified = if (silent) false else it.logStreamVerified) }
+        }
+    }
+
+    /** [ClipboardReaderActivity] got focus: the phone lets SaneLink read copies. */
+    fun onReaderFocused() {
+        readerOpenedAt = 0L
+        mainHandler.removeCallbacks(readerCheck)
+        if (_status.value.readerBlocked) _status.update { it.copy(readerBlocked = false) }
+    }
+
+    /**
+     * The reader was opened for a copy and never got focus. Only counted while the screen is on
+     * and unlocked, since a locked phone keeps it from getting focus anyway.
+     */
+    private fun checkReader() {
+        val ctx = appContext ?: return
+        if (readerOpenedAt == 0L) return
+        readerOpenedAt = 0L
+        val power = ctx.getSystemService(android.os.PowerManager::class.java)
+        val keyguard = ctx.getSystemService(android.app.KeyguardManager::class.java)
+        if (power?.isInteractive != true || keyguard?.isKeyguardLocked == true) return
+        if (!_status.value.readerBlocked) _status.update { it.copy(readerBlocked = true) }
     }
 
     fun refreshPermissionState(context: Context) {
@@ -252,7 +322,7 @@ object ClipboardMonitor {
             if (!guard.tryAcquireFocusedRead()) return@postDelayed
             // Lite: a focusable overlay window first. It needs only "Display over other apps",
             // which some phones' own "background pop-ups" setting doesn't block
-            if (Edition.lite && OverlayClipboardReader.read(ctx) { read -> if (!read) openReaderActivity(ctx) }) {
+            if (Edition.lite && OverlayClipboardReader.read(ctx) { read -> if (read) onReaderFocused() else openReaderActivity(ctx) }) {
                 return@postDelayed
             }
             openReaderActivity(ctx)
@@ -262,6 +332,9 @@ object ClipboardMonitor {
     private fun openReaderActivity(ctx: Context) {
         try {
             ctx.startActivity(ClipboardReaderActivity.createIntent(ctx))
+            readerOpenedAt = SystemClock.uptimeMillis()
+            mainHandler.removeCallbacks(readerCheck)
+            mainHandler.postDelayed(readerCheck, READER_FOCUS_TIMEOUT_MS)
         } catch (e: Exception) {
             Log.w(TAG, "Unable to open clipboard reader", e)
         }
@@ -307,7 +380,8 @@ object ClipboardMonitor {
             // Start a few seconds back so SaneLink's own recent launch lines (logged by the system)
             // count as proof when Android already allowed access and shows no prompt.
             val since = System.currentTimeMillis() - if (needsConsent) PROBE_LOOKBACK_MS else 0L
-            ProcessBuilder(ClipboardLogParser.buildLogcatCommand(since, includeProbe = needsConsent))
+            // The probe tag also shows later whether logs still flow (see onAppLaunched)
+            ProcessBuilder(ClipboardLogParser.buildLogcatCommand(since, includeProbe = true))
                 .redirectErrorStream(true)
                 .start()
         } catch (e: Exception) {
@@ -327,8 +401,9 @@ object ClipboardMonitor {
                 BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                     while (true) {
                         val line = reader.readLine() ?: break
-                        if (awaitingLogConsent && ClipboardLogParser.isFromOtherProcess(line, ownPid)) {
-                            mainHandler.post { onLogAccessConfirmed() }
+                        if (ClipboardLogParser.isFromOtherProcess(line, ownPid)) {
+                            lastForeignLineAt = SystemClock.uptimeMillis()
+                            if (awaitingLogConsent || _status.value.logsSilent) mainHandler.post { onLogAccessConfirmed() }
                         }
                         if (ClipboardLogParser.isClipboardDenialFor(line, packageName)) {
                             mainHandler.post { onSystemClipboardSignal() }

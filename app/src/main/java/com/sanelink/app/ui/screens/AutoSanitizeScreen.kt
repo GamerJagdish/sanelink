@@ -161,7 +161,8 @@ private fun deriveState(
     // Lite: Shizuku or device logs catch every copy, so there is no partial state
     Edition.lite -> when {
         !needsSystemSignal -> AutoSanitizeState.FULL
-        status.logAccessGranted && !status.logAccessDenied && grants.overlay -> AutoSanitizeState.FULL
+        status.logAccessGranted && !status.logAccessDenied && grants.overlay &&
+            !status.logsSilent && !status.readerBlocked -> AutoSanitizeState.FULL
         else -> AutoSanitizeState.NEEDS_SETUP
     }
     !serviceEnabled -> AutoSanitizeState.NEEDS_SETUP
@@ -181,7 +182,8 @@ private fun deriveMethod(
     shizukuCleaning -> DetectionMethod.SHIZUKU
     Edition.lite -> when {
         !needsSystemSignal -> DetectionMethod.DIRECT
-        status.logAccessGranted && !status.logAccessDenied && grants.overlay -> DetectionMethod.ADB
+        status.logAccessGranted && !status.logAccessDenied && grants.overlay &&
+            !status.logsSilent && !status.readerBlocked -> DetectionMethod.ADB
         else -> DetectionMethod.NONE
     }
     !serviceEnabled -> DetectionMethod.NONE
@@ -681,10 +683,17 @@ private fun PathStepRow(
             facts.status.logAccessGranted -> AutoStepAction("Open settings", R.drawable.ic_open_in_new) { openOverlaySettings(context) }
             else -> null
         }
-        AutoStep.ADB_PROMPT ->
-            if (facts.status.logAccessGranted && facts.status.logAccessDenied) {
+        AutoStep.ADB_PROMPT -> when {
+            facts.status.logAccessGranted && facts.status.logAccessDenied ->
                 AutoStepAction("Ask again", R.drawable.ic_refresh) { ClipboardMonitor.retryLogAccess() }
-            } else null
+            // Lite: the phone's own pop-up setting lives in App info
+            facts.lite && facts.adbLive && facts.status.readerBlocked ->
+                AutoStepAction("Open App info", R.drawable.ic_open_in_new) { openAppInfo(context) }
+            // Lite: start the log reader again and check it hears other apps
+            facts.lite && facts.adbLive && facts.status.logsSilent ->
+                AutoStepAction("Check again", R.drawable.ic_refresh) { ClipboardMonitor.retryLogAccess() }
+            else -> null
+        }
         AutoStep.NOTIFY ->
             if (state == AutoStepState.DONE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null
             else AutoStepAction("Allow", R.drawable.ic_check) { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -711,9 +720,14 @@ private fun PathStepRow(
         }
         AutoStep.ADB_PROMPT -> {
             {
-                AutoStepExtra(visible = state != AutoStepState.LATER) {
-                    StepNote("Android asks again after a reboot or force stop. Open SaneLink once to answer.")
+                val note = when {
+                    facts.lite && facts.adbLive && facts.status.readerBlocked ->
+                        "Your phone stopped SaneLink from reading a copy in the background. In App info, allow pop-ups or windows in the background (OnePlus and OPPO: Display pop-up windows while running in background)."
+                    facts.lite && facts.adbLive && facts.status.logsSilent ->
+                        "Some phones stop sharing device logs when Developer options is turned off. Keep it on, or let Shizuku clean copies."
+                    else -> "Android asks again after a reboot or force stop. Open SaneLink once to answer."
                 }
+                AutoStepExtra(visible = state != AutoStepState.LATER) { StepNote(note) }
             }
         }
         else -> null
@@ -874,12 +888,19 @@ private fun liteLogsLane(facts: AutoSetupFacts): AutoLaneModel {
     val caption = when {
         status.logAccessDenied -> "Declined"
         !facts.adbLive -> "Not set up"
+        status.readerBlocked -> "Blocked by phone"
+        status.logsSilent -> "No logs coming"
         facts.shizukuCleaning -> "Standing by"
         status.logStreamVerified && status.logStreamRunning -> "Cleaning"
         status.logStreamRunning -> "Choose Allow"
         else -> "Starting…"
     }
-    return AutoLaneModel(label = "Device logs", caption = caption, caught = facts.adbLive, spoken = "Device logs, ${caption.lowercase()}")
+    return AutoLaneModel(
+        label = "Device logs",
+        caption = caption,
+        caught = facts.adbLive && !facts.liteLogsBroken,
+        spoken = "Device logs, ${caption.lowercase()}"
+    )
 }
 
 // ---- Sublines -----------------------------------------------------------------------------
@@ -972,6 +993,11 @@ private fun adbPromptSubline(facts: AutoSetupFacts, scheme: ColorScheme): Pair<A
         // Lite: the watcher starts once "Display over other apps" is allowed too
         facts.lite && !facts.overlayGranted -> line(scheme, Tone.REST to "Android asks once access is granted")
         status.logAccessDenied -> line(scheme, Tone.EMPHASIS to "Declined", Tone.REST to "choose Allow this time")
+        // Lite: granted and allowed, but this phone keeps it from working
+        facts.lite && facts.adbLive && status.readerBlocked ->
+            line(scheme, Tone.EMPHASIS to "Blocked by your phone", Tone.REST to "allow background pop-ups")
+        facts.lite && facts.adbLive && status.logsSilent ->
+            line(scheme, Tone.EMPHASIS to "No logs coming in", Tone.REST to "your phone stopped sharing them")
         facts.adbConfirmed ->
             if (detail != null) line(scheme, Tone.DONE to "Allowed", Tone.REST to detail)
             else line(scheme, Tone.DONE to "Allowed")

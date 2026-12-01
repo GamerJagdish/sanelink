@@ -40,7 +40,7 @@ class LogModeService : Service() {
     private var stopping = false
 
     /** What the notifications say right now. */
-    private enum class Notice { SHIZUKU, LOGS, STARTING, OPEN_APP, DECLINED }
+    private enum class Notice { SHIZUKU, LOGS, STARTING, OPEN_APP, DECLINED, BLOCKED, SILENT }
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +63,9 @@ class LogModeService : Service() {
                         // Shizuku cleaning, or its watch catching copies for the reader
                         cleaning || status.shizukuActive -> Notice.SHIZUKU
                         status.logAccessDenied -> Notice.DECLINED
+                        // Running, but this phone keeps it from working
+                        status.readerBlocked -> Notice.BLOCKED
+                        status.logsSilent -> Notice.SILENT
                         status.logStreamNeedsAppOpen && !status.logStreamRunning -> Notice.OPEN_APP
                         status.logStreamRunning || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> Notice.LOGS
                         else -> Notice.STARTING
@@ -115,6 +118,23 @@ class LogModeService : Service() {
                     ATTENTION_ID,
                     attention(this, "Device logs declined", "In SaneLink, open Auto-Sanitize and tap Ask again to keep cleaning copied links.")
                 )
+                Notice.BLOCKED -> manager.notify(
+                    ATTENTION_ID,
+                    attention(
+                        this,
+                        "Your phone blocked auto-clean",
+                        "It keeps SaneLink from reading copies in the background. In SaneLink's App info, allow pop-ups or windows in the background.",
+                        appInfo(this)
+                    )
+                )
+                Notice.SILENT -> manager.notify(
+                    ATTENTION_ID,
+                    attention(
+                        this,
+                        "Auto-clean stopped noticing copies",
+                        "Your phone stopped sharing device logs with SaneLink. Turn Developer options back on, or start Shizuku."
+                    )
+                )
                 else -> manager.cancel(ATTENTION_ID)
             }
         } catch (e: SecurityException) {
@@ -129,6 +149,8 @@ class LogModeService : Service() {
             Notice.STARTING -> "Auto-clean is starting" to "Getting device logs ready"
             Notice.OPEN_APP -> "Auto-clean is waiting" to "Open SaneLink to allow device logs"
             Notice.DECLINED -> "Auto-clean is waiting" to "Device logs were declined"
+            Notice.BLOCKED -> "Auto-clean is blocked" to "Your phone keeps SaneLink from reading copies"
+            Notice.SILENT -> "Auto-clean is waiting" to "No device logs are coming in"
         }
         return NotificationCompat.Builder(this, CHANNEL_ONGOING)
             .setSmallIcon(R.drawable.ic_tile)
@@ -176,13 +198,13 @@ class LogModeService : Service() {
             }
         }
 
-        private fun attention(context: Context, title: String, text: String): Notification =
+        private fun attention(context: Context, title: String, text: String, tap: PendingIntent = openApp(context)): Notification =
             NotificationCompat.Builder(context, CHANNEL_ATTENTION)
                 .setSmallIcon(R.drawable.ic_tile)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(openApp(context))
+                .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -197,6 +219,15 @@ class LogModeService : Service() {
             context,
             0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        /** SaneLink's App info, where phones keep their own background pop-up switch. */
+        private fun appInfo(context: Context): PendingIntent = PendingIntent.getActivity(
+            context,
+            1,
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 

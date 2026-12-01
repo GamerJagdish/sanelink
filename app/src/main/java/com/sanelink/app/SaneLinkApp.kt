@@ -48,7 +48,11 @@ class SaneLinkApp : Application() {
             if (activity is MainActivity) ClipboardMonitor.onAppBackground()
         }
 
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+            // Every start of it is logged by the system: a chance to check logs still flow. Not
+            // when it's only recreated (rotation, dark mode): nothing is logged for that
+            if (activity is MainActivity && savedInstanceState == null) ClipboardMonitor.onAppLaunched()
+        }
         override fun onActivityStarted(activity: Activity) = Unit
         override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit

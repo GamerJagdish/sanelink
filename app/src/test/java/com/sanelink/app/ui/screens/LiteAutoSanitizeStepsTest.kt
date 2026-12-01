@@ -110,6 +110,21 @@ class LiteAutoSanitizeStepsTest {
     }
 
     @Test
+    fun `logs that stopped reaching sanelink or a blocked reader undo the confirmation`() {
+        val working = lite(status = granted.copy(logStreamVerified = true, logStreamRunning = true), overlay = true)
+        assertTrue(working.adbConfirmed)
+        for (broken in listOf(working.status.copy(logsSilent = true), working.status.copy(readerBlocked = true))) {
+            val f = working.copy(status = broken)
+            assertTrue(f.liteLogsBroken)
+            assertFalse(f.adbConfirmed)
+            // The prompt step is where it's explained and fixed, so it's the step to look at
+            assertEquals(AutoStep.ADB_PROMPT, f.nextStep(AutoCopyPath.ADB))
+        }
+        // Full keeps its own rules: these states never undo its confirmation
+        assertFalse(working.copy(lite = false, status = working.status.copy(readerBlocked = true)).liteLogsBroken)
+    }
+
+    @Test
     fun `full keeps its own rules`() {
         val full = lite().copy(lite = false)
         assertEquals(AutoStep.ACCESSIBILITY, full.nextStep(AutoCopyPath.SHIZUKU))

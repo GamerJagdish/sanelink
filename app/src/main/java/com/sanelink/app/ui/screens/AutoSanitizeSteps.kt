@@ -43,6 +43,13 @@ internal data class AutoSetupFacts(
 internal val AutoSetupFacts.shizukuLive: Boolean
     get() = shizuku == ShizukuManager.State.ACTIVE || status.shizukuActive
 
+/**
+ * Lite: device logs are granted but don't work on this phone right now: logs stopped reaching
+ * SaneLink, or the phone blocked its reader from opening in the background.
+ */
+internal val AutoSetupFacts.liteLogsBroken: Boolean
+    get() = lite && (status.logsSilent || status.readerBlocked)
+
 internal val AutoSetupFacts.adbLive: Boolean
     get() = status.logAccessGranted && !status.logAccessDenied && (!lite || overlayGranted)
 
@@ -52,7 +59,8 @@ internal val AutoSetupFacts.adbLive: Boolean
  * still be open. Without the service the reader can't start, so the grant is all there is to see.
  */
 internal val AutoSetupFacts.adbConfirmed: Boolean
-    get() = adbLive && (
+    // Lite: also not while the phone keeps logs or the reader from SaneLink (see liteLogsBroken)
+    get() = adbLive && !liteLogsBroken && (
         !asksForLogs ||
             // Lite: Android approves each log reader on its own, and a Shizuku signal also sets
             // "verified", so only SaneLink's own running reader proves the prompt was answered
