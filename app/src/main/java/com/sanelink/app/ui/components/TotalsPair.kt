@@ -343,9 +343,10 @@ private fun TotalTile(
                 )
             }
             Spacer(Modifier.height(2.dp))
-            // Both tiles reserve the same lines, so their numbers sit level
+            // Both tiles reserve the same lines, so their numbers sit level, and on two lines both
+            // labels break the same way ("links / cleaned" under "trackers / removed")
             Text(
-                text = label,
+                text = if (labelLines >= 2) label.replaceFirst(' ', '\n') else label,
                 style = LabelStyle,
                 minLines = labelLines,
                 maxLines = labelLines,
