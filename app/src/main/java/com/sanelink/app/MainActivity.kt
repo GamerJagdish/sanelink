@@ -317,7 +317,13 @@ class MainActivity : ComponentActivity() {
                 val pageOrigins = remember { PageOrigins() }
                 // The element the open page grew out of, so it can shrink back into it
                 var pageOriginKey by rememberSaveable { mutableStateOf<String?>(null) }
+                val pageFocusManager = LocalFocusManager.current
+                val pageKeyboard = LocalSoftwareKeyboardController.current
                 fun openPage(originKey: String?, open: () -> Unit) {
+                    // A page opening over the screens takes the keyboard with it (say, a rule
+                    // tapped while the Rules search was focused)
+                    pageFocusManager.clearFocus()
+                    pageKeyboard?.hide()
                     pageOriginKey = originKey
                     open()
                 }

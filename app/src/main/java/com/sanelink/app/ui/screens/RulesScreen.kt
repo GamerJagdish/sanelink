@@ -1,5 +1,14 @@
 package com.sanelink.app.ui.screens
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.sanelink.app.ui.components.rememberOuterPagerHandoff
 import com.sanelink.app.ui.components.rememberEdgeReleasingFling
@@ -163,7 +172,7 @@ private class RowItem(val entry: CatalogEntry, val index: Int, val count: Int) :
  * Built-in opens with a master switch that remembers which rules you had off, and big letters
  * once the list is long. Swiping between the two pages (and on to Dashboard or Settings) stays.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RulesScreen(
     subTabPagerState: PagerState,
@@ -473,6 +482,18 @@ fun RulesScreen(
 
     // M3 search: the bar grows wider while it's focused (its side margins shrink to 12dp)
     var searchFocused by remember { mutableStateOf(false) }
+    val searchFocus = LocalFocusManager.current
+    val searchKeyboard = LocalSoftwareKeyboardController.current
+    fun leaveSearch() {
+        if (!searchFocused) return
+        searchFocus.clearFocus()
+        searchKeyboard?.hide()
+    }
+    // Keyboard put away (back gesture): the search is done too, so the bar settles back
+    val imeShown = WindowInsets.isImeVisible
+    LaunchedEffect(imeShown) {
+        if (!imeShown) leaveSearch()
+    }
     // At rest it sits 12dp inside the page's gutter, so growing to 12dp margins reads clearly
     val searchMargin = animateDpAsState(if (searchFocused) 12.dp else gutter + 12.dp, motion.defaultSpatialSpec(), label = "searchMargin")
 
@@ -534,6 +555,14 @@ fun RulesScreen(
             Modifier
                 .fillMaxSize()
                 .then(if (hazeState != null) Modifier.hazeSource(hazeState) else Modifier)
+                // Any touch on the lists (a tap, a scroll) ends the search; seen before the rows
+                // and never consumed, so the touch still does what it was for
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        leaveSearch()
+                    }
+                }
         ) {
             // Lateral: Built-in and Custom are peers that slide under the finger; at either end
             // the swipe carries on to the neighbouring main screen
