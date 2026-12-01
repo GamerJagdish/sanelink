@@ -250,12 +250,21 @@ object ClipboardMonitor {
         }
         mainHandler.postDelayed({
             if (!guard.tryAcquireFocusedRead()) return@postDelayed
-            try {
-                ctx.startActivity(ClipboardReaderActivity.createIntent(ctx))
-            } catch (e: Exception) {
-                Log.w(TAG, "Unable to open clipboard reader", e)
+            // Lite: a focusable overlay window first. It needs only "Display over other apps",
+            // which some phones' own "background pop-ups" setting doesn't block
+            if (Edition.lite && OverlayClipboardReader.read(ctx) { read -> if (!read) openReaderActivity(ctx) }) {
+                return@postDelayed
             }
+            openReaderActivity(ctx)
         }, delayMillis)
+    }
+
+    private fun openReaderActivity(ctx: Context) {
+        try {
+            ctx.startActivity(ClipboardReaderActivity.createIntent(ctx))
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to open clipboard reader", e)
+        }
     }
 
     // ---- Logcat stream (Android 10+) -------------------------------------------------------
