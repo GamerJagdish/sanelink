@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -339,18 +341,7 @@ private fun AutoLane(
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            // One word per line, never broken inside a word: a word too wide for the lane
-            // shrinks instead ("Selected" used to split as "Selecte / d" at large text)
-            Text(
-                text = model.label.split(' ').joinToString("\n"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = content,
-                softWrap = false,
-                maxLines = 2,
-                overflow = TextOverflow.Clip,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = MaterialTheme.typography.titleSmall.fontSize)
-            )
+            LaneLabel(model.label, content)
             Text(
                 text = model.caption,
                 style = MaterialTheme.typography.labelMedium,
@@ -374,6 +365,53 @@ private fun AutoLane(
                 )
             }
         }
+    }
+}
+
+/** The smallest size a lane label shrinks to before it goes one word per line. */
+private val LaneLabelMinOneLine = 12.sp
+
+/**
+ * A lane's label on one line, shrinking a little if it must. When even that is too wide it
+ * goes one word per line, never broken inside a word ("Selected" used to split as
+ * "Selecte / d" at large text). A plain Layout, not BoxWithConstraints, because the lanes
+ * are measured by their intrinsic height.
+ */
+@Composable
+private fun LaneLabel(label: String, color: Color) {
+    val style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+    val measurer = rememberTextMeasurer()
+    Layout(
+        content = {
+            Text(
+                text = label,
+                style = style,
+                color = color,
+                softWrap = false,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = LaneLabelMinOneLine, maxFontSize = style.fontSize)
+            )
+            Text(
+                text = label.split(' ').joinToString("\n"),
+                style = style,
+                color = color,
+                softWrap = false,
+                maxLines = 2,
+                overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize)
+            )
+        }
+    ) { measurables, constraints ->
+        val oneLineWidth = measurer.measure(
+            text = label,
+            style = style.copy(fontSize = LaneLabelMinOneLine),
+            softWrap = false,
+            maxLines = 1
+        ).size.width
+        val fits = !constraints.hasBoundedWidth || oneLineWidth <= constraints.maxWidth
+        val placeable = measurables[if (fits) 0 else 1].measure(constraints.copy(minHeight = 0))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 }
 
