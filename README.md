@@ -15,6 +15,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/GamerJagdish/sanelink?color=3DDC84" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Onboarding: make your links sane" width="200"></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Dashboard with cleaning stats" width="200"></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Recent links showing the trackers removed from a link" width="200"></a>
+  <a href="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png"><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Built-in rules for the sites you use" width="200"></a>
+</p>
+
 # SaneLink
 
 Clean links before you share them. SaneLink strips tracking parameters, unwraps redirect links and can open sites on privacy-friendly frontends, all on your device.
