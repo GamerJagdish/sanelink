@@ -87,6 +87,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,7 +133,9 @@ import com.sanelink.app.util.performClickHapticIfEnabled
 import com.sanelink.app.util.performConfirmHapticIfEnabled
 import com.sanelink.app.util.shareLink
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
 import kotlin.math.min
 
@@ -249,9 +252,16 @@ fun RecentLinksScreen(onBack: () -> Unit) {
         scope.launch { context.performClickHapticIfEnabled() }
     }
 
+    // The log is decoded off the main thread, so its new list lands a moment after a delete is
+    // saved. Wait for it before anything that would show a deleted link again in the meantime.
+    suspend fun awaitDeleted(ids: Set<String>) {
+        withTimeoutOrNull(1_000) { snapshotFlow { loadedLinks }.first { list -> list.orEmpty().none { it.id in ids } } }
+    }
+
     fun deleteAfterCollapse(link: RecentLink, domain: String) {
         scope.launch {
             app.preferences.deleteRecentLink(link.id)
+            awaitDeleted(setOf(link.id))
             removingId = null
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar("Deleted $domain", actionLabel = "Undo", duration = SnackbarDuration.Short)
@@ -502,6 +512,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                             if (ids != null) {
                                 if (!reducedMotion) listAlpha.animateTo(0f, motion.fastEffects)
                                 app.preferences.deleteRecentLinks(ids)
+                                awaitDeleted(ids)
                                 site = null
                             } else {
                                 app.preferences.clearRecentLinks()

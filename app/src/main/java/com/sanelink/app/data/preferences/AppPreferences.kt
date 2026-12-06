@@ -19,15 +19,25 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.core.model.UserPatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "sanelink_settings")
 
-class AppPreferences(private val context: Context) {
+class AppPreferences(
+    private val context: Context,
+    /** Lives as long as the app, which creates one instance; it shares the recent links. */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+) {
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -110,10 +120,19 @@ class AppPreferences(private val context: Context) {
         .distinctUntilChanged()
         .map(::decodeUserPatches)
 
-    /** Recently cleaned links, newest first. Stored only on this device. */
+    /**
+     * Recently cleaned links, newest first. Stored only on this device.
+     *
+     * Decoded once per change, off the main thread, and shared: Home, Rules and Settings all
+     * show it at once, and a long history (Keep all) takes milliseconds to decode. The last
+     * list is dropped once nothing has watched for 5 s, so a link cleaned meanwhile (share
+     * sheet, tile) never shows up late on a stale list.
+     */
     val recentLinks: Flow<List<RecentLink>> = context.dataStore.data.map { it[KEY_RECENT_LINKS] }
         .distinctUntilChanged()
         .map(::decodeRecentLinks)
+        .flowOn(Dispatchers.Default)
+        .shareIn(scope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), replay = 1)
 
     /** How many recent links to keep: [RecentLinks.OFF], a number, or [RecentLinks.UNLIMITED]. */
     val historyLimit: Flow<Int> = context.dataStore.data.map { prefs ->
