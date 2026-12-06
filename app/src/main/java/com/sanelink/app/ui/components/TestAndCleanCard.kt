@@ -406,7 +406,10 @@ private fun LinkField(inputText: String, onInputChanged: (String) -> Unit) {
     )
 }
 
-/** The verdict in display type. Fades through only when the kind of verdict changes. */
+/**
+ * The verdict in display type. Fades through only when its layout changes: a count rolls in
+ * place, but a count and "Cleaned up" (a rewrite with nothing removed) are different layouts.
+ */
 @Composable
 private fun Verdict(state: TestState) {
     val motion = LocalMotionScheme.current
@@ -414,7 +417,7 @@ private fun Verdict(state: TestState) {
     val scheme = MaterialTheme.colorScheme
     AnimatedContent(
         targetState = state,
-        contentKey = { it::class },
+        contentKey = { if (it is TestState.Cleaned && it.count > 0) "count" else it::class },
         transitionSpec = { motion.fadeThrough(reducedMotion) },
         label = "verdict",
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
