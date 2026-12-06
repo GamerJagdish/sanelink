@@ -25,9 +25,12 @@
         android:name="android.permission.READ_LOGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- Package visibility (Android 11+): detect whether the Shizuku app is installed -->
+    <!--
+        Package visibility (Android 11+). Shizuku needs no entry: it's found by the permission
+        it declares, which isn't filtered by visibility, so a fork under another package name
+        works too (see ShizukuManager).
+    -->
     <queries>
-        <package android:name="moe.shizuku.privileged.api" />
         <!-- "Open with SaneLink" hands the clean link on to a browser, so it needs to see them -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

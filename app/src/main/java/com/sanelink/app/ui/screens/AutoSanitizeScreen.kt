@@ -658,8 +658,7 @@ private fun PathStepRow(
     val context = LocalContext.current
     val state = facts.stateOf(step, path)
     val openShizuku = {
-        val intent = ShizukuManager.launchIntent(context)
-        if (intent != null) context.startActivity(intent) else ShizukuManager.refresh()
+        if (!ShizukuManager.open(context)) ShizukuManager.refresh()
     }
     // Lite, Android 13+: lets SaneLink say when Android wants device logs allowed again
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -1317,7 +1316,7 @@ private fun openBatteryOptimizationSettings(context: Context, exempt: Boolean) {
 }
 
 private fun openShizukuDownload(context: Context) {
-    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuManager.SHIZUKU_PACKAGE}"))
+    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuManager.OFFICIAL_PACKAGE}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(market)

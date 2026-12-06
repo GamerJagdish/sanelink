@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuProvider
 import java.util.concurrent.Executors
 
 /**
@@ -29,7 +31,8 @@ import java.util.concurrent.Executors
  */
 object ShizukuManager {
 
-    const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+    /** Official Shizuku's package. Only for "get Shizuku" links: forks may rename or hide theirs. */
+    const val OFFICIAL_PACKAGE = "moe.shizuku.privileged.api"
     private const val TAG = "SaneLinkShizuku"
     private const val PERMISSION_REQUEST_CODE = 4127
     private const val MIN_SHIZUKU_VERSION = 11
@@ -369,10 +372,24 @@ object ShizukuManager {
         }
     }
 
-    /** Intent that opens the Shizuku app, or null if it isn't installed. */
-    fun launchIntent(context: Context): Intent? =
-        context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /**
+     * Opens the installed Shizuku app, official or a fork, and returns false if there is none
+     * or it has no launcher screen.
+     */
+    fun open(context: Context): Boolean {
+        val pkg = installedPackage(context) ?: return false
+        // getLaunchIntentForPackage only sees packages visible to us (Android 11+), and we
+        // declare none for Shizuku. startActivity resolves the intent without that filter.
+        val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+        return try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to open Shizuku ($pkg)", e)
+            false
+        }
+    }
 
     private fun bindIfPossible() {
         if (computeState() != State.READY) {
@@ -408,10 +425,16 @@ object ShizukuManager {
         }
     }
 
-    private fun isInstalled(context: Context): Boolean = try {
-        context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
+    /**
+     * Shizuku is found by the permission it declares, not by package name: forks rename or
+     * hide their package, but every build declares this permission. Permission lookups aren't
+     * filtered by package visibility (Android 11+), so this needs no manifest `<queries>`.
+     */
+    private fun shizukuPermission(context: Context): PermissionInfo? =
+        runCatching { context.packageManager.getPermissionInfo(ShizukuProvider.PERMISSION, 0) }.getOrNull()
+
+    private fun isInstalled(context: Context): Boolean = shizukuPermission(context) != null
+
+    /** Package of the installed Shizuku app, official or a fork, or null if there is none. */
+    private fun installedPackage(context: Context): String? = shizukuPermission(context)?.packageName
 }
