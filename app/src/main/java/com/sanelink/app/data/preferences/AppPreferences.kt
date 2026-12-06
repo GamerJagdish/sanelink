@@ -20,6 +20,7 @@ import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.core.model.UserPatch
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -95,22 +96,24 @@ class AppPreferences(private val context: Context) {
         prefs[KEY_SHOW_TOAST] ?: true
     }
 
+    // DataStore emits after an edit to any key. The rule flows skip the ones that leave theirs
+    // unchanged, so a cleaned link's stats and history edits don't rebuild every rule.
     val disabledProviderIds: Flow<Set<String>> = context.dataStore.data.map { prefs ->
         prefs[KEY_DISABLED_PROVIDERS] ?: emptySet()
-    }
+    }.distinctUntilChanged()
 
-    val customRules: Flow<List<CustomRule>> = context.dataStore.data.map { prefs ->
-        decodeCustomRules(prefs[KEY_CUSTOM_RULES])
-    }
+    val customRules: Flow<List<CustomRule>> = context.dataStore.data.map { it[KEY_CUSTOM_RULES] }
+        .distinctUntilChanged()
+        .map(::decodeCustomRules)
 
-    val userPatches: Flow<Map<String, UserPatch>> = context.dataStore.data.map { prefs ->
-        decodeUserPatches(prefs[KEY_USER_PATCHES])
-    }
+    val userPatches: Flow<Map<String, UserPatch>> = context.dataStore.data.map { it[KEY_USER_PATCHES] }
+        .distinctUntilChanged()
+        .map(::decodeUserPatches)
 
     /** Recently cleaned links, newest first. Stored only on this device. */
-    val recentLinks: Flow<List<RecentLink>> = context.dataStore.data.map { prefs ->
-        decodeRecentLinks(prefs[KEY_RECENT_LINKS])
-    }
+    val recentLinks: Flow<List<RecentLink>> = context.dataStore.data.map { it[KEY_RECENT_LINKS] }
+        .distinctUntilChanged()
+        .map(::decodeRecentLinks)
 
     /** How many recent links to keep: [RecentLinks.OFF], a number, or [RecentLinks.UNLIMITED]. */
     val historyLimit: Flow<Int> = context.dataStore.data.map { prefs ->
