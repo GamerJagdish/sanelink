@@ -4,6 +4,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -15,8 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -28,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -35,6 +41,8 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -164,6 +172,8 @@ private const val ContainerColorFraction = 0.4f
  *   visible behind it; letting go closes it, cancelling springs it back.
  * - A closing page keeps showing what it showed, even after the state behind it is cleared.
  * - Pages switching to other pages (e.g. a rule editor opening a built-in rule) fade through.
+ * - While a page is open the main screens take no touches, focus or accessibility, so a
+ *   keyboard can't reach their hidden controls. With a keyboard, focus moves into the page.
  *
  * Everything moves in the draw phase (graphics layers), so pages never re-layout mid-animation.
  *
@@ -191,13 +201,25 @@ fun <T : Any> PageHost(
     // 0 → 1: predictive back gesture progress
     val back = remember { Animatable(0f) }
     var backFromLeft by remember { mutableStateOf(true) }
+    val pageFocus = remember { FocusRequester() }
+    val inputModeManager = LocalInputModeManager.current
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(page) {
         if (page != null) {
             if (shown == null) {
                 origin = if (reducedMotion) null else originOf(page)
             }
+            val opening = shown == null
             shown = page
+            if (opening && inputModeManager.inputMode == InputMode.Keyboard) {
+                // A keyboard user lands in the page; wait for it to be laid out. If it has
+                // nothing to focus, let go of whatever main screen control still holds focus
+                launch {
+                    withFrameNanos { }
+                    if (!pageFocus.requestFocus()) focusManager.clearFocus()
+                }
+            }
             launch { back.animateTo(0f, motion.fastPage) }
             val hasOrigin = origin != null
             launch {
@@ -248,7 +270,19 @@ fun <T : Any> PageHost(
                     val covered = shown != null && geometry.value >= 1f && fade.value >= 1f && back.value == 0f
                     alpha = if (covered) 0f else 1f
                 }
-                .then(if (pageOpen) Modifier.clearAndSetSemantics { } else Modifier)
+                .then(
+                    if (pageOpen) {
+                        // Hidden from TalkBack, and from keyboard focus: focus heading in (Tab
+                        // wrapping around, say) goes to the page instead, so a keyboard can't
+                        // land on, and activate, a hidden control
+                        Modifier
+                            .clearAndSetSemantics { }
+                            .focusProperties {
+                                onEnter = { if (!pageFocus.requestFocus()) cancelFocusChange() }
+                            }
+                    } else Modifier
+                )
+                .focusGroup()
         ) {
             main()
         }
@@ -309,6 +343,8 @@ fun <T : Any> PageHost(
                     clip = true
                     alpha = if (o != null) 1f else fade.value
                 }
+                .focusRequester(pageFocus)
+                .focusGroup()
                 .drawBehind {
                     val o = origin ?: return@drawBehind
                     // The container takes over the element's look, then becomes the page
