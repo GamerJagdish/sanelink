@@ -53,7 +53,7 @@ Sharing a link to SaneLink, *Clean Link* in the text selection menu and the Quic
 **Verify a download.** Release APKs are built and signed by GitHub Actions, with a build provenance attestation. To check that an APK came from this repository's workflow, run this with the file you downloaded:
 
 ```
-gh attestation verify SaneLink-1.3.0.apk --repo GamerJagdish/sanelink
+gh attestation verify SaneLink-1.4.0.apk --repo GamerJagdish/sanelink
 ```
 
 ## Features
