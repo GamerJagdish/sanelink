@@ -133,7 +133,6 @@ import com.sanelink.app.ui.components.ShapeBadge
 import com.sanelink.app.ui.components.SheetDialog
 import com.sanelink.app.ui.components.SheetOptionRow
 import com.sanelink.app.ui.components.SheetSectionHead
-import com.sanelink.app.ui.components.SquareAction
 import com.sanelink.app.ui.components.TrackerChip
 import com.sanelink.app.ui.components.expressiveSegmentShape
 import com.sanelink.app.ui.components.listSheet
@@ -164,6 +163,7 @@ private const val SHEET_TOP_KEY = "sheet-top"
 private const val SHEET_TOP_INDEX = 2
 
 private const val SOURCE_URL = "https://github.com/GamerJagdish/sanelink"
+private const val DONATE_URL = "https://gamerjagdish.com/donate"
 
 /**
  * Settings: a status capsule for Auto-Sanitize and a pair of feel tiles on the background,
@@ -1262,7 +1262,7 @@ private fun NavRow(
 /**
  * About SaneLink as a sheet dialog: a mark that morphs from an upset Boom to a calm cookie
  * ("insane to sane", tap to see it again), the wordmark, what it never does as struck
- * trackers, three facts and the source code.
+ * trackers, three facts, and two asks: donate, and star the repo on GitHub.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1287,9 +1287,18 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
         if (sane) scheme.primaryContainer else scheme.surfaceContainerHighest, motion.defaultColorEffects, label = "aboutMark"
     )
 
-    val openSource = {
+    val openSource: () -> Unit = {
+        scope.launch { context.performClickHapticIfEnabled() }
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            // No browser: nothing to open it with
+        }
+    }
+    val openDonate: () -> Unit = {
+        scope.launch { context.performClickHapticIfEnabled() }
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, DONATE_URL.toUri()))
         } catch (_: ActivityNotFoundException) {
             // No browser: nothing to open it with
         }
@@ -1394,66 +1403,113 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
-                val sourceButton: @Composable (Modifier) -> Unit = { m ->
-                    PressableSurface(
-                        onClick = openSource,
-                        color = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                        restingCorner = 28,
-                        modifier = m
-                            .heightIn(min = 56.dp)
-                            .clearAndSetSemantics {
-                                role = Role.Button
-                                contentDescription = "Source code on GitHub"
-                                onClick(label = "Open in browser") { openSource(); true }
-                            }
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Icon(painterResource(R.drawable.ic_code), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Source code on GitHub",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-                val close: @Composable () -> Unit = {
-                    SquareAction(
-                        iconRes = R.drawable.ic_close,
-                        description = "Close",
-                        container = scheme.surfaceContainerHighest,
-                        content = scheme.onSurfaceVariant,
-                        onClick = onDismiss
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    AboutLinkCard(
+                        polygon = MaterialShapes.Cookie9Sided,
+                        icon = R.drawable.ic_favorite,
+                        title = "Support SaneLink",
+                        line = "Donate to keep it going",
+                        index = 0,
+                        count = 2,
+                        onClick = openDonate
+                    )
+                    AboutLinkCard(
+                        polygon = MaterialShapes.Sunny,
+                        icon = R.drawable.ic_star,
+                        title = "Give it a star",
+                        line = "It's free and open source",
+                        index = 1,
+                        count = 2,
+                        onClick = openSource
                     )
                 }
-                if (fontScale >= 1.6f) {
-                    sourceButton(Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { close() }
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
-                    ) {
-                        sourceButton(Modifier.weight(1f))
-                        close()
+                Spacer(Modifier.height(20.dp))
+                PressableSurface(
+                    onClick = onDismiss,
+                    color = scheme.primary,
+                    contentColor = scheme.onPrimary,
+                    restingCorner = 28,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text("Done", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A friendly ask in About (donate, star): an icon on an expressive shape, a title and a line,
+ * in the facts' row color so it reads as part of the sheet. [index]/[count] group several cards
+ * like the facts; a press squishes it and softens the outer corners.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AboutLinkCard(
+    polygon: RoundedPolygon,
+    @DrawableRes icon: Int,
+    title: String,
+    line: String,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotionScheme.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, motion.fastSpatial, label = "aboutCardScale")
+    val outer by animateDpAsState(if (pressed) 16.dp else RuleOuterCorner, motion.fastSpatialSpec(), label = "aboutCardCorner")
+    Surface(
+        onClick = onClick,
+        shape = expressiveSegmentShape(index, count, 6.dp, outer),
+        color = scheme.surfaceBright,
+        contentColor = scheme.onSurface,
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clearAndSetSemantics {
+                role = Role.Button
+                contentDescription = "$title. $line"
+                onClick(label = "Open in browser") { onClick(); true }
+            }
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            ShapeBadge(
+                polygon = polygon,
+                container = scheme.primaryContainer,
+                content = scheme.onPrimaryContainer,
+                icon = icon,
+                size = 44.dp
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }
