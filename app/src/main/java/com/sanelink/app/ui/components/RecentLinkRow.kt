@@ -142,6 +142,7 @@ private fun provenance(source: CleanSource): String = when (source) {
     CleanSource.SHARE -> "Cleaned from the share sheet"
     CleanSource.TEXT_SELECTION -> "Cleaned from text selection"
     CleanSource.OPENED -> "Cleaned when you opened it"
+    CleanSource.IN_APP -> "Cleaned in SaneLink"
 }
 
 private fun trackersPhrase(n: Int) = when (n) {

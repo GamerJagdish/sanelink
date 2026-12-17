@@ -11,7 +11,8 @@ enum class CleanSource(val label: String) {
     TILE("Quick Settings"),
     SHARE("Shared"),
     TEXT_SELECTION("Text selection"),
-    OPENED("Opened")
+    OPENED("Opened"),
+    IN_APP("In SaneLink")
 }
 
 /**
