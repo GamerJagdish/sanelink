@@ -51,17 +51,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberOverscrollEffect
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.withoutVisualEffect
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -106,6 +102,7 @@ import com.sanelink.app.ui.components.JumpToDialog
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.LocalBottomBarHeight
+import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.LocalHazeState
 import com.sanelink.app.ui.components.MasterRuleRow
 import com.sanelink.app.ui.components.MorphingShape
@@ -204,28 +201,8 @@ fun RulesScreen(
     val bottomBar = LocalBottomBarHeight.current
     val hazeState = LocalHazeState.current
 
-    // Deleting a custom rule can't be undone, so ask first
-    var ruleToDelete by remember { mutableStateOf<CustomRule?>(null) }
-    ruleToDelete?.let { pendingDelete ->
-        AlertDialog(
-            onDismissRequest = { ruleToDelete = null },
-            icon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null, tint = scheme.error) },
-            title = { Text("Delete \"${pendingDelete.name}\"?", fontWeight = FontWeight.Bold) },
-            text = { Text("This custom rule will be removed. This can't be undone.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        scope.launch { app.repository.deleteCustomRule(pendingDelete.id) }
-                        ruleToDelete = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.error)
-                ) { Text("Delete", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { ruleToDelete = null }) { Text("Cancel") } },
-            shape = RoundedCornerShape(32.dp),
-            containerColor = scheme.surfaceContainer
-        )
-    }
+    // Deleting a custom rule takes effect at once, with Undo in the dock instead of a dialog
+    val dock = LocalDock.current
 
     val clearUrlsData by app.repository.clearUrlsData.collectAsState()
     val customRules by app.repository.customRules.collectAsState()
@@ -285,7 +262,22 @@ fun RulesScreen(
         }
     }
     val onOpenProvider = remember(onSelectBuiltInRule) { { id: String -> onSelectBuiltInRule(id) } }
-    val onAskDelete = remember { { rule: CustomRule -> ruleToDelete = rule } }
+    val onAskDelete: (CustomRule) -> Unit = remember(dock) {
+        { rule: CustomRule ->
+            scope.launch {
+                val index = app.repository.customRules.value.indexOfFirst { it.id == rule.id }
+                app.repository.deleteCustomRule(rule.id)
+                context.performClickHapticIfEnabled()
+                // Deletes in a row collect into one message; each Undo brings back the latest
+                dock?.offerUndo(
+                    kind = "custom-rule-deleted",
+                    icon = R.drawable.ic_delete,
+                    describe = { n -> if (n == 1) "Rule deleted" else "$n rules deleted" }
+                ) { app.repository.launchDetached { restoreCustomRule(rule, index.coerceAtLeast(0)) } }
+            }
+            Unit
+        }
+    }
 
     var query by rememberSaveable { mutableStateOf("") }
     val q = query.trim()
