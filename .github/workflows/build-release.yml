@@ -75,12 +75,12 @@ jobs:
         if: steps.version_changed.outputs.should_release != 'true'
         run: echo "Skipping release because the app version did not change."
 
-      - name: Set up Java JDK 17
+      - name: Set up Java JDK 25
         if: steps.version_changed.outputs.should_release == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '25'
           cache: 'gradle'
 
       - name: Grant Execute Permission for Gradlew
