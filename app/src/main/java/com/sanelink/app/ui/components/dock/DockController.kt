@@ -83,18 +83,32 @@ class DockController {
     }
 
     /**
-     * Offers Undo for an action. While the message for the same [kind] is still showing, the
-     * action joins it (the count goes up and its time starts again); otherwise it replaces
-     * whatever is showing, and anything that could have been undone there stays done.
+     * Offers Undo for an action. With [collect] (actions on separate things, like deleting
+     * rules), while the message for the same [kind] is still showing the action joins it (the
+     * count goes up and its time starts again). Without it (a switch, which has one state to go
+     * back to) it replaces that message. Any other message showing is replaced, and anything
+     * that could have been undone there stays done.
      */
-    fun offerUndo(kind: String, @DrawableRes icon: Int, describe: (Int) -> String, undo: () -> Unit) {
+    fun offerUndo(
+        kind: String,
+        @DrawableRes icon: Int,
+        describe: (Int) -> String,
+        collect: Boolean = true,
+        undo: () -> Unit
+    ) {
         val showing = current
-        current = if (showing is DockMessage.Undoable && showing.kind == kind) {
+        current = if (collect && showing is DockMessage.Undoable && showing.kind == kind) {
             // No cap: each entry is one small closure, and the stack is let go 6s after the last action
             showing.copy(undos = showing.undos + undo, key = DockMessage.nextKey())
         } else {
             DockMessage.Undoable(kind, describe, icon, listOf(undo))
         }
+    }
+
+    /** Takes down the Undo for [kind], if showing: what it would undo has been undone another way. */
+    fun withdrawUndo(kind: String) {
+        val showing = current
+        if (showing is DockMessage.Undoable && showing.kind == kind) current = null
     }
 
     /** Takes back the newest action of [message]; the message stays for the rest, if any. */

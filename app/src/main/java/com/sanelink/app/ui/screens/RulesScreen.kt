@@ -443,6 +443,11 @@ fun RulesScreen(
     val pills = RuleFilter.entries.filter { it == RuleFilter.All || it == filter || (pillCounts[it] ?: 0) > 0 }
     val allOn = keys.isNotEmpty() && keys.none { it in disabled }
     val anyOn = keys.any { it !in disabled }
+    // Built-in rules back on, by the master switch or one by one: their Undo has nothing left to do
+    // (and would turn back on rules switched off since)
+    LaunchedEffect(anyOn, dock) {
+        if (anyOn) dock?.withdrawUndo(BUILT_INS_OFF_UNDO)
+    }
 
     // Both pages paint their sheet's top at the same height mid-swipe, so the curves meet
     val leadPx = with(density) { ListSheetLead.toPx() }
@@ -630,7 +635,18 @@ fun RulesScreen(
                                         pending.clear()
                                         scope.launch { context.performConfirmHapticIfEnabled() }
                                         scope.launch {
-                                            if (anyOn) app.repository.turnAllProvidersOff() else app.repository.turnAllProvidersOn()
+                                            if (anyOn) {
+                                                app.repository.turnAllProvidersOff()
+                                                dock?.offerUndo(
+                                                    kind = BUILT_INS_OFF_UNDO,
+                                                    icon = R.drawable.ic_shield,
+                                                    describe = { "Built-in rules off" },
+                                                    // A switch: one state to go back to, however often it's flipped
+                                                    collect = false
+                                                ) { app.repository.launchDetached { turnAllProvidersOn() } }
+                                            } else {
+                                                app.repository.turnAllProvidersOn()
+                                            }
                                         }
                                     },
                                     modifier = Modifier
@@ -889,3 +905,6 @@ private fun FilterRow(
         }
     }
 }
+
+/** The dock's Undo for turning every built-in rule off. */
+private const val BUILT_INS_OFF_UNDO = "built-in-rules-off"
