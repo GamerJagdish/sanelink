@@ -5,6 +5,10 @@ import androidx.compose.foundation.interaction.DragInteraction
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.MainNavDestinations
+import com.sanelink.app.ui.components.dock.DockController
+import com.sanelink.app.ui.components.dock.DockMessage
+import com.sanelink.app.ui.components.dock.DockMessageContent
+import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.navbar.FloatingNavBar
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
@@ -343,7 +347,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                CompositionLocalProvider(LocalPageOrigins provides pageOrigins) {
+                // Messages above the navigation bar; also posted from pages, to show once they close
+                val dock = remember { DockController() }
+
+                CompositionLocalProvider(LocalPageOrigins provides pageOrigins, LocalDock provides dock) {
                 PageHost(
                     page = activeScreen.takeIf { it != ActiveScreen.MAIN },
                     originOf = { pageOriginKey?.let(pageOrigins::resolve) },
@@ -479,7 +486,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                // The floating navigation bar
+                                // The floating navigation bar, with the dock's message on top when there is one
+                                val dockMessage = dock.current
                                 FloatingNavBar(
                                     items = MainNavDestinations,
                                     selectedIndex = mainPagerState.currentPage,
@@ -497,13 +505,30 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     },
-                                    dock = null,
+                                    dock = dockMessage?.let { message ->
+                                        {
+                                            DockMessageContent(
+                                                message = message,
+                                                onTimeout = dock::dismiss,
+                                                onDismiss = dock::dismiss,
+                                                onUndo = { undoable ->
+                                                    if (hapticEnabled) performClickHaptic()
+                                                    dock.undo(undoable)
+                                                },
+                                                onClean = dock::dismiss,
+                                                reducedMotion = isReducedMotion
+                                            )
+                                        }
+                                    },
                                     hazeState = hazeState,
                                     reducedMotion = isReducedMotion,
                                     // Only the bar pads the screens, not the docked card: the padding is a
                                     // static local, so changing it rebuilds every screen (a 300ms+ frame)
                                     onBarHeight = { bottomBarHeightPx = it },
-                                    onDockSwipedAway = {},
+                                    onDockSwipedAway = {
+                                        if (hapticEnabled) performClickHaptic()
+                                        dock.dismissAll()
+                                    },
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
                         }
