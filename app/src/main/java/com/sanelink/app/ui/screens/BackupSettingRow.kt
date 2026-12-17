@@ -65,6 +65,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sanelink.app.R
+import com.sanelink.app.ui.components.dock.DockMessage
+import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.backup.BackupCodec
 import com.sanelink.app.core.backup.BackupParseResult
@@ -98,6 +100,12 @@ import java.util.Locale
 @Composable
 fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
+    val dock = LocalDock.current
+
+    /** Says how it went in the dock above the bar (a toast if there is none). */
+    fun say(text: String, icon: Int) {
+        dock?.show(DockMessage.Note(text, icon)) ?: Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -132,7 +140,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
     fun handleParsed(result: BackupParseResult) {
         when (result) {
             is BackupParseResult.Success -> pending = result.backup
-            is BackupParseResult.Error -> Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+            is BackupParseResult.Error -> say(result.message, R.drawable.ic_info)
         }
     }
 
@@ -140,7 +148,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val ok = writeBackupTo(context, uri, BackupCodec.encode(app.preferences.exportBackup()))
-            Toast.makeText(context, if (ok) "Backup saved" else "Couldn't save the file", Toast.LENGTH_SHORT).show()
+            if (ok) say("Backup saved", R.drawable.ic_download) else say("Couldn't save the file", R.drawable.ic_info)
             if (ok) succeeded()
         }
     }
@@ -149,7 +157,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
         scope.launch {
             val text = readBackupFrom(context, uri)
             if (text == null) {
-                Toast.makeText(context, "Couldn't read that file", Toast.LENGTH_SHORT).show()
+                say("Couldn't read that file", R.drawable.ic_info)
             } else {
                 handleParsed(BackupCodec.decode(text))
             }
@@ -294,7 +302,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                     scope.launch {
                         // Written as SaneLink's own clipboard content, so auto-clean won't touch it
                         ClipboardCleaner.writeOwnClip(context, BackupCodec.encode(app.preferences.exportBackup()))
-                        Toast.makeText(context, "Backup copied. Paste it somewhere safe.", Toast.LENGTH_SHORT).show()
+                        say("Backup copied", R.drawable.ic_content_copy)
                         succeeded()
                     }
                 }
@@ -384,7 +392,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                     pending = null
                     scope.launch {
                         app.preferences.importBackup(backup, replace = false)
-                        Toast.makeText(context, "Backup added", Toast.LENGTH_SHORT).show()
+                        say("Backup added", R.drawable.ic_upload)
                         succeeded()
                     }
                 }
@@ -404,7 +412,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                     pending = null
                     scope.launch {
                         app.preferences.importBackup(backup, replace = true)
-                        Toast.makeText(context, "Setup replaced from backup", Toast.LENGTH_SHORT).show()
+                        say("Setup replaced from backup", R.drawable.ic_upload)
                         succeeded()
                     }
                 }

@@ -545,8 +545,10 @@ class MainActivity : ComponentActivity() {
                                     editingCustomRuleId = null
                                 },
                                 onSave = { rule ->
+                                    val edited = editingCustomRuleId != null
                                     scope.launch {
                                         SaneLinkApp.instance.repository.saveCustomRule(rule)
+                                        dock.show(DockMessage.Note(if (edited) "Rule saved" else "Rule added"))
                                         rulesPagerState.scrollToPage(1) // Back on the Custom tab, to see the saved rule
                                         isAddingCustomRule = false
                                         editingCustomRuleId = null

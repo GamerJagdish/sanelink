@@ -90,6 +90,8 @@ import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
+import com.sanelink.app.ui.components.dock.DockMessage
+import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.ProtectionHero
 import com.sanelink.app.ui.components.TestAndCleanCard
@@ -129,6 +131,7 @@ fun HomeScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val hazeState = LocalHazeState.current
+    val dock = LocalDock.current
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
 
@@ -164,7 +167,8 @@ fun HomeScreen(
                 clip.getItemAt(0).coerceToText(context).toString()
             } else ""
             if (text.isBlank()) {
-                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                dock?.show(DockMessage.Note("Clipboard is empty", R.drawable.ic_content_copy))
+                    ?: Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                 return
             }
             sandboxInput = text.trim()
