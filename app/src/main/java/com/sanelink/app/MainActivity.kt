@@ -5,11 +5,15 @@ import androidx.compose.foundation.interaction.DragInteraction
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.MainNavDestinations
+import com.sanelink.app.ui.components.dock.ClipboardPickup
 import com.sanelink.app.ui.components.dock.DockController
 import com.sanelink.app.ui.components.dock.DockMessage
 import com.sanelink.app.ui.components.dock.DockMessageContent
 import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.navbar.FloatingNavBar
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
@@ -349,6 +353,25 @@ class MainActivity : ComponentActivity() {
 
                 // Messages above the navigation bar; also posted from pages, to show once they close
                 val dock = remember { DockController() }
+                val cleanedLinks = remember { mutableSetOf<Long>() }
+                // A link with trackers in the clipboard when SaneLink comes to the front: offer to clean it
+                val windowInfo = LocalWindowInfo.current
+                val onMain = activeScreen == ActiveScreen.MAIN
+                LaunchedEffect(windowInfo, onMain) {
+                    if (!onMain) return@LaunchedEffect
+                    snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
+                        if (!focused) return@collect
+                        // Let a background clean of a fresh copy finish first
+                        delay(350)
+                        val showing = dock.current
+                        if (showing is DockMessage.ClipboardLink && !ClipboardPickup.stillHolds(this@MainActivity)) {
+                            dock.dismiss(showing)
+                        }
+                        // A message showing goes first; the link is offered once it has gone
+                        withTimeoutOrNull(10_000) { snapshotFlow { dock.current }.first { it == null } } ?: return@collect
+                        ClipboardPickup.check(this@MainActivity)?.let { if (dock.current == null) dock.show(it) }
+                    }
+                }
 
                 CompositionLocalProvider(LocalPageOrigins provides pageOrigins, LocalDock provides dock) {
                 PageHost(
@@ -515,7 +538,17 @@ class MainActivity : ComponentActivity() {
                                                     if (hapticEnabled) performClickHaptic()
                                                     dock.undo(undoable)
                                                 },
-                                                onClean = dock::dismiss,
+                                                onClean = { link ->
+                                                    // Once per card, however many taps land
+                                                    if (cleanedLinks.add(link.key)) scope.launch {
+                                                        if (ClipboardPickup.clean(this@MainActivity, link)) {
+                                                            if (hapticEnabled) performClickHaptic()
+                                                            dock.show(DockMessage.Note("Clean link copied"))
+                                                        } else {
+                                                            dock.dismiss(link)
+                                                        }
+                                                    }
+                                                },
                                                 reducedMotion = isReducedMotion
                                             )
                                         }
