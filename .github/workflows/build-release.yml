@@ -17,28 +17,28 @@ on:
     tags:
       - 'v*'
 
+# Four jobs: check decides whether this is a release; test and build then run side by side on
+# separate runners; publish (tag, attestation, GitHub release) waits for both and is skipped if
+# either fails. A failing test also cancels the run, so the release build stops early.
 jobs:
-  release:
-    name: Build & Release SaneLink APKs
+  check:
+    name: Check for a new version
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
+    outputs:
+      should_release: ${{ steps.version_changed.outputs.should_release }}
+      version: ${{ steps.extract_version.outputs.version }}
 
     steps:
       - name: Checkout Code Repository
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - name: Extract App Version from build.gradle.kts
         id: extract_version
         run: |
           VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -n 1 | cut -d '"' -f 2)
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "TAG_NAME=v$VERSION" >> $GITHUB_ENV
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Extracted version: $VERSION"
 
       - name: Check if version changed since previous commit
@@ -75,28 +75,149 @@ jobs:
         if: steps.version_changed.outputs.should_release != 'true'
         run: echo "Skipping release because the app version did not change."
 
+  test:
+    name: Unit Tests
+    needs: check
+    if: needs.check.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write # to cancel the run when a test fails
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v7
+
       - name: Set up Java JDK 25
-        if: steps.version_changed.outputs.should_release == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '25'
-          cache: 'gradle'
 
-      - name: Grant Execute Permission for Gradlew
-        if: steps.version_changed.outputs.should_release == 'true'
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run Unit Tests
-        if: steps.version_changed.outputs.should_release == 'true'
-        run: ./gradlew testFullDebugUnitTest testLiteDebugUnitTest --no-daemon
+        run: ./gradlew testFullDebugUnitTest testLiteDebugUnitTest
+
+      - name: Stop the release build
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}
+
+  build:
+    name: Build Release APKs
+    needs: check
+    if: needs.check.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Decode Android Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          # Never publish an unsigned build: users could not install or update it.
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not set; refusing to build an unsigned release."
+            exit 1
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_BASE64" | base64 --decode > keystore/release.jks
+
+      - name: Build Release APKs
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/keystore/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # Two builds from one codebase: full (accessibility service) and lite (none)
+          ./gradlew assembleFullRelease assembleLiteRelease
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          mkdir -p release_apks
+          for FLAVOR in full lite; do
+            APK=app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release.apk
+            if [ ! -f "$APK" ]; then
+              echo "::error::No signed $FLAVOR release APK was produced (signing failed or secrets are wrong)."
+              exit 1
+            fi
+            "$APKSIGNER" verify --print-certs "$APK"
+          done
+          # Lite exists to have no accessibility service: never publish one that declares it.
+          # Fails closed: a manifest that can't be read (or isn't lite's) stops the release too.
+          LITE_MANIFEST=$("$AAPT2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/lite/release/app-lite-release.apk) || {
+            echo "::error::Could not read the lite APK's manifest."
+            exit 1
+          }
+          if ! grep -q 'LogModeService' <<< "$LITE_MANIFEST"; then
+            echo "::error::The lite APK's manifest doesn't look like lite's."
+            exit 1
+          fi
+          if grep -q 'BIND_ACCESSIBILITY_SERVICE' <<< "$LITE_MANIFEST"; then
+            echo "::error::The lite APK declares an accessibility service."
+            exit 1
+          fi
+          cp app/build/outputs/apk/full/release/app-full-release.apk release_apks/SaneLink-${{ env.VERSION }}.apk
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk release_apks/SaneLink-Lite-${{ env.VERSION }}.apk
+
+      - name: Clean up Keystore
+        if: always()
+        run: rm -rf keystore/release.jks
+
+      - name: Hand the APKs to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-apks
+          path: release_apks/*.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Publish Release
+    needs: [check, test, build]
+    if: needs.check.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG_NAME: v${{ needs.check.outputs.version }}
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Get the APKs from the build job
+        uses: actions/download-artifact@v8
+        with:
+          name: release-apks
+          path: release_apks
 
       - name: Generate Commit Changelog
-        if: steps.version_changed.outputs.should_release == 'true'
         id: changelog
         env:
-          TAG_NAME: ${{ env.TAG_NAME }}
-          VERSION: ${{ env.VERSION }}
           REPO_NAME: ${{ github.repository }}
         run: |
           python3 - << 'EOF'
@@ -200,63 +321,7 @@ jobs:
           print("Changelog generated successfully.")
           EOF
 
-      - name: Decode Android Release Keystore
-        if: steps.version_changed.outputs.should_release == 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          # Never publish an unsigned build: users could not install or update it.
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::RELEASE_KEYSTORE_BASE64 is not set; refusing to build an unsigned release."
-            exit 1
-          fi
-          mkdir -p keystore
-          echo "$KEYSTORE_BASE64" | base64 --decode > keystore/release.jks
-
-      - name: Build Release APKs
-        if: steps.version_changed.outputs.should_release == 'true'
-        env:
-          KEYSTORE_PATH: ${{ github.workspace }}/keystore/release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          # Two builds from one codebase: full (accessibility service) and lite (none)
-          ./gradlew testFullDebugUnitTest testLiteDebugUnitTest assembleFullRelease assembleLiteRelease --no-daemon
-          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
-          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
-          mkdir -p release_apks
-          for FLAVOR in full lite; do
-            APK=app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release.apk
-            if [ ! -f "$APK" ]; then
-              echo "::error::No signed $FLAVOR release APK was produced (signing failed or secrets are wrong)."
-              exit 1
-            fi
-            "$APKSIGNER" verify --print-certs "$APK"
-          done
-          # Lite exists to have no accessibility service: never publish one that declares it.
-          # Fails closed: a manifest that can't be read (or isn't lite's) stops the release too.
-          LITE_MANIFEST=$("$AAPT2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/lite/release/app-lite-release.apk) || {
-            echo "::error::Could not read the lite APK's manifest."
-            exit 1
-          }
-          if ! grep -q 'LogModeService' <<< "$LITE_MANIFEST"; then
-            echo "::error::The lite APK's manifest doesn't look like lite's."
-            exit 1
-          fi
-          if grep -q 'BIND_ACCESSIBILITY_SERVICE' <<< "$LITE_MANIFEST"; then
-            echo "::error::The lite APK declares an accessibility service."
-            exit 1
-          fi
-          cp app/build/outputs/apk/full/release/app-full-release.apk release_apks/SaneLink-${{ env.VERSION }}.apk
-          cp app/build/outputs/apk/lite/release/app-lite-release.apk release_apks/SaneLink-Lite-${{ env.VERSION }}.apk
-
-      - name: Clean up Keystore
-        if: always()
-        run: rm -rf keystore/release.jks
-
       - name: Configure SSH Signing and Create Signed Tag
-        if: steps.version_changed.outputs.should_release == 'true'
         env:
           SSH_SIGNING_KEY: ${{ secrets.SSH_SIGNING_KEY }}
         run: |
@@ -289,13 +354,11 @@ jobs:
           fi
 
       - name: Attest APK Artifacts
-        if: steps.version_changed.outputs.should_release == 'true'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: 'release_apks/*.apk'
 
       - name: Create or Update GitHub Release
-        if: steps.version_changed.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG_NAME }}
