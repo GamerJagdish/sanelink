@@ -218,6 +218,18 @@ class RuleRepository(
         preferences.deleteCustomRule(ruleId)
     }
 
+    suspend fun restoreCustomRule(rule: CustomRule, index: Int) {
+        preferences.restoreCustomRule(rule, index)
+    }
+
+    /**
+     * Runs [block] on the repository's own scope: for an Undo, which can be tapped after the
+     * screen that offered it has left composition.
+     */
+    fun launchDetached(block: suspend RuleRepository.() -> Unit) {
+        scope.launch { block() }
+    }
+
     suspend fun toggleCustomRule(ruleId: String, enable: Boolean) {
         preferences.toggleCustomRule(ruleId, enable)
     }

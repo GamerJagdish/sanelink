@@ -212,6 +212,11 @@ class AppPreferences(
         rules.removeAll { it.id == ruleId }
     }
 
+    /** Puts a deleted rule back where it was (Undo). */
+    suspend fun restoreCustomRule(rule: CustomRule, index: Int) = editCustomRules { rules ->
+        if (rules.none { it.id == rule.id }) rules.add(index.coerceIn(0, rules.size), rule)
+    }
+
     suspend fun toggleCustomRule(ruleId: String, enabled: Boolean) = editCustomRules { rules ->
         val index = rules.indexOfFirst { it.id == ruleId }
         if (index >= 0) rules[index] = rules[index].copy(isEnabled = enabled)
