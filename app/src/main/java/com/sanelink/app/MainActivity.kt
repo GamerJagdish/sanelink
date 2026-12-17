@@ -2,13 +2,10 @@ package com.sanelink.app
 
 import kotlinx.coroutines.flow.merge
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.LocalBottomBarHeight
-import com.sanelink.app.ui.components.BottomBarCorner
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.sanelink.app.ui.components.MainNavDestinations
+import com.sanelink.app.ui.components.navbar.FloatingNavBar
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
@@ -43,7 +40,6 @@ import com.sanelink.app.ui.components.PageOrigins
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,19 +56,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -83,23 +71,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.material3.Material3
 import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.sanelink.app.ui.components.AutoFitTitleText
@@ -500,85 +479,33 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
 
-                                // Docked frosted navigation bar: full width at the bottom, its top corners
-                                // curved like the dashboard's Recent sheet, the screens blurred beneath it
-                                val navBarShape = RoundedCornerShape(topStart = BottomBarCorner, topEnd = BottomBarCorner)
-                                val blurStyle = HazeBlurStyle.Material3()
-
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .onSizeChanged { bottomBarHeightPx = it.height }
-                                        .clip(navBarShape)
-                                        .hazeBlur(
-                                            input = HazeInput.Sources(hazeState),
-                                            style = blurStyle,
-                                            performanceMode = HazePerformanceMode.Performance
-                                        ),
-                                    shape = navBarShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f),
-                                    tonalElevation = 0.dp,
-                                    shadowElevation = 0.dp
-                                ) {
-                                Column(Modifier.padding(top = 6.dp)) {
-                                NavigationBar(
-                                    containerColor = Color.Transparent,
-                                    tonalElevation = 0.dp,
-                                    // The gesture area is added below the items instead
-                                    windowInsets = WindowInsets(0, 0, 0, 0),
-                                    modifier = Modifier.height(64.dp)
-                                ) {
-                                    val navItems = listOf(
-                                        Triple("Dashboard", R.drawable.ic_cleaning_services, 0),
-                                        Triple("Rules", R.drawable.ic_shield, 1),
-                                        Triple("Settings", R.drawable.ic_settings, 2)
-                                    )
-
-                                    navItems.forEach { (title, iconRes, index) ->
-                                        val isSelected = mainPagerState.currentPage == index
-                                        val iconScale by animateFloatAsState(
-                                            targetValue = if (isSelected) 1.15f else 1.0f,
-                                            animationSpec = motionScheme.fastSpatial,
-                                            label = "navIconScale_$index"
-                                        )
-
-                                        NavigationBarItem(
-                                            selected = isSelected,
-                                            onClick = {
-                                                // Ticks at once, then slides across like a swipe
-                                                if (mainPagerState.currentPage != index) {
-                                                    if (hapticEnabled) performClickHaptic()
-                                                    scope.launch {
-                                                        if (isReducedMotion) {
-                                                            mainPagerState.scrollToPage(index)
-                                                        } else {
-                                                            mainPagerState.animateScrollToPage(index, animationSpec = motionScheme.defaultPageSpec())
-                                                        }
-                                                    }
+                                // The floating navigation bar
+                                FloatingNavBar(
+                                    items = MainNavDestinations,
+                                    selectedIndex = mainPagerState.currentPage,
+                                    pagePosition = { mainPagerState.currentPage + mainPagerState.currentPageOffsetFraction },
+                                    onSelect = { index ->
+                                        // Ticks at once, then slides across like a swipe
+                                        if (mainPagerState.currentPage != index) {
+                                            if (hapticEnabled) performClickHaptic()
+                                            scope.launch {
+                                                if (isReducedMotion) {
+                                                    mainPagerState.scrollToPage(index)
+                                                } else {
+                                                    mainPagerState.animateScrollToPage(index, animationSpec = motionScheme.defaultPageSpec())
                                                 }
-                                            },
-                                            icon = {
-                                                Icon(
-                                                    painter = painterResource(iconRes),
-                                                    contentDescription = title,
-                                                    modifier = Modifier.graphicsLayer {
-                                                        scaleX = iconScale
-                                                        scaleY = iconScale
-                                                    }
-                                                )
-                                            },
-                                            label = { Text(title, fontWeight = FontWeight.SemiBold) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                                }
-                            }
+                                            }
+                                        }
+                                    },
+                                    dock = null,
+                                    hazeState = hazeState,
+                                    reducedMotion = isReducedMotion,
+                                    // Only the bar pads the screens, not the docked card: the padding is a
+                                    // static local, so changing it rebuilds every screen (a 300ms+ frame)
+                                    onBarHeight = { bottomBarHeightPx = it },
+                                    onDockSwipedAway = {},
+                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                )
                         }
                     }
                 }
