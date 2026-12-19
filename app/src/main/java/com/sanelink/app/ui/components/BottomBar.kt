@@ -44,19 +44,18 @@ enum class NavIconMotion {
     Spin
 }
 
-/** One main screen in the navigation bar: an outlined icon at rest, the filled one when selected. */
+/** One main screen in the navigation bar: its filled icon, and the move the icon makes when selected. */
 @Immutable
 data class NavDestination(
     val label: String,
     @DrawableRes val icon: Int,
-    @DrawableRes val iconSelected: Int,
     val motion: NavIconMotion = NavIconMotion.Pop
 )
 
 val MainNavDestinations = listOf(
-    NavDestination("Dashboard", R.drawable.ic_cleaning_services, R.drawable.ic_cleaning_services_filled, NavIconMotion.Sweep),
-    NavDestination("Rules", R.drawable.ic_shield, R.drawable.ic_shield_filled, NavIconMotion.Pop),
-    NavDestination("Settings", R.drawable.ic_settings, R.drawable.ic_settings_filled, NavIconMotion.Spin)
+    NavDestination("Dashboard", R.drawable.ic_cleaning_services_filled, NavIconMotion.Sweep),
+    NavDestination("Rules", R.drawable.ic_shield_filled, NavIconMotion.Pop),
+    NavDestination("Settings", R.drawable.ic_settings_filled, NavIconMotion.Spin)
 )
 
 /**

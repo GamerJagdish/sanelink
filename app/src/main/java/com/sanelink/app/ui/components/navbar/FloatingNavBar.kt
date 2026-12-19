@@ -1,19 +1,12 @@
 package com.sanelink.app.ui.components.navbar
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,9 +37,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -79,7 +72,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.sanelink.app.ui.components.NavDestination
@@ -135,9 +127,6 @@ private val IndicatorMaxGrowth = 24.dp
 private const val IndicatorMaxStretch = 0.4f
 private const val IndicatorMaxSquash = 0.1f
 
-/** How close (in items) the indicator must be for an item to show its label. */
-private const val LabelArrival = 0.35f
-
 private const val PressedScale = 0.85f
 
 /** Downward kick for a tap too quick to show the squish, so it still dips and bounces. */
@@ -175,9 +164,10 @@ private const val PullUpResistance = 0.15f
  *
  * Alone it is a compact pill centered above the gesture area. One filled pill marks the current
  * screen: it rides the pager itself (finger included), stretching and flattening like a drop
- * of liquid between items and coming to rest the moment the page does. The item it reaches shows
- * its label beside the icon, and a newly selected icon acts out what it is (the broom sweeps,
- * the shield pops, the gear turns), settling without a wobble. Only the toolbar itself bounces.
+ * of liquid between items and coming to rest the moment the page does. Each label is as wide as
+ * the pill is near, so as the pill leaves one tab its label shrinks letter by letter while the
+ * next one grows in step. A newly selected icon acts out what it is (the broom sweeps, the shield
+ * pops, the gear turns), settling without a wobble. Only the toolbar itself bounces.
  *
  * [dock] (messages, a link in the clipboard) docks on top: the toolbar widens to the full width,
  * spreading its items, and recoils as it pushes the card up; the card slides up out of it and
@@ -506,7 +496,7 @@ private fun Toolbar(
                         rest = { i -> bounds[i].let { Rect(it.left - growth / 2, it.top, it.right + growth / 2, it.bottom) } },
                         count = items.size,
                         area = size,
-                        reducedMotion = reducedMotion
+                        stretchy = !reducedMotion
                     ) ?: return@drawWithContent
                     val radius = CornerRadius(rect.height / 2)
                     drawRoundRect(selectedContentColor, rect.topLeft, rect.size, radius, blendMode = BlendMode.SrcAtop)
@@ -517,7 +507,7 @@ private fun Toolbar(
                 NavItem(
                     item = item,
                     selected = index == selectedIndex,
-                    indicatorHere = { abs(currentPagePosition() - index) < LabelArrival },
+                    reveal = { (1f - abs(currentPagePosition() - index)).coerceIn(0f, 1f) },
                     onClick = { onSelect(index) },
                     labelMax = labelMax,
                     reducedMotion = reducedMotion,
@@ -557,14 +547,14 @@ private fun SpreadRow(onSpare: (share: Float, natural: Int) -> Unit, modifier: M
 }
 
 /**
- * One item: its icon, and beside it the label once the indicator has reached it. Icon and label
+ * One item: its icon, and beside it its label, as wide as the indicator is near. Icon and label
  * are drawn in onSurfaceVariant; the toolbar turns whatever the indicator covers onPrimary.
  */
 @Composable
 private fun NavItem(
     item: NavDestination,
     selected: Boolean,
-    indicatorHere: () -> Boolean,
+    reveal: () -> Float,
     onClick: () -> Unit,
     labelMax: Dp,
     reducedMotion: Boolean,
@@ -580,9 +570,6 @@ private fun NavItem(
         if (selected) signature++
         wasSelected = selected
     }
-    // The label shows where the indicator is, so it arrives with the pill rather than ahead of it
-    val currentIndicatorHere by rememberUpdatedState(indicatorHere)
-    val showLabel by remember { derivedStateOf { currentIndicatorHere() } }
 
     Row(
         modifier
@@ -601,57 +588,40 @@ private fun NavItem(
             .padding(horizontal = ItemPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NavIcon(item, selected, signature, interactionSource, reducedMotion)
-        AnimatedVisibility(
-            visible = showLabel,
-            enter = if (reducedMotion) {
-                fadeIn(motion.fastEffects)
-            } else {
-                expandHorizontally(motion.fastPageSpec<IntSize>(), expandFrom = Alignment.Start) +
-                    fadeIn(motion.fastEffects)
-            },
-            exit = if (reducedMotion) {
-                fadeOut(motion.fastEffects)
-            } else {
-                shrinkHorizontally(motion.fastPageSpec<IntSize>(), shrinkTowards = Alignment.Start) +
-                    fadeOut(motion.fastEffects)
-            }
-        ) {
-            Row {
-                Spacer(Modifier.width(LabelGap))
-                CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
-                    NavLabel(
-                        item.label,
-                        Modifier.widthIn(max = labelMax),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+        NavIcon(item, signature, interactionSource, reducedMotion)
+        // The label is as wide (and as opaque) as the pill is near, so labels grow and shrink in
+        // step with it, letter by letter, and one passed on the way through shows briefly
+        Box(
+            Modifier
+                .graphicsLayer { alpha = reveal() }
+                .clipToBounds()
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                    val gap = LabelGap.roundToPx()
+                    val width = ((placeable.width + gap) * reveal()).roundToInt()
+                    layout(width, placeable.height) { placeable.placeRelative(gap, 0) }
                 }
+        ) {
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurfaceVariant) {
+                NavLabel(item.label, Modifier.widthIn(max = labelMax), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
 
 /**
- * The icon: outlined at rest, filled when selected (crossfading on an effects spring). It
- * squishes while pressed and bounces back, and on each new [signature] it plays its
- * [NavIconMotion].
+ * The icon, always filled (the pill's recolor marks the selected one). It squishes while pressed
+ * and bounces back, and on each new [signature] it plays its [NavIconMotion].
  */
 @Composable
 private fun NavIcon(
     item: NavDestination,
-    selected: Boolean,
     signature: Int,
     interactionSource: MutableInteractionSource,
     reducedMotion: Boolean
 ) {
     val motion = LocalMotionScheme.current
     val iconColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-    val filled by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = if (reducedMotion) motion.fastEffects else motion.defaultEffects,
-        label = "navIconFill"
-    )
 
     // Squish while pressed, bounce back on release (also for a tap on the selected item)
     val pressScale = remember { Animatable(1f) }
@@ -699,22 +669,7 @@ private fun NavIcon(
             transformOrigin = if (item.motion == NavIconMotion.Sweep) TransformOrigin(0.5f, 0.1f) else TransformOrigin.Center
         }
     ) {
-        Icon(
-            painterResource(item.icon),
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier
-                .size(IconSize)
-                .graphicsLayer { alpha = 1f - filled }
-        )
-        Icon(
-            painterResource(item.iconSelected),
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier
-                .size(IconSize)
-                .graphicsLayer { alpha = filled }
-        )
+        Icon(painterResource(item.icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(IconSize))
     }
 }
 
@@ -729,7 +684,7 @@ private fun indicatorRect(
     rest: (Int) -> Rect,
     count: Int,
     area: Size,
-    reducedMotion: Boolean
+    stretchy: Boolean
 ): Rect? {
     if (count == 0) return null
     val last = count - 1
@@ -744,7 +699,7 @@ private fun indicatorRect(
     var width = lerp(r0.width, r1.width, f)
     var height = lerp(r0.height, r1.height, f)
 
-    if (!reducedMotion) {
+    if (stretchy) {
         val stretch = 1f - abs(2f * f - 1f)
         width *= 1f + IndicatorMaxStretch * stretch
         height *= 1f - IndicatorMaxSquash * stretch
