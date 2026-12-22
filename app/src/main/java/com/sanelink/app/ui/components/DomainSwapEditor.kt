@@ -7,14 +7,7 @@ import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +24,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -103,9 +95,6 @@ fun swapFromError(fromText: String, parsed: DomainSwapInput): String? = when {
 
 /**
  * "Open links on a different site" editor: two plain domain fields, no regex.
- *
- * @param fromEditable false when the source domain comes from elsewhere (a custom rule's
- *   website field); it is then shown read-only.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,14 +104,8 @@ fun DomainSwapEditor(
     toText: String,
     onToChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    fromEditable: Boolean = true,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-    shape: Shape = RoundedCornerShape(24.dp),
-    // Pill text wells with the label inside, and the suggestions as filter pills
-    pillFields: Boolean = false,
-    // The "from/… → to/…" line; off where the swapped link is already shown live
-    showPreview: Boolean = true
+    shape: Shape = RoundedCornerShape(24.dp)
 ) {
     val motionScheme = LocalMotionScheme.current
     val parsed = parseDomainSwapInput(fromText, toText)
@@ -130,14 +113,11 @@ fun DomainSwapEditor(
     // An error collapsing away keeps its words until it's gone
     val shownFromError = rememberExitingValue(fromErrorText)
     val toError = toText.isNotBlank() && (parsed.to == null || parsed.to == parsed.from)
-    val known = parsed.from?.let { KnownFrontends[it] }.orEmpty()
-    // Pills keep the picked one in place (filled); plain chips drop it
-    val suggestions = if (pillFields) known else known.filter { it != parsed.to }
+    val suggestions = parsed.from?.let { KnownFrontends[it] }.orEmpty()
 
     Surface(
         shape = shape,
         color = containerColor,
-        border = border,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -147,9 +127,7 @@ fun DomainSwapEditor(
                 label = "Links on",
                 placeholder = "instagram.com",
                 isError = fromErrorText != null,
-                errorText = shownFromError.orEmpty(),
-                readOnly = !fromEditable,
-                pill = pillFields
+                errorText = shownFromError.orEmpty()
             )
 
             // Connector badge between the fields
@@ -196,8 +174,7 @@ fun DomainSwapEditor(
                 } else {
                     "Enter a website like oginstagram.com"
                 },
-                imeAction = ImeAction.Done,
-                pill = pillFields
+                imeAction = ImeAction.Done
             )
 
             AnimatedVisibility(
@@ -211,39 +188,25 @@ fun DomainSwapEditor(
                     modifier = Modifier.padding(top = 12.dp)
                 ) {
                     suggestions.forEach { domain ->
-                        if (pillFields) {
-                            FilterPill(
-                                label = domain,
-                                count = null,
-                                selected = parsed.to == domain,
-                                onClick = { onToChange(domain) },
-                                spoken = "Open on $domain",
-                                monogram = domain
-                            )
-                        } else {
-                            SuggestionChip(text = domain, onClick = { onToChange(domain) })
-                        }
+                        FilterPill(
+                            label = domain,
+                            count = null,
+                            selected = parsed.to == domain,
+                            onClick = { onToChange(domain) },
+                            spoken = "Open on $domain",
+                            monogram = domain
+                        )
                     }
                 }
-            }
-
-            // Plain-language preview: example.com/path → new.com/path
-            AnimatedVisibility(
-                visible = showPreview && parsed.isValid,
-                enter = motionScheme.expandIn(rememberReducedMotion()),
-                exit = motionScheme.collapseOut(rememberReducedMotion())
-            ) {
-                Text(
-                    text = "${parsed.from}/… → ${parsed.to}/…\nThe rest of the link stays the same. Trackers are removed first.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
             }
         }
     }
 }
 
+/**
+ * A domain field as a pill well: its label inside above the text, a primary edge while focused,
+ * and the error edge and text (real input errors) when the domain isn't valid.
+ */
 @Composable
 private fun DomainField(
     value: String,
@@ -252,54 +215,7 @@ private fun DomainField(
     placeholder: String,
     isError: Boolean,
     errorText: String,
-    readOnly: Boolean = false,
-    imeAction: ImeAction = ImeAction.Next,
-    pill: Boolean = false
-) {
-    if (pill) {
-        PillDomainField(value, onValueChange, label, placeholder, isError, errorText, readOnly, imeAction)
-        return
-    }
-    OutlinedTextField(
-        value = value,
-        onValueChange = { onValueChange(it.trim()) },
-        label = { Text(label) },
-        placeholder = { Text(placeholder) },
-        isError = isError,
-        readOnly = readOnly,
-        enabled = !readOnly || value.isNotBlank(),
-        supportingText = if (isError) {
-            { Text(errorText) }
-        } else null,
-        singleLine = true,
-        shape = RoundedCornerShape(16.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            fontFamily = GoogleSansCode,
-            color = MaterialTheme.colorScheme.onSurface
-        ),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Uri,
-            imeAction = imeAction,
-            autoCorrectEnabled = false
-        ),
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-/**
- * A domain field as a pill well: its label inside above the text, a primary edge while focused,
- * and the error edge and text (real input errors) when the domain isn't valid.
- */
-@Composable
-private fun PillDomainField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    placeholder: String,
-    isError: Boolean,
-    errorText: String,
-    readOnly: Boolean,
-    imeAction: ImeAction
+    imeAction: ImeAction = ImeAction.Next
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
@@ -319,12 +235,10 @@ private fun PillDomainField(
         BasicTextField(
             value = value,
             onValueChange = { onValueChange(it.trim()) },
-            readOnly = readOnly,
-            enabled = !readOnly || value.isNotBlank(),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = GoogleSansCode,
-                color = if (readOnly) scheme.onSurfaceVariant else scheme.onSurface
+                color = scheme.onSurface
             ),
             cursorBrush = SolidColor(scheme.primary),
             keyboardOptions = KeyboardOptions(
@@ -385,35 +299,5 @@ private fun PillDomainField(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp)
             )
         }
-    }
-}
-
-/** Small tonal chip with the shared squash + drag-wobble press feel. */
-@Composable
-fun SuggestionChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val motionScheme = LocalMotionScheme.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scaleX by animateFloatAsState(if (pressed) 0.96f else 1f, motionScheme.fastSpatial, label = "chipScaleX")
-    val scaleY by animateFloatAsState(if (pressed) 0.9f else 1f, motionScheme.fastSpatial, label = "chipScaleY")
-    Surface(
-        onClick = onClick,
-        interactionSource = interaction,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = modifier
-            .graphicsLayer {
-                this.scaleX = scaleX
-                this.scaleY = scaleY
-            }
-            .expressiveDragWobble()
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
     }
 }

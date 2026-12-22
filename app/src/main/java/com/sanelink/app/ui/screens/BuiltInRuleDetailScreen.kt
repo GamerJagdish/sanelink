@@ -967,10 +967,7 @@ private fun EditLower(
                 onToChange = onSwapToChange,
                 modifier = Modifier.padding(horizontal = gutter),
                 containerColor = scheme.surfaceBright,
-                border = null,
-                shape = RoundedCornerShape(RuleOuterCorner),
-                pillFields = true,
-                showPreview = false
+                shape = RoundedCornerShape(RuleOuterCorner)
             )
         }
     }

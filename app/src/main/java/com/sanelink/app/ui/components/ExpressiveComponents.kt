@@ -2,13 +2,8 @@ package com.sanelink.app.ui.components
 
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
-import com.sanelink.app.ui.theme.rememberReducedMotion
-import com.sanelink.app.ui.theme.collapseOut
-import com.sanelink.app.ui.theme.expandIn
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -17,19 +12,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -39,15 +28,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -56,20 +41,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -92,7 +71,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -112,15 +90,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.blur.material3.Material3
 import com.sanelink.app.R
-import com.sanelink.app.core.model.SanitizationStats
-import com.sanelink.app.core.model.SanitizerResult
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.googleSansFlex
@@ -128,7 +99,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.ui.composed
 
 @Composable
@@ -561,34 +531,6 @@ val LocalHazeState = compositionLocalOf<HazeState?> { null }
 
 
 /**
- * Material 3 Expressive Leading Badge for list items.
- *
- * Standardized 42dp rounded squircle container for an icon.
- */
-@Composable
-fun ExpressiveLeadingBadge(
-    icon: Painter,
-    modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
-    contentColor: Color = MaterialTheme.colorScheme.primary
-) {
-    Box(
-        modifier = modifier
-            .size(42.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(containerColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-/**
  * Shape of one item in a segmented list: large outer corners on the first and last item,
  * small [innerRadius] corners where items meet.
  */
@@ -607,113 +549,6 @@ fun expressiveSegmentShape(index: Int, count: Int, innerRadius: Dp, outerRadius:
         bottomEnd = outerRadius
     )
     else -> RoundedCornerShape(innerRadius)
-}
-
-/**
- * Material 3 Expressive Segmented List Item.
- *
- * Implements M3 Expressive Segmented List specifications:
- * - Position-aware connected geometry: rounded outer corners with connected 4dp inner corners
- * - Tactile spring scale squash (0.98f) and corner morphing on touch press
- * - Standardized slot architecture: leading, headline, supporting, and trailing slots
- * - Accessible touch targets with min height constraints (56dp single-line, 72dp two-line)
- */
-@Composable
-fun ExpressiveSegmentedListItem(
-    headline: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    supporting: @Composable (() -> Unit)? = null,
-    leading: @Composable (() -> Unit)? = null,
-    trailing: @Composable (() -> Unit)? = null,
-    index: Int = 0,
-    count: Int = 1,
-    onClick: (() -> Unit)? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    enabled: Boolean = true,
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-    outerRadius: Dp = 24.dp,
-    innerRadius: Dp = 4.dp
-) {
-    val restingInnerRadius = innerRadius
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val motionScheme = LocalMotionScheme.current
-
-    // Tactile press scale feedback with M3 Expressive bouncy spring
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.98f else 1f,
-        animationSpec = motionScheme.fastSpatial,
-        label = "segmentedItemScale"
-    )
-
-    // Dynamic M3 Expressive shape morphing: inner connected corners flex on touch
-    val animatedInnerRadius by animateDpAsState(
-        targetValue = if (isPressed && onClick != null) restingInnerRadius + 6.dp else restingInnerRadius,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "segmentedItemInnerRadius"
-    )
-
-    val shape = expressiveSegmentShape(index, count, animatedInnerRadius, outerRadius)
-
-    val itemContent = @Composable {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = if (supporting != null) 72.dp else 56.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (leading != null) {
-                leading()
-                Spacer(modifier = Modifier.width(14.dp))
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = if (trailing != null) 12.dp else 0.dp),
-                verticalArrangement = Arrangement.Center
-            ) {
-                headline()
-                if (supporting != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    supporting()
-                }
-            }
-
-            if (trailing != null) {
-                trailing()
-            }
-        }
-    }
-
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = shape,
-            color = containerColor,
-            border = border,
-            interactionSource = interactionSource,
-            modifier = modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                }
-        ) {
-            itemContent()
-        }
-    } else {
-        Surface(
-            shape = shape,
-            color = containerColor,
-            border = border,
-            modifier = modifier.fillMaxWidth()
-        ) {
-            itemContent()
-        }
-    }
 }
 
 /**
@@ -1152,37 +987,6 @@ fun ExpressiveTactileButton(
     }
 }
 
-/** Tonal icon button with the same squash, corner morph and drag wobble as [ExpressiveTactileButton]. */
-@Composable
-fun ExpressiveTactileIconButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    val motionScheme = LocalMotionScheme.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scaleX by animateFloatAsState(if (isPressed) 0.96f else 1f, motionScheme.fastSpatial, label = "tactileIconScaleX")
-    val scaleY by animateFloatAsState(if (isPressed) 0.88f else 1f, motionScheme.fastSpatial, label = "tactileIconScaleY")
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 12.dp else 20.dp,
-        animationSpec = motionScheme.fastSpatialSpec(),
-        label = "tactileIconCorner"
-    )
-    FilledTonalIconButton(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(cornerRadius),
-        modifier = modifier
-            .graphicsLayer {
-                this.scaleX = scaleX
-                this.scaleY = scaleY
-            }
-            .expressiveDragWobble(),
-        content = content
-    )
-}
-
 /**
  * Single-action bottom bar for full-screen pages without a primary action (e.g. "Close").
  * Matches [ExpressiveDualActionButtonBar]'s surface and insets, and stays in view while the
@@ -1240,21 +1044,3 @@ fun ExpressiveSingleActionButtonBar(
         }
     }
 }
-
-/** Small bold all-caps-style section heading used above groups of content. */
-@Composable
-fun SectionLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = color,
-        letterSpacing = 1.sp,
-        modifier = modifier
-    )
-}
-

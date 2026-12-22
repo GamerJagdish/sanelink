@@ -103,7 +103,6 @@ import com.sanelink.app.ui.components.AutoStepAction
 import com.sanelink.app.ui.components.AutoStepExtra
 import com.sanelink.app.ui.components.AutoStepRow
 import com.sanelink.app.ui.components.AutoStepState
-import com.sanelink.app.ui.components.ExpressiveSegmentedListItem
 import com.sanelink.app.ui.components.ExpressiveSingleActionButtonBar
 import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.FilterPill
