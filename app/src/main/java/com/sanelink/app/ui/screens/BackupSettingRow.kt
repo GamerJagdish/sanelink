@@ -33,9 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -499,12 +500,15 @@ private fun PasteBackupDialog(onImport: (String) -> Unit, onDismiss: () -> Unit)
             }
         }
     ) {
-        OutlinedTextField(
+        val textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansCode)
+        TextField(
             value = text,
             onValueChange = { text = it },
-            placeholder = { Text("{ \"format\": \"sanelink-backup\", … }") },
-            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansCode),
-            shape = RoundedCornerShape(20.dp),
+            label = { Text("Backup text") },
+            placeholder = { Text("{ \"format\": \"sanelink-backup\", … }", style = textStyle) },
+            textStyle = textStyle,
+            shape = TextFieldDefaults.roundedShape,
+            colors = TextFieldDefaults.tonalColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 120.dp, max = 240.dp)
