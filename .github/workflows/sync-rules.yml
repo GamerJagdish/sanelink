@@ -1,0 +1,150 @@
+name: Sync ClearURLs Rules
+
+on:
+  schedule:
+    # Mondays 04:41 UTC. Not on the hour, when GitHub delays or drops scheduled runs.
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+# Copies upstream's rules to rules/rules.json through one pull request. While that PR is open,
+# later upstream changes go into it instead of opening another. Nothing is merged automatically.
+concurrency:
+  group: sync-rules
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  BRANCH: sync/clearurls-rules
+  BOT_NAME: github-actions[bot]
+  BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    name: Sync rules
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code Repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false # only the push step below gets the token
+
+      - name: Compare with upstream
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          SHA=$(gh api 'repos/ClearURLs/Rules/commits?path=data.min.json&per_page=1' --jq '.[0].sha')
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/upstream.json" \
+            "https://raw.githubusercontent.com/ClearURLs/Rules/$SHA/data.min.json"
+
+          # A fork can have a branch with the same name, so skip PRs that come from one
+          PR=$(gh pr list --head "$BRANCH" --base main --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+          REMOTE=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          echo "remote=$REMOTE" >> "$GITHUB_OUTPUT"
+
+          if cmp -s "$RUNNER_TEMP/upstream.json" rules/rules.json; then
+            echo "main already has upstream's rules ($SHA)."
+            if [ -n "$PR" ]; then
+              gh pr close "$PR" --comment "Closing: main already has the current upstream rules."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$PR" ]; then
+            git fetch --quiet origin "$BRANCH"
+            # A manual run goes on even so, to test the PR again
+            if [ "$GITHUB_EVENT_NAME" = schedule ] &&
+              git show FETCH_HEAD:rules/rules.json | cmp -s - "$RUNNER_TEMP/upstream.json"; then
+              echo "PR #$PR already has upstream's rules ($SHA)."
+              exit 0
+            fi
+          fi
+
+          python3 .github/scripts/describe_rule_changes.py \
+            rules/rules.json "$RUNNER_TEMP/upstream.json" "$SHA" > "$RUNNER_TEMP/changes.md"
+          cat "$RUNNER_TEMP/changes.md" >> "$GITHUB_STEP_SUMMARY"
+
+          # Start over from main, unless someone added commits to the open PR: then build on those
+          START=origin/main
+          if [ -n "$PR" ]; then
+            AUTHORS=$(git log --format=%ae origin/main..FETCH_HEAD)
+            if grep -qvxF "$BOT_EMAIL" <<< "${AUTHORS:-$BOT_EMAIL}"; then
+              echo "PR #$PR has commits from someone else; keeping them."
+              START=FETCH_HEAD
+            fi
+          fi
+          git switch --quiet --no-track -C "$BRANCH" "$START"
+          cp "$RUNNER_TEMP/upstream.json" rules/rules.json
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java JDK 25
+        if: steps.compare.outputs.changed == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      - name: Set up Gradle
+        if: steps.compare.outputs.changed == 'true'
+        uses: gradle/actions/setup-gradle@v6
+
+      # Here and not in a workflow of its own: a PR opened with GITHUB_TOKEN doesn't start workflows
+      - name: Run Unit Tests
+        id: tests
+        if: steps.compare.outputs.changed == 'true'
+        continue-on-error: true # the PR still opens, and says that they failed
+        run: ./gradlew testFullDebugUnitTest testLiteDebugUnitTest
+
+      - name: Open or update the pull request
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.compare.outputs.pr }}
+          REMOTE: ${{ steps.compare.outputs.remote }}
+          TESTS: ${{ steps.tests.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git add rules/rules.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit --quiet -m "chore: sync ClearURLs rules"
+          fi
+          gh auth setup-git
+          # The lease refuses the push if the branch moved while the tests ran
+          git push --force-with-lease="refs/heads/$BRANCH:$REMOTE" origin "HEAD:refs/heads/$BRANCH"
+
+          {
+            if [ "$TESTS" = success ]; then
+              echo "✅ [Unit tests passed]($RUN_URL) with these rules."
+            else
+              echo "❌ [Unit tests failed]($RUN_URL) with these rules. Fix that before merging."
+            fi
+            echo
+            cat "$RUNNER_TEMP/changes.md"
+          } > "$RUNNER_TEMP/body.md"
+
+          if [ -n "$PR" ]; then
+            gh api --silent -X PATCH "repos/$GH_REPO/pulls/$PR" -F body=@"$RUNNER_TEMP/body.md"
+            echo "Updated PR #$PR."
+          else
+            gh pr create --base main --head "$BRANCH" --title "chore: sync ClearURLs rules" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+      - name: Report failed tests
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "::error::Unit tests failed with the new rules. The pull request has the details."
+          exit 1

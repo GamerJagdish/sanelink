@@ -51,7 +51,7 @@ SaneLink uses a 3-tier hierarchical rule resolution pipeline:
 The easiest and most impactful way to contribute is by adding missing tracking parameters or new sites to `rules/patches.json`. You do **not** need an Android development environment to contribute patches—just a basic text editor or GitHub's web interface!
 
 ### Why Patches?
-Upstream rule databases (like ClearURLs) can be slow to update or may lack parameters for rapidly evolving platforms (such as Instagram `igsh`, TikTok `_r`/`_t`, YouTube `si`, Threads `xmt`, etc.). `rules/patches.json` allows us to merge rapid community fixes and extensions cleanly without modifying upstream vendor files.
+Upstream rule databases (like ClearURLs) can be slow to update or may lack parameters for rapidly evolving platforms (such as Instagram `igsh`, TikTok `_r`/`_t`, YouTube `si`, Threads `xmt`, etc.). `rules/patches.json` allows us to merge rapid community fixes and extensions cleanly without modifying upstream vendor files. `rules/rules.json` itself is synced from ClearURLs by a weekly [workflow](.github/workflows/sync-rules.yml), so please don't edit it.
 
 ### Patch File Location
 The official patches file is located at:
