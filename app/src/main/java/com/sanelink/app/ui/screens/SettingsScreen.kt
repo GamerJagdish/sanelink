@@ -16,8 +16,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -1260,8 +1263,8 @@ private fun NavRow(
 
 /**
  * About SaneLink as a sheet dialog: a mark that morphs from an upset Boom to a calm cookie
- * ("insane to sane", tap to see it again), the wordmark, three facts, and two asks:
- * donate, and star the repo on GitHub.
+ * ("insane to sane", tap to see it again) and keeps turning, the wordmark, three facts, and two
+ * asks: donate, and star the repo on GitHub.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1315,6 +1318,7 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                     shape = if (sane) MaterialShapes.Cookie12Sided else MaterialShapes.Boom,
                     color = { markColor },
                     turnDegrees = 60f,
+                    spin = rememberSlowSpin(active = sane && !reducedMotion),
                     modifier = Modifier
                         .size(if (fontScale > 1.3f) 80.dp else 96.dp)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1322,7 +1326,7 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                             replay?.cancel()
                             replay = scope.launch {
                                 sane = false
-                                delay(400)
+                                delay(1_000)
                                 sane = true
                             }
                         }
@@ -1430,6 +1434,17 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** Degrees for a shape that keeps turning, slowly and evenly. Holds its angle while not [active]. */
+@Composable
+private fun rememberSlowSpin(active: Boolean): () -> Float {
+    val angle = remember { Animatable(0f) }
+    LaunchedEffect(active) {
+        // A full circle per repeat, so starting over can't be seen
+        if (active) angle.animateTo(angle.value + 360f, infiniteRepeatable(tween(28_000, easing = LinearEasing)))
+    }
+    return { angle.value }
 }
 
 /**

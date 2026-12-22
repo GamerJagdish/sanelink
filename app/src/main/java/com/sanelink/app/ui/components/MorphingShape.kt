@@ -41,7 +41,8 @@ fun MorphingShape(
 
 /**
  * [MorphingShape] with its fill read while drawing, so an animated [color] repaints the shape
- * without recomposing it (or its [content]) every frame.
+ * without recomposing it (or its [content]) every frame. [spin] adds degrees of the caller's own
+ * to the turn and is read while drawing too.
  */
 @Composable
 fun MorphingShape(
@@ -49,6 +50,7 @@ fun MorphingShape(
     color: () -> Color,
     modifier: Modifier = Modifier,
     turnDegrees: Float = 60f,
+    spin: () -> Float = { 0f },
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val motion = LocalMotionScheme.current
@@ -81,7 +83,7 @@ fun MorphingShape(
         Canvas(
             Modifier
                 .fillMaxSize()
-                .graphicsLayer { rotationZ = turn.value }
+                .graphicsLayer { rotationZ = turn.value + spin() }
         ) {
             drawMorph(morph, progress.value.coerceIn(0f, 1f), path, color())
         }
