@@ -252,6 +252,18 @@ jobs:
                   return name
               return 'GamerJagdish'
 
+          def get_co_author(line, author):
+              # The person in a 'Co-authored-by: Name <email>' line: tagged when the email gives
+              # their GitHub login, else by name. '' for bots and for the commit's own author.
+              name, email = re.match(r'^co-authored-by:\s*(.*?)\s*<([^>]*)>', line, re.I).groups()
+              m = re.match(r'^(?:[0-9]+\+)?([^@+]+)@users\.noreply\.github\.com$', email, re.I)
+              login = m.group(1) if m else ''
+              if name.lower().endswith('[bot]') or login.lower().endswith('[bot]'):
+                  return ''
+              if author.lower() in (login.lower(), name.lower()):
+                  return ''
+              return f'@{login}' if login else name.replace('@', '')
+
           commits = []
           for rec in records:
               parts = rec.strip().split(sep_field)
@@ -262,10 +274,19 @@ jobs:
 
               user = get_username(author, email)
               commit_url = f'https://github.com/{repo}/commit/{h}'
-              commits.append(f'* {subj} by @{user} in {commit_url}')
+              is_co_author = re.compile(r'^\s*co-authored-by:.*<[^>]*>', re.I).match
+              body_lines = body.split('\n')
+              co_authors = [get_co_author(line.strip(), user) for line in body_lines if is_co_author(line)]
+              co_authors = list(dict.fromkeys(filter(None, co_authors)))
+              credit = f'by @{user}'
+              if co_authors:
+                  credit += f" and co-authored by {', '.join(co_authors)}"
+              commits.append(f'* {subj} {credit} in {commit_url}')
 
               if body:
-                  for b_line in body.split('\n'):
+                  for b_line in body_lines:
+                      if is_co_author(b_line):
+                          continue
                       b_line = b_line.strip()
                       if not b_line:
                           continue
