@@ -1375,6 +1375,8 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                         ) {
                             FlowRow(
                                 horizontalArrangement = Arrangement.SpaceBetween,
+                                // Centers the text in the row's minimum height
+                                verticalArrangement = Arrangement.Center,
                                 itemVerticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
