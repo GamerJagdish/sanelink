@@ -133,7 +133,6 @@ import com.sanelink.app.ui.components.ShapeBadge
 import com.sanelink.app.ui.components.SheetDialog
 import com.sanelink.app.ui.components.SheetOptionRow
 import com.sanelink.app.ui.components.SheetSectionHead
-import com.sanelink.app.ui.components.TrackerChip
 import com.sanelink.app.ui.components.expressiveSegmentShape
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.pageOrigin
@@ -1261,8 +1260,8 @@ private fun NavRow(
 
 /**
  * About SaneLink as a sheet dialog: a mark that morphs from an upset Boom to a calm cookie
- * ("insane to sane", tap to see it again), the wordmark, what it never does as struck
- * trackers, three facts, and two asks: donate, and star the repo on GitHub.
+ * ("insane to sane", tap to see it again), the wordmark, three facts, and two asks:
+ * donate, and star the repo on GitHub.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1353,21 +1352,11 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Cleans trackers out of links, on your phone.",
+                    text = "Cleans trackers out of links, on your phone, without internet.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(16.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clearAndSetSemantics { contentDescription = "No analytics, telemetry, ads or accounts" }
-                ) {
-                    listOf("analytics", "telemetry", "ads", "accounts").forEach { TrackerChip(it) }
-                }
                 Spacer(Modifier.height(20.dp))
                 val facts = listOf("Made by" to "GamerJagdish", "License" to "MIT", "Rules from" to "ClearURLs")
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
