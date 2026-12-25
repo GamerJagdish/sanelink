@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.core.history.trackerCount
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.cappedSp
@@ -728,7 +729,7 @@ private fun buildJournal(context: Context, links: List<RecentLink>): Journal {
         }
         val count = items.size
         val countText = if (count == 1) "1 link" else "$count links"
-        val dayTrackers = items.sumOf { l -> l.removed.count { !it.startsWith("redirect:") } }
+        val dayTrackers = items.sumOf { trackerCount(it.removed) }
         val subline = (if (isDateTitle) weekday else shortDate) + " · " + countText
         val fullDate = DateUtils.formatDateTime(context, ts, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY)
         val a11y = "$title, $fullDate, $countText, " +

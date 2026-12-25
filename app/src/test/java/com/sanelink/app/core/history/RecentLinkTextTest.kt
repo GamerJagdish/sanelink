@@ -75,6 +75,12 @@ class RecentLinkTextTest {
     }
 
     @Test
+    fun `redirects are not counted as trackers`() {
+        assertEquals(0, trackerCount(emptyList()))
+        assertEquals(2, trackerCount(listOf("redirect:google", "utm_source", "fbclid")))
+    }
+
+    @Test
     fun `chips list trackers cut off, then unplaced, then redirects`() {
         val url = "https://example.com/?utm_source=x&id=1&gclid=y"
         val removed = listOf("redirect:google", "fbclid", "utm_source", "gclid")

@@ -84,6 +84,7 @@ import com.sanelink.app.core.history.RecentLink
 import com.sanelink.app.core.history.cleanPath
 import com.sanelink.app.core.history.hostChanged
 import com.sanelink.app.core.history.trackerChips
+import com.sanelink.app.core.history.trackerCount
 import com.sanelink.app.core.history.trackerRanges
 import com.sanelink.app.ui.theme.DisplayNumberFont
 import com.sanelink.app.ui.theme.GoogleSansCode
@@ -181,9 +182,8 @@ fun RecentLinkRow(
     val reducedMotion = rememberReducedMotion()
     val density = LocalDensity.current
     val link = row.link
-    // Trackers only: an unwrapped redirect isn't counted (it shows in the details), so the
-    // amount matches the day headers and the page's totals
-    val removed = link.removed.count { !it.startsWith("redirect:") }
+    // The same count as the day headers and the page's totals
+    val removed = trackerCount(link.removed)
 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

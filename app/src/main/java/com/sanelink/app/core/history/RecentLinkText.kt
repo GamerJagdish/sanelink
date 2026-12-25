@@ -19,6 +19,9 @@ private val SCHEME_AND_HOST = Regex("^https?://(?:www\\.)?[^/?#\\s]*", RegexOpti
 /** Whether a removed [entry] is an unwrapped redirect ("redirect:google") rather than a tracker. */
 fun isRedirect(entry: String): Boolean = entry.startsWith(REDIRECT_PREFIX)
 
+/** Trackers only: an unwrapped redirect isn't counted (it shows in a link's details). */
+fun trackerCount(removed: List<String>): Int = removed.count { !isRedirect(it) }
+
 /**
  * Character ranges in [original] of every removed `key=value` pair (without its `?`/`&`
  * separator), sorted by start. Only the query is searched, never the path or fragment.
