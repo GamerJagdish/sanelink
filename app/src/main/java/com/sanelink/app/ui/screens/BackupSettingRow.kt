@@ -297,11 +297,8 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 index = 0,
                 count = 2,
                 polygon = MaterialShapes.Square,
-                badge = scheme.primaryContainer,
-                onBadge = scheme.onPrimaryContainer,
                 icon = R.drawable.ic_content_copy,
                 title = "Copy as text",
-                line = null,
                 onClick = {
                     showExport = false
                     scope.launch {
@@ -317,11 +314,8 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 index = 1,
                 count = 2,
                 polygon = MaterialShapes.Slanted,
-                badge = scheme.primaryContainer,
-                onBadge = scheme.onPrimaryContainer,
                 icon = R.drawable.ic_download,
                 title = "Save to file",
-                line = null,
                 onClick = {
                     showExport = false
                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -341,11 +335,8 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 index = 0,
                 count = 2,
                 polygon = MaterialShapes.Square,
-                badge = scheme.primaryContainer,
-                onBadge = scheme.onPrimaryContainer,
                 icon = R.drawable.ic_text_fields,
                 title = "Paste text",
-                line = null,
                 onClick = {
                     showImport = false
                     showPaste = true
@@ -355,11 +346,8 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 index = 1,
                 count = 2,
                 polygon = MaterialShapes.Slanted,
-                badge = scheme.primaryContainer,
-                onBadge = scheme.onPrimaryContainer,
                 icon = R.drawable.ic_upload,
                 title = "Choose file",
-                line = null,
                 onClick = {
                     showImport = false
                     openFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
@@ -389,8 +377,6 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 index = 0,
                 count = 2,
                 polygon = MaterialShapes.Square,
-                badge = scheme.primaryContainer,
-                onBadge = scheme.onPrimaryContainer,
                 icon = R.drawable.ic_add,
                 title = "Add to mine",
                 line = "Keeps your rules, adds or updates the backup's",

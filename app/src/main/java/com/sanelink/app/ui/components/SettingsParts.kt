@@ -193,13 +193,13 @@ internal fun SheetOptionRow(
     index: Int,
     count: Int,
     polygon: RoundedPolygon,
-    badge: Color,
-    onBadge: Color,
     @DrawableRes icon: Int,
     title: String,
-    line: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    line: String? = null,
+    badge: Color = MaterialTheme.colorScheme.primaryContainer,
+    onBadge: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     titleColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val interaction = remember { MutableInteractionSource() }

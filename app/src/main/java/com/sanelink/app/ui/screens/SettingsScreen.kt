@@ -1122,7 +1122,6 @@ private fun KeepGuardDialog(newLimit: Int, saved: Int, onConfirm: () -> Unit, on
             onBadge = scheme.onErrorContainer,
             icon = R.drawable.ic_delete,
             title = if (stopping) "Delete and stop saving" else "Delete older links",
-            line = null,
             titleColor = scheme.error,
             onClick = onConfirm
         )
