@@ -38,7 +38,7 @@ internal class ProviderMatcher(
                 frontendSwaps = rule.frontendSwaps,
                 swapSites = if (rule.frontendSwaps.isEmpty()) emptyList() else DomainSwapper.guessDomains(rule.urlPattern),
                 // A kept pattern rule is just dropped from the rules; only plain names are kept outright
-                keptNames = rule.keptParams.filter { kept -> kept.none { it in REGEX_META } }.map { it.lowercase() }.toSet()
+                keptNames = rule.keptParams.filter(::isPlainName).map { it.lowercase() }.toSet()
             )
         }
     }
@@ -54,8 +54,10 @@ internal fun compileOrNull(pattern: String?): Regex? {
     }
 }
 
-/** Characters that make a parameter rule a pattern rather than one plain name. */
-internal const val REGEX_META = "\\^$.|?*+()[]{}"
+/** Whether a parameter [rule] is one plain name rather than a pattern. */
+internal fun isPlainName(rule: String): Boolean = rule.none { it in REGEX_META }
+
+private const val REGEX_META = "\\^$.|?*+()[]{}"
 
 /** A parameter rule must match the whole parameter name, as in ClearURLs. */
 internal fun compileParamRule(rule: String): Regex? = compileOrNull("^(?:$rule)$")

@@ -31,7 +31,7 @@ class RuleIndex(data: ClearUrlsData) {
         ids.map { id ->
             val rule = providerRules.getValue(id)
             id to (rule.rules + rule.referralMarketing).distinct().map { source ->
-                ParamRule(source, compileParamRule(source), source.none { it in REGEX_META })
+                ParamRule(source, compileParamRule(source), isPlainName(source))
             }
         }
     }
@@ -94,12 +94,6 @@ class RuleIndex(data: ClearUrlsData) {
         }.mapTo(LinkedHashSet()) { it.id }
     }
 
-    /** True when [q] is one http(s) link or a bare host such as `instagram.com/reel/x`. */
-    fun isLink(q: String): Boolean = Companion.isLink(q)
-
-    /** Lower-case host of [q] without a leading `www.`, or "" when there is none. */
-    fun hostOf(q: String): String = Companion.hostOf(q)
-
     private fun customPattern(pattern: String): Regex? {
         customPatterns[pattern]?.let { return it }
         val compiled = compileOrNull(pattern) ?: return null
@@ -110,6 +104,7 @@ class RuleIndex(data: ClearUrlsData) {
         private const val GLOBAL_RULES = UrlSanitizer.GLOBAL_RULES
         private val WHITESPACE = Regex("\\s")
 
+        /** True when [q] is one http(s) link or a bare host such as `instagram.com/reel/x`. */
         fun isLink(q: String): Boolean {
             val t = q.trim()
             if (t.isEmpty() || WHITESPACE.containsMatchIn(t)) return false
@@ -120,6 +115,7 @@ class RuleIndex(data: ClearUrlsData) {
                 UrlSanitizer.BARE_HOST.containsMatchIn(t)
         }
 
+        /** Lower-case host of [q] without a leading `www.`, or "" when there is none. */
         fun hostOf(q: String): String {
             val link = normalize(q) ?: return ""
             val authority = link.substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }

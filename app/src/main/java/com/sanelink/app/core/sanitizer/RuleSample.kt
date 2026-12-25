@@ -2,9 +2,6 @@ package com.sanelink.app.core.sanitizer
 
 import com.sanelink.app.core.model.ProviderRule
 
-/** Characters that make a parameter rule a pattern rather than one literal name. */
-private val RegexMeta = Regex("""[\\^$.|?*+()\[\]{}]""")
-
 /**
  * A link that shows what the rule [id] does: a hand-written one for the best-known sites and
  * redirect wrappers, otherwise a link on the rule's own site carrying a few of its trackers.
@@ -20,8 +17,8 @@ internal fun ruleSampleUrl(id: String, rule: ProviderRule): String {
 
     // Only names that are literally what a link would carry; patterns can't be written out
     val names = (
-        rule.rules.filterNot { RegexMeta.containsMatchIn(it) }.take(3) +
-            rule.referralMarketing.filterNot { RegexMeta.containsMatchIn(it) }.take(1)
+        rule.rules.filter(::isPlainName).take(3) +
+            rule.referralMarketing.filter(::isPlainName).take(1)
         ).distinctBy { it.lowercase() }
     val params = names.map { "$it=abc123" } +
         if (names.none { it.equals("utm_source", ignoreCase = true) }) listOf("utm_source=share") else emptyList()

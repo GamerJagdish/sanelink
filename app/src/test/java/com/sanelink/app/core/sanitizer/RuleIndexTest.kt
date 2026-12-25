@@ -106,23 +106,23 @@ class RuleIndexTest {
 
     @Test
     fun isLinkBasics() {
-        assertTrue(index.isLink("https://example.com"))
-        assertTrue(index.isLink("  HTTP://example.com/a?b=c  "))
-        assertTrue(index.isLink("instagram.com/reel/x"))
-        assertFalse(index.isLink("utm_source"))
-        assertFalse(index.isLink("https://example.com and more"))
-        assertFalse(index.isLink(""))
+        assertTrue(RuleIndex.isLink("https://example.com"))
+        assertTrue(RuleIndex.isLink("  HTTP://example.com/a?b=c  "))
+        assertTrue(RuleIndex.isLink("instagram.com/reel/x"))
+        assertFalse(RuleIndex.isLink("utm_source"))
+        assertFalse(RuleIndex.isLink("https://example.com and more"))
+        assertFalse(RuleIndex.isLink(""))
         // No host yet (mid-typing)
-        assertFalse(index.isLink("https://"))
-        assertFalse(index.isLink("http://"))
+        assertFalse(RuleIndex.isLink("https://"))
+        assertFalse(RuleIndex.isLink("http://"))
     }
 
     @Test
     fun hostOfBasics() {
-        assertEquals("instagram.com", index.hostOf("https://WWW.Instagram.com/reel/x"))
-        assertEquals("instagram.com", index.hostOf("instagram.com/reel/x"))
-        assertEquals("example.com", index.hostOf("https://user@example.com:8080/a"))
-        assertEquals("", index.hostOf("fbclid"))
+        assertEquals("instagram.com", RuleIndex.hostOf("https://WWW.Instagram.com/reel/x"))
+        assertEquals("instagram.com", RuleIndex.hostOf("instagram.com/reel/x"))
+        assertEquals("example.com", RuleIndex.hostOf("https://user@example.com:8080/a"))
+        assertEquals("", RuleIndex.hostOf("fbclid"))
     }
 
     @Test

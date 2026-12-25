@@ -124,15 +124,11 @@ object DomainSwapper {
      * and names followed by a generic TLD group, as "name.*" (`amazon.*`). For [apply]'s sites.
      */
     fun guessDomains(urlPattern: String): List<String> {
-        val unescaped = urlPattern.replace("\\/", "/").replace("\\.", ".")
-        val literal = literalDomain.findAll(unescaped)
-            .map { it.groupValues[1].lowercase() }
-            .filter { !it.startsWith("a-z") }
-            .mapNotNull { normalizeDomain(it) }
+        val unescaped = unescape(urlPattern)
         val named = nameWithAnyTld.findAll(unescaped)
             .mapNotNull { normalizeDomain(it.groupValues[1].lowercase() + ".com")?.removeSuffix(".com") }
             .map { "$it.*" }
-        return (literal + named).distinct().toList()
+        return (literalDomains(unescaped) + named).distinct().toList()
     }
 
     /**
@@ -141,16 +137,21 @@ object DomainSwapper {
      * `^https?:\/\/(?:[a-z0-9-]+\.)*?instagram(?:\.[a-z]{2,}){1,}` → `instagram.com`.
      */
     fun guessDomain(urlPattern: String, providerId: String): String? {
-        val unescaped = urlPattern.replace("\\/", "/").replace("\\.", ".")
+        val unescaped = unescape(urlPattern)
         // A literal domain such as "youtube.com" or "youtu.be"
-        literalDomain.findAll(unescaped)
-            .map { it.groupValues[1].lowercase() }
-            .firstOrNull { candidate -> normalizeDomain(candidate) != null && !candidate.startsWith("a-z") }
-            ?.let { return normalizeDomain(it) }
+        literalDomains(unescaped).firstOrNull()?.let { return it }
         // A name followed by a generic TLD group: "instagram(?:.[a-z]{2,})"
         nameWithAnyTld.find(unescaped)
             ?.let { return normalizeDomain(it.groupValues[1].lowercase() + ".com") }
         val id = providerId.lowercase().filter { it.isLetterOrDigit() || it == '-' }
         return if (id.isNotEmpty() && id != "globalrules") normalizeDomain("$id.com") else null
     }
+
+    private fun unescape(urlPattern: String): String = urlPattern.replace("\\/", "/").replace("\\.", ".")
+
+    /** The domains an [unescape]d pattern spells out, in order. */
+    private fun literalDomains(unescaped: String): Sequence<String> = literalDomain.findAll(unescaped)
+        .map { it.groupValues[1].lowercase() }
+        .filter { !it.startsWith("a-z") }
+        .mapNotNull { normalizeDomain(it) }
 }
