@@ -1,5 +1,6 @@
 package com.sanelink.app.ui.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -144,6 +145,15 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
         when (result) {
             is BackupParseResult.Success -> pending = result.backup
             is BackupParseResult.Error -> say(result.message, R.drawable.ic_info)
+        }
+    }
+
+    /** Opens the system's file picker, which a few phones don't have. */
+    fun pickFile(open: () -> Unit) {
+        try {
+            open()
+        } catch (_: ActivityNotFoundException) {
+            say("No file picker on this phone", R.drawable.ic_info)
         }
     }
 
@@ -317,7 +327,7 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 onClick = {
                     showExport = false
                     val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                    saveFile.launch("sanelink-backup-$date.json")
+                    pickFile { saveFile.launch("sanelink-backup-$date.json") }
                 }
             )
         }
@@ -348,7 +358,7 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
                 title = "Choose file",
                 onClick = {
                     showImport = false
-                    openFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    pickFile { openFile.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 }
             )
         }
