@@ -256,8 +256,7 @@ internal fun EditorField(
     singleLine: Boolean = true,
     maxLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-    labelStyle: TextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -275,7 +274,7 @@ internal fun EditorField(
     Column(modifier) {
         BasicText(
             text = label,
-            style = labelStyle,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = { labelColor.value },
             modifier = Modifier.clearAndSetSemantics { }
         )
@@ -350,7 +349,7 @@ internal fun EditorField(
 
 /** A heading on the rule sheet, in the Rules tab's letter-head type: capped at 1.3x, wraps freely. */
 @Composable
-internal fun SectionHead(text: String, first: Boolean, gutter: Dp, modifier: Modifier = Modifier) {
+internal fun SectionHead(text: String, first: Boolean, gutter: Dp) {
     Text(
         text = text,
         style = TextStyle(
@@ -361,7 +360,7 @@ internal fun SectionHead(text: String, first: Boolean, gutter: Dp, modifier: Mod
             letterSpacing = (-0.5).sp
         ),
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(start = gutter + 8.dp, end = gutter, top = if (first) 4.dp else 24.dp, bottom = 10.dp)
             .semantics { heading() }

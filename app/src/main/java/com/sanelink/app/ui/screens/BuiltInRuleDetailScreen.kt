@@ -271,9 +271,8 @@ fun BuiltInRuleDetailScreen(
     var newParamInput by rememberSaveable { mutableStateOf("") }
 
     // Frontend swap ("open on a different site"), plain domains only
-    val defaultSwapFrom = remember(rule, providerId) {
-        DomainSwapper.guessDomain(rule.urlPattern, providerId).orEmpty()
-    }
+    val guessedDomain = remember(rule.urlPattern, providerId) { DomainSwapper.guessDomain(rule.urlPattern, providerId) }
+    val defaultSwapFrom = guessedDomain.orEmpty()
     var swapFromText by rememberSaveable(userPatch, defaultSwapFrom, prefill) {
         mutableStateOf(
             pendingPrefill?.swapFrom?.takeIf { !pendingPrefill.swapTo.isNullOrBlank() }
@@ -519,9 +518,6 @@ fun BuiltInRuleDetailScreen(
         else -> "Built-in rule"
     }
     val off = rememberOff(on)
-    val guessedDomain = remember(rule.urlPattern, providerId, everySite) {
-        if (everySite) null else DomainSwapper.guessDomain(rule.urlPattern, providerId)
-    }
 
     Scaffold(
         modifier = Modifier
@@ -715,7 +711,7 @@ fun BuiltInRuleDetailScreen(
                                 rule = rule,
                                 userPatch = userPatch,
                                 everySite = everySite,
-                                guessedDomain = guessedDomain,
+                                guessedDomain = guessedDomain.takeUnless { everySite },
                                 off = off,
                                 gutter = gutter,
                                 compact = compact

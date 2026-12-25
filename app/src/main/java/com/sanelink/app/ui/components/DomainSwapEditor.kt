@@ -103,9 +103,9 @@ fun DomainSwapEditor(
     onFromChange: (String) -> Unit,
     toText: String,
     onToChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    shape: Shape = RoundedCornerShape(24.dp)
+    containerColor: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier
 ) {
     val motionScheme = LocalMotionScheme.current
     val parsed = parseDomainSwapInput(fromText, toText)

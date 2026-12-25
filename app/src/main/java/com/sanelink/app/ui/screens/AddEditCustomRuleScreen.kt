@@ -121,6 +121,7 @@ import com.sanelink.app.core.sanitizer.DomainSwapper
 import com.sanelink.app.core.sanitizer.RegexBudget
 import com.sanelink.app.core.sanitizer.RegexStoppedException
 import com.sanelink.app.core.sanitizer.UrlSanitizer
+import com.sanelink.app.core.sanitizer.compileOrNull
 import com.sanelink.app.ui.components.EditorDetailRow
 import com.sanelink.app.ui.components.EditorField
 import com.sanelink.app.ui.components.EditorRow
@@ -129,6 +130,7 @@ import com.sanelink.app.ui.components.ExpressiveConnectedButtonGroup
 import com.sanelink.app.ui.components.ExpressiveDualActionButtonBar
 import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.FilterPill
+import com.sanelink.app.ui.components.GLOBAL_RULES_ID
 import com.sanelink.app.ui.components.KnownFrontends
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.MorphingMonogram
@@ -251,7 +253,7 @@ fun AddEditCustomRuleScreen(
     ruleToEdit: CustomRule?,
     onBack: () -> Unit,
     onSave: (CustomRule) -> Unit,
-    onPatchBuiltIn: (providerId: String, prefill: PatchPrefill) -> Unit = { _, _ -> }
+    onPatchBuiltIn: (providerId: String, prefill: PatchPrefill) -> Unit
 ) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -1746,14 +1748,9 @@ internal class ProviderPattern(val id: String, val lowerId: String, val regex: R
 /** The providers [findMatchingProvider] looks at, in order. Catch-all providers are never suggested. */
 internal fun compileProviderPatterns(clearUrlsData: ClearUrlsData): List<ProviderPattern> =
     clearUrlsData.providers.entries
-        .filterNot { (id, rule) -> id.equals("globalRules", ignoreCase = true) || rule.urlPattern == ".*" }
+        .filterNot { (id, rule) -> id == GLOBAL_RULES_ID || rule.urlPattern == ".*" }
         .map { (id, rule) ->
-            ProviderPattern(
-                id = id,
-                lowerId = id.lowercase(),
-                regex = rule.urlPattern.takeIf { it.isNotBlank() }
-                    ?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
-            )
+            ProviderPattern(id = id, lowerId = id.lowercase(), regex = compileOrNull(rule.urlPattern))
         }
 
 private val EscapedLetter = Regex("\\\\[a-z]")
