@@ -3,6 +3,7 @@ package com.sanelink.app.core.backup
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.UserPatch
 import com.sanelink.app.core.model.withDistinctIds
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -13,6 +14,8 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class SaneLinkBackup(
+    /** Must be in the file: without it any JSON object would read as an empty backup. */
+    @Required
     val format: String = FORMAT,
     val version: Int = VERSION,
     val exportedAt: Long = 0,

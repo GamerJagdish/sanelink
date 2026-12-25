@@ -34,8 +34,54 @@ class BackupCodecTest {
         assertTrue(BackupCodec.decode("https://example.com") is BackupParseResult.Error)
         assertTrue(BackupCodec.decode("""{"format":"something-else","version":1}""") is BackupParseResult.Error)
         assertTrue(BackupCodec.decode("""{"format":"sanelink-backup","version":99}""") is BackupParseResult.Error)
+        // Some other JSON, which "Replace all" would turn into an empty setup
+        assertTrue(BackupCodec.decode("{}") is BackupParseResult.Error)
+        assertTrue(BackupCodec.decode("""{"name":"demo","version":1}""") is BackupParseResult.Error)
         // Cut off while copying
         assertTrue(BackupCodec.decode(BackupCodec.encode(full).dropLast(20)) is BackupParseResult.Error)
+    }
+
+    /** What every release from 1.0.0 to 1.6.0 wrote. */
+    @Test
+    fun `reads a backup from an older SaneLink`() {
+        val text = """
+            {
+                "format": "sanelink-backup",
+                "version": 1,
+                "exportedAt": 1750000000000,
+                "customRules": [
+                    {
+                        "id": "b5c2",
+                        "name": "Reddit",
+                        "urlPattern": "^https?://reddit\\.com",
+                        "stripParameters": ["rdt"],
+                        "rewritePattern": null,
+                        "rewriteReplacement": null,
+                        "isEnabled": false,
+                        "matchDomain": "reddit.com",
+                        "swapToDomain": null,
+                        "keepBuiltInCleaning": true
+                    }
+                ],
+                "userPatches": {
+                    "instagram": {
+                        "providerId": "instagram",
+                        "isEnabled": true,
+                        "addedRules": ["abcd"],
+                        "removedRules": [],
+                        "frontendSwaps": []
+                    }
+                },
+                "disabledProviders": ["google"],
+                "settings": { "autoSanitize": false, "hapticFeedback": true, "showToast": true, "historyLimit": -1 }
+            }
+        """
+        val backup = (BackupCodec.decode(text) as BackupParseResult.Success).backup
+        assertEquals("b5c2", backup.customRules.single().id)
+        assertEquals("^https?://reddit\\.com", backup.customRules.single().urlPattern)
+        assertEquals(listOf("abcd"), backup.userPatches.getValue("instagram").addedRules)
+        assertEquals(setOf("google"), backup.disabledProviders)
+        assertEquals(-1, backup.settings.historyLimit)
     }
 
     @Test
