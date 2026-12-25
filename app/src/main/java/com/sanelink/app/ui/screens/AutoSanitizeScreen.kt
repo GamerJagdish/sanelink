@@ -35,7 +35,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,14 +70,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -106,11 +102,12 @@ import com.sanelink.app.ui.components.FilterPill
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.PressableSurface
+import com.sanelink.app.ui.components.ProtectionHeadline
 import com.sanelink.app.ui.components.ProtectionStatus
+import com.sanelink.app.ui.components.headline
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.rememberAutoMastheadColors
 import com.sanelink.app.ui.components.sheetTop
-import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.fadeThrough
@@ -714,7 +711,6 @@ private fun SetupMasthead(
     val scheme = MaterialTheme.colorScheme
     val colors = rememberAutoMastheadColors(status)
     val paused = status == ProtectionStatus.PAUSED
-    val largeText = LocalDensity.current.fontScale > 1.3f
 
     Surface(
         shape = RoundedCornerShape(36.dp),
@@ -738,31 +734,12 @@ private fun SetupMasthead(
             Spacer(Modifier.height(20.dp))
 
             // Keyed on the words, so FULL and PARTIAL (same headline) don't blink it out and back
-            val headline = when (status) {
-                ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> "Sane links on"
-                ProtectionStatus.NEEDS_SETUP -> "Almost sane"
-                ProtectionStatus.PAUSED -> "Insane links on"
-            }
             AnimatedContent(
-                targetState = headline,
+                targetState = status.headline,
                 transitionSpec = { motion.fadeThrough(reducedMotion) },
                 label = "mastheadHeadline"
             ) { text ->
-                Text(
-                    text = text,
-                    style = TextStyle(
-                        fontFamily = DisplayFont,
-                        fontWeight = FontWeight(900),
-                        lineHeight = 36.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    // Large text: a second line instead of cutting the status off
-                    maxLines = if (largeText) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
-                    color = colors.content,
-                    modifier = Modifier.semantics { heading() }
-                )
+                ProtectionHeadline(text, colors.content, Modifier.semantics { heading() })
             }
 
             AnimatedContent(

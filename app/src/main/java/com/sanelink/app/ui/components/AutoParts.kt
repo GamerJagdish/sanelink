@@ -105,11 +105,15 @@ internal enum class AutoStepState {
 
 // ---- Masthead ---------------------------------------------------------------------------------
 
-/** The masthead's colors, the same as the dashboard hero's for each status. */
+/** What the dashboard hero and the masthead are colored with for each status. */
 @Immutable
 internal class AutoMastheadColors(val container: Color, val content: Color, val shape: Color, val face: Color)
 
-/** [ProtectionHero]'s colors for [status], eased with the color effects spring. */
+/**
+ * The colors for [status], eased with the color effects spring. Filled primary while it works;
+ * inverse surface when it needs a step (it isn't an error, and tertiary is the color of the
+ * dashboard's trackers tile, right below the hero); quiet when paused.
+ */
 @Composable
 internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadColors {
     val motion = LocalMotionScheme.current
@@ -153,13 +157,13 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
     return AutoMastheadColors(container, content, shape, face)
 }
 
-/** [ProtectionHero]'s shape for [status]: calm cookie, nine-sided cookie, sunny, boom. */
+/** One shape per status, from the M3 Expressive shape library. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun autoStatusPolygon(status: ProtectionStatus): RoundedPolygon = when (status) {
-    ProtectionStatus.FULL -> MaterialShapes.Cookie12Sided
+    ProtectionStatus.FULL -> MaterialShapes.Cookie12Sided   // calm, scalloped
     ProtectionStatus.PARTIAL -> MaterialShapes.Cookie9Sided
-    ProtectionStatus.NEEDS_SETUP -> MaterialShapes.Sunny
-    ProtectionStatus.PAUSED -> MaterialShapes.Boom
+    ProtectionStatus.NEEDS_SETUP -> MaterialShapes.Sunny     // asks for attention
+    ProtectionStatus.PAUSED -> MaterialShapes.Boom           // chaos: insane links
 }
 
 /** The hero's status shape and face at any size; morphs (with a turn) when the status changes. */

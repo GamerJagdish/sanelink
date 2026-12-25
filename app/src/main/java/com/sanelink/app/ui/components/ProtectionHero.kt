@@ -2,10 +2,8 @@ package com.sanelink.app.ui.components
 
 import com.sanelink.app.edition.Edition
 import com.sanelink.app.ui.theme.DisplayFont
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -18,26 +16,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,8 +37,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import com.sanelink.app.ui.theme.rememberExitingValue
-import androidx.graphics.shapes.RoundedPolygon
-import com.sanelink.app.R
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
@@ -68,18 +58,33 @@ enum class ProtectionStatus {
     PAUSED
 }
 
+/** The status in a few words, the same on the dashboard and the setup page. */
+internal val ProtectionStatus.headline: String
+    get() = when (this) {
+        ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> "Sane links on"
+        ProtectionStatus.NEEDS_SETUP -> "Almost sane"
+        ProtectionStatus.PAUSED -> "Insane links on"
+    }
 
-/** One shape per status, from the M3 Expressive shape library. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun shapeFor(status: ProtectionStatus): RoundedPolygon = when (status) {
-    ProtectionStatus.FULL -> MaterialShapes.Cookie12Sided   // calm, scalloped
-    ProtectionStatus.PARTIAL -> MaterialShapes.Cookie9Sided
-    ProtectionStatus.NEEDS_SETUP -> MaterialShapes.Sunny     // asks for attention
-    ProtectionStatus.PAUSED -> MaterialShapes.Boom           // chaos: insane links
+/** A [headline] as the hero and the setup page's masthead set it. */
+@Composable
+internal fun ProtectionHeadline(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = TextStyle(
+            fontFamily = DisplayFont,
+            fontWeight = FontWeight(900),
+            lineHeight = 36.sp,
+            letterSpacing = (-0.5).sp
+        ),
+        // Large text: a second line instead of cutting the status off
+        maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
+        color = color,
+        modifier = modifier
+    )
 }
-
-/** How far the shape turns on each change, so the morph reads as one physical motion. */
-private const val ShapeTurnDegrees = 60f
 
 /**
  * Dashboard hero: the one bold block on the screen (M3 Expressive "hero moment").
@@ -100,46 +105,7 @@ fun ProtectionHero(
     val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val isOn = status != ProtectionStatus.PAUSED
-    val largeText = LocalDensity.current.fontScale > 1.3f
-
-    // Filled primary while it works; inverse surface when it needs a step (it isn't an error,
-    // and tertiary is the trackers tile's color right below); quiet when paused
-    val containerColor by animateColorAsState(
-        when (status) {
-            ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.primary
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseSurface
-            ProtectionStatus.PAUSED -> scheme.surfaceContainerHigh
-        },
-        motion.defaultColorEffects,
-        label = "heroContainer"
-    )
-    val contentColor by animateColorAsState(
-        when (status) {
-            ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.onPrimary
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseOnSurface
-            ProtectionStatus.PAUSED -> scheme.onSurface
-        },
-        motion.defaultColorEffects,
-        label = "heroContent"
-    )
-    val shapeColor by animateColorAsState(
-        when (status) {
-            ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.primaryContainer
-            ProtectionStatus.NEEDS_SETUP -> scheme.inversePrimary
-            ProtectionStatus.PAUSED -> scheme.secondaryContainer
-        },
-        motion.defaultColorEffects,
-        label = "heroShape"
-    )
-    val faceColor by animateColorAsState(
-        when (status) {
-            ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.onPrimaryContainer
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseSurface
-            ProtectionStatus.PAUSED -> scheme.onSecondaryContainer
-        },
-        motion.defaultColorEffects,
-        label = "heroFace"
-    )
+    val colors = rememberAutoMastheadColors(status)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -150,15 +116,15 @@ fun ProtectionHero(
         onClick = { onToggle(!isOn) },
         interactionSource = interactionSource,
         shape = RoundedCornerShape(corner),
-        color = containerColor,
-        contentColor = contentColor,
+        color = colors.container,
+        contentColor = colors.content,
         border = if (status == ProtectionStatus.PAUSED) {
             BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f))
         } else null,
         modifier = modifier
             .fillMaxWidth()
             // Setup grows out of the hero (container transform)
-            .pageOrigin(PageOriginKeys.HOME_AUTO_SANITIZE, cornerRadius = 36.dp, color = containerColor)
+            .pageOrigin(PageOriginKeys.HOME_AUTO_SANITIZE, cornerRadius = 36.dp, color = colors.container)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
@@ -166,17 +132,12 @@ fun ProtectionHero(
     ) {
         Column(modifier = Modifier.padding(start = 22.dp, end = 18.dp, top = 22.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                StatusShape(
-                    status = status,
-                    shapeColor = shapeColor,
-                    faceColor = faceColor,
-                    reducedMotion = reducedMotion
-                )
+                AutoStatusShape(status = status, shapeColor = colors.shape, faceColor = colors.face)
                 Spacer(Modifier.weight(1f))
                 ExpressiveSwitch(
                     checked = isOn,
                     onCheckedChange = onToggle,
-                    filledContainer = if (status != ProtectionStatus.PAUSED) containerColor to contentColor else null
+                    filledContainer = if (status != ProtectionStatus.PAUSED) colors.container to colors.content else null
                 )
             }
 
@@ -188,24 +149,7 @@ fun ProtectionHero(
                 label = "heroCopy"
             ) { s ->
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = when (s) {
-                            ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> "Sane links on"
-                            ProtectionStatus.NEEDS_SETUP -> "Almost sane"
-                            ProtectionStatus.PAUSED -> "Insane links on"
-                        },
-                        style = TextStyle(
-                            fontFamily = DisplayFont,
-                            fontWeight = FontWeight(900),
-                            lineHeight = 36.sp,
-                            letterSpacing = (-0.5).sp
-                        ),
-                        // Large text: a second line instead of cutting the status off
-                        maxLines = if (largeText) 2 else 1,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
-                        color = contentColor
-                    )
+                    ProtectionHeadline(s.headline, colors.content)
                     Text(
                         text = when (s) {
                             ProtectionStatus.FULL -> "Every link you copy gets cleaned."
@@ -216,7 +160,7 @@ fun ProtectionHero(
                             ProtectionStatus.PAUSED -> "Good luck with your insane links ig"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.82f)
+                        color = colors.content.copy(alpha = 0.82f)
                     )
                 }
             }
@@ -232,8 +176,8 @@ fun ProtectionHero(
                 Button(
                     onClick = onOpenSetup,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = contentColor,
-                        contentColor = containerColor
+                        containerColor = colors.content,
+                        contentColor = colors.container
                     ),
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
@@ -243,38 +187,6 @@ fun ProtectionHero(
                     )
                 }
             }
-        }
-    }
-}
-
-/** The status shape with the status face on top; morphs (with a turn) when the status changes. */
-@Composable
-private fun StatusShape(
-    status: ProtectionStatus,
-    shapeColor: Color,
-    faceColor: Color,
-    reducedMotion: Boolean
-) {
-    val motion = LocalMotionScheme.current
-    MorphingShape(
-        shape = shapeFor(status),
-        color = shapeColor,
-        modifier = Modifier.size(80.dp),
-        turnDegrees = ShapeTurnDegrees
-    ) {
-        AnimatedContent(
-            targetState = status == ProtectionStatus.PAUSED,
-            transitionSpec = { motion.fadeThrough(reducedMotion) },
-            label = "heroFace"
-        ) { paused ->
-            Icon(
-                painter = painterResource(
-                    if (paused) R.drawable.ic_sentiment_extremely_dissatisfied else R.drawable.ic_sentiment_calm
-                ),
-                contentDescription = null,
-                tint = faceColor,
-                modifier = Modifier.size(40.dp)
-            )
         }
     }
 }
