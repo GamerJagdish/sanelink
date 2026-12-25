@@ -76,6 +76,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.sanelink.app.R
 import com.sanelink.app.core.model.ClearUrlsData
 import com.sanelink.app.core.model.CustomRule
+import com.sanelink.app.core.sanitizer.UrlSanitizer
 import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
@@ -85,7 +86,7 @@ import com.sanelink.app.util.providerMonogramKey
 import kotlin.math.min
 
 /** The ClearURLs catch-all provider: shown as "Every site", never under a letter. */
-const val GLOBAL_RULES_ID = "globalRules"
+const val GLOBAL_RULES_ID = UrlSanitizer.GLOBAL_RULES
 
 enum class PatchState { NONE, BUNDLED, USER }
 
@@ -577,7 +578,7 @@ fun CustomRuleRow(
                 onCheckedChange = { onToggle(rule.id, it) },
                 modifier = Modifier.semantics { contentDescription = rule.name }
             )
-            // Quiet on purpose: deleting asks first, and only that dialog uses the error color
+            // Quiet on purpose: deleting can be undone from the dock, so it needs no error color
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 PressableSurface(
                     onClick = { onAskDelete(rule) },
