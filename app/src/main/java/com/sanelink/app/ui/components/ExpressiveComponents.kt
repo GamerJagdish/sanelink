@@ -54,17 +54,14 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -74,11 +71,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -419,32 +414,14 @@ fun ExpressiveSearchBar(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-
-    // Not keyed on query: re-creating it on every keystroke moved the cursor to the end.
-    var textFieldValue by remember {
-        mutableStateOf(TextFieldValue(text = query, selection = TextRange(query.length)))
-    }
-    // Only sync values this field did not report itself (e.g. the clear button); the parent's
-    // query can lag behind fast typing and must not overwrite newer input.
-    var lastReportedText by remember { mutableStateOf(query) }
-
-    LaunchedEffect(query) {
-        if (query != lastReportedText) {
-            lastReportedText = query
-            textFieldValue = TextFieldValue(text = query, selection = TextRange(query.length))
-        }
-    }
+    val field = rememberSyncedTextField(query)
 
     TextField(
-        value = textFieldValue,
+        value = field.value,
         onValueChange = { typed ->
             // The query is saved with the screen, which a huge paste would crash
             val newValue = if (typed.text.length > MAX_LINK_INPUT) typed.copy(text = typed.text.take(MAX_LINK_INPUT)) else typed
-            textFieldValue = newValue
-            if (newValue.text != lastReportedText) {
-                lastReportedText = newValue.text
-                onQueryChange(newValue.text)
-            }
+            field.onValueChange(newValue, onQueryChange)
         },
         placeholder = {
             Text(
@@ -508,17 +485,7 @@ fun ExpressiveSearchBar(
             .fillMaxWidth()
             // Grows with large text instead of cutting the placeholder off
             .heightIn(min = 56.dp)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    keyboardController?.show()
-                }
-            }
-            .onFocusChanged { focusState ->
-                if (focusState.isFocused) {
-                    keyboardController?.show()
-                }
-            }
+            .showKeyboardOnTouch()
     )
 }
 

@@ -7,8 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,18 +34,11 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,10 +46,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -86,12 +75,6 @@ private sealed interface TestState {
 }
 
 private val LinkPattern = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
-
-/**
- * The longest text a link field takes: room for any link and the message around it, and small
- * enough to be saved with the screen (a much longer one crashes the app as it's left).
- */
-internal const val MAX_LINK_INPUT = 10_000
 
 /** Chips shown before the rest collapse into "+N". */
 private const val MaxChips = 8
@@ -320,34 +303,12 @@ private fun TesterStamp(state: TestState) {
 private fun LinkField(inputText: String, onInputChanged: (String) -> Unit, onTooLong: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    // Not keyed on inputText: re-creating it on every keystroke moved the cursor to the end.
-    var textFieldValue by remember {
-        mutableStateOf(TextFieldValue(text = inputText, selection = TextRange(inputText.length)))
-    }
-    // Last text this field reported. inputText can lag a keystroke or two behind while
-    // typing fast; only values we did not send (Paste Link, clear) are external changes.
-    var lastReportedText by remember { mutableStateOf(inputText) }
-
-    LaunchedEffect(inputText) {
-        if (inputText != lastReportedText) {
-            lastReportedText = inputText
-            textFieldValue = TextFieldValue(text = inputText, selection = TextRange(inputText.length))
-        }
-    }
+    val field = rememberSyncedTextField(inputText)
 
     OutlinedTextField(
-        value = textFieldValue,
+        value = field.value,
         onValueChange = { newValue ->
-            if (newValue.text.length > MAX_LINK_INPUT) {
-                onTooLong()
-            } else {
-                textFieldValue = newValue
-                if (newValue.text != lastReportedText) {
-                    lastReportedText = newValue.text
-                    onInputChanged(newValue.text)
-                }
-            }
+            if (newValue.text.length > MAX_LINK_INPUT) onTooLong() else field.onValueChange(newValue, onInputChanged)
         },
         placeholder = {
             Text(
@@ -380,17 +341,7 @@ private fun LinkField(inputText: String, onInputChanged: (String) -> Unit, onToo
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    keyboardController?.show()
-                }
-            }
-            .onFocusChanged { focusState ->
-                if (focusState.isFocused) {
-                    keyboardController?.show()
-                }
-            },
+            .showKeyboardOnTouch(),
         shape = RoundedCornerShape(28.dp),
         maxLines = 3,
         colors = OutlinedTextFieldDefaults.colors(
