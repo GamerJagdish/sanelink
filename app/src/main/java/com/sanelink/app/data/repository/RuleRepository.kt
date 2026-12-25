@@ -77,6 +77,12 @@ class RuleRepository(
                 preferences.disabledProviderIds
             ) { customs, patches, disabled -> Triple(customs, patches, disabled) }
                 .collect { (customs, patches, disabled) ->
+                    if (ready.value && patches == _userPatches.value && disabled == _disabledProviderIds.value) {
+                        // Only custom rules changed: the built-in ones stay as merged and compiled
+                        _customRules.value = customs
+                        _sanitizer.value = _sanitizer.value.withCustomRules(customs)
+                        return@collect
+                    }
                     val merged = mergeRules(base, bundled, patches)
                     // Publish UI state first, then the sanitizer built from the same snapshot.
                     _customRules.value = customs
