@@ -11,9 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -108,10 +106,8 @@ import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.FilterPill
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.ListSheetLead
-import com.sanelink.app.ui.components.MorphingShape
 import com.sanelink.app.ui.components.PressableSurface
 import com.sanelink.app.ui.components.ProtectionStatus
-import com.sanelink.app.ui.components.autoStatusPolygon
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.rememberAutoMastheadColors
 import com.sanelink.app.ui.components.sheetTop

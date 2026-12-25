@@ -138,7 +138,6 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.sanelink.app.R
 import com.sanelink.app.service.SaneLinkTileService
-import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.DomainMonogram
 import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.ExpressiveTactileButton
