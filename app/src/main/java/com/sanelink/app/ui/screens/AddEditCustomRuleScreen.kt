@@ -5,8 +5,6 @@ import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.cappedSp
 import com.sanelink.app.ui.components.rememberCompact
 import com.sanelink.app.ui.components.rememberPageGutter
-import com.sanelink.app.ui.components.topScrollFade
-import com.sanelink.app.ui.components.bringIntoViewClearOf
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -20,7 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -35,15 +32,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.overscroll
-import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -52,8 +46,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,7 +61,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -95,7 +86,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -148,8 +138,8 @@ import com.sanelink.app.ui.components.RuleTestAfterWell
 import com.sanelink.app.ui.components.RuleTestBeforeWell
 import com.sanelink.app.ui.components.RuleTestUnchangedWell
 import com.sanelink.app.ui.components.SectionHead
+import com.sanelink.app.ui.components.SheetPageColumn
 import com.sanelink.app.ui.components.StringStateListSaver
-import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.parseDomainSwapInput
 import com.sanelink.app.ui.components.rememberSettledKey
 import com.sanelink.app.ui.components.trackerNames
@@ -266,7 +256,6 @@ fun AddEditCustomRuleScreen(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
     val gutter = rememberPageGutter()
     val compact = rememberCompact()
     val repository = SaneLinkApp.instance.repository
@@ -604,277 +593,251 @@ fun AddEditCustomRuleScreen(
         }
     ) { innerPadding ->
         val scroll = rememberScrollState()
-        val overscroll = rememberOverscrollEffect()
         // Where the sheet starts, in the scrolled content; read only while drawing
         var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
-        // Bringing a focused field into view keeps it clear of the bar the sheet runs under;
-        // the content inside keeps the usual behavior for its own scrollers (text fields, presets)
-        val defaultBringIntoView = LocalBringIntoViewSpec.current
-        // A little air above the bar too, so the field doesn't sit flush against it
-        val barPx = with(density) { (innerPadding.calculateBottomPadding() + 12.dp).toPx() }
-        // And below the faded gap under the header
-        val gapPx = with(density) { HeaderGap.toPx() }
-        val clearOfBar = remember(defaultBringIntoView, barPx, gapPx) { bringIntoViewClearOf(defaultBringIntoView, barPx, gapPx) }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides clearOfBar) {
-            Column(
+        SheetPageColumn(innerPadding, headerGap = HeaderGap, scroll = scroll, sheetTop = { sheetTop }) {
+            ExpressiveConnectedButtonGroup(
+                options = listOf("Simple", "Regex"),
+                selectedIndex = mode,
+                onSelect = { selected ->
+                    if (selected != mode) {
+                        click()
+                        show(if (selected == MODE_ADVANCED) fields.toRegex() else fields.toSimple())
+                    }
+                    focusManager.clearFocus()
+                },
                 modifier = Modifier
-                    .fillMaxSize()
-                    // Only the top: the sheet runs on under the bar, so its rounded corners show the sheet
-                    .padding(top = innerPadding.calculateTopPadding())
-                    // The stretch moves the painted sheet with the content, so its curve never steps
-                    .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
-                    // The gap under the header: empty at rest, where content scrolling up fades out
-                    .topScrollFade(scheme.background, height = HeaderGap)
-                    // Painted in viewport space (before the scroll), so it always reaches the bar
-                    .listSheet(top = { sheetTop.takeUnless { it.isNaN() }?.minus(scroll.value) }, color = scheme.surfaceContainerHigh)
-                    .verticalScroll(scroll, overscrollEffect = overscroll?.withoutVisualEffect())
-                    .imeNestedScroll()
+                    .fillMaxWidth()
+                    .padding(horizontal = gutter)
+                    .padding(top = HeaderGap)
+            )
+
+            // Presets: only when creating a rule. Picked while the form still equals it.
+            if (!isEditing) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                ) {
+                    items(rulePresets, key = { it.label }) { preset ->
+                        val matches = mode == MODE_SIMPLE &&
+                            website == preset.website &&
+                            swapTo == preset.swapTo &&
+                            liveParams.map { it.lowercase() }.toSet() == preset.params.map { it.lowercase() }.toSet()
+                        FilterPill(
+                            label = preset.label,
+                            count = null,
+                            selected = matches,
+                            onClick = {
+                                show(fields.toSimple().copy(name = preset.name, website = preset.website, swapTo = preset.swapTo))
+                                params.clear()
+                                chipMotions.clear()
+                                preset.params.forEachIndexed { i, p -> chipMotions[p.lowercase()] = enteringChip(25 * i) }
+                                params.addAll(preset.params)
+                                keepBuiltIn = true
+                                dismissedConflictProvider = null
+                                click()
+                            },
+                            spoken = "Start from ${preset.name}",
+                            monogram = preset.website
+                        )
+                    }
+                }
+            }
+
+            RuleCard(
+                name = fields.currentName,
+                onNameChange = { name = it.replace("\n", "") },
+                namePlaceholder = when {
+                    mode == MODE_ADVANCED -> "Name this rule"
+                    else -> autoName?.replace(".", ".​") ?: "New rule"
+                },
+                // The automatic name is only a placeholder, which TalkBack doesn't read
+                nameSpoken = "Rule name" + autoName?.takeIf { name.isEmpty() && mode == MODE_SIMPLE }?.let { ", $it" }.orEmpty(),
+                nameFocused = focus == EditorFocus.NAME,
+                nameRequester = requesters.getValue(EditorFocus.NAME),
+                onNameFocus = onFocus(EditorFocus.NAME),
+                onNameDone = { focusManager.clearFocus() },
+                mode = mode,
+                website = website,
+                onWebsiteChange = { website = it.trim() },
+                websiteError = if (website.isNotBlank() && domain == null) "Enter a website like reddit.com" else null,
+                urlPattern = regexFields?.urlPattern.orEmpty(),
+                onUrlPatternChange = { urlPattern = it.replace("\n", "") },
+                urlPatternError = urlPatternError,
+                focus = focus,
+                requesters = requesters,
+                onFocus = { onFocus(it) },
+                onSiteTap = focusOn(if (mode == MODE_SIMPLE) EditorFocus.SITE else EditorFocus.PATTERN),
+                badge = heroSettled,
+                badgePop = { heroPop.value },
+                hint = saveHint,
+                compact = compact,
+                modifier = Modifier
+                    .padding(horizontal = gutter)
+                    .padding(top = 16.dp)
+            )
+
+            // A built-in rule already covers this site: offer to patch it instead
+            // (keeps showing the last match while it collapses)
+            val shownMatch = rememberExitingValue(matchingProvider)
+            AnimatedVisibility(
+                visible = matchingProvider != null,
+                enter = motion.expandIn(reducedMotion),
+                exit = motion.collapseOut(reducedMotion)
             ) {
-                CompositionLocalProvider(LocalBringIntoViewSpec provides defaultBringIntoView) {
-                    ExpressiveConnectedButtonGroup(
-                        options = listOf("Simple", "Regex"),
-                        selectedIndex = mode,
-                        onSelect = { selected ->
-                            if (selected != mode) {
-                                click()
-                                show(if (selected == MODE_ADVANCED) fields.toRegex() else fields.toSimple())
-                            }
-                            focusManager.clearFocus()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = gutter)
-                            .padding(top = HeaderGap)
-                    )
-
-                    // Presets: only when creating a rule. Picked while the form still equals it.
-                    if (!isEditing) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = gutter),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp)
-                        ) {
-                            items(rulePresets, key = { it.label }) { preset ->
-                                val matches = mode == MODE_SIMPLE &&
-                                    website == preset.website &&
-                                    swapTo == preset.swapTo &&
-                                    liveParams.map { it.lowercase() }.toSet() == preset.params.map { it.lowercase() }.toSet()
-                                FilterPill(
-                                    label = preset.label,
-                                    count = null,
-                                    selected = matches,
-                                    onClick = {
-                                        show(fields.toSimple().copy(name = preset.name, website = preset.website, swapTo = preset.swapTo))
-                                        params.clear()
-                                        chipMotions.clear()
-                                        preset.params.forEachIndexed { i, p -> chipMotions[p.lowercase()] = enteringChip(25 * i) }
-                                        params.addAll(preset.params)
-                                        keepBuiltIn = true
-                                        dismissedConflictProvider = null
-                                        click()
-                                    },
-                                    spoken = "Start from ${preset.name}",
-                                    monogram = preset.website
-                                )
-                            }
-                        }
-                    }
-
-                    RuleCard(
-                        name = fields.currentName,
-                        onNameChange = { name = it.replace("\n", "") },
-                        namePlaceholder = when {
-                            mode == MODE_ADVANCED -> "Name this rule"
-                            else -> autoName?.replace(".", ".​") ?: "New rule"
-                        },
-                        // The automatic name is only a placeholder, which TalkBack doesn't read
-                        nameSpoken = "Rule name" + autoName?.takeIf { name.isEmpty() && mode == MODE_SIMPLE }?.let { ", $it" }.orEmpty(),
-                        nameFocused = focus == EditorFocus.NAME,
-                        nameRequester = requesters.getValue(EditorFocus.NAME),
-                        onNameFocus = onFocus(EditorFocus.NAME),
-                        onNameDone = { focusManager.clearFocus() },
-                        mode = mode,
-                        website = website,
-                        onWebsiteChange = { website = it.trim() },
-                        websiteError = if (website.isNotBlank() && domain == null) "Enter a website like reddit.com" else null,
-                        urlPattern = regexFields?.urlPattern.orEmpty(),
-                        onUrlPatternChange = { urlPattern = it.replace("\n", "") },
-                        urlPatternError = urlPatternError,
-                        focus = focus,
-                        requesters = requesters,
-                        onFocus = { onFocus(it) },
-                        onSiteTap = focusOn(if (mode == MODE_SIMPLE) EditorFocus.SITE else EditorFocus.PATTERN),
-                        badge = heroSettled,
-                        badgePop = { heroPop.value },
-                        hint = saveHint,
-                        compact = compact,
-                        modifier = Modifier
-                            .padding(horizontal = gutter)
-                            .padding(top = 16.dp)
-                    )
-
-                    // A built-in rule already covers this site: offer to patch it instead
-                    // (keeps showing the last match while it collapses)
-                    val shownMatch = rememberExitingValue(matchingProvider)
-                    AnimatedVisibility(
-                        visible = matchingProvider != null,
-                        enter = motion.expandIn(reducedMotion),
-                        exit = motion.collapseOut(reducedMotion)
-                    ) {
-                        shownMatch?.let { matchedId ->
-                            BuiltInMatchCard(
-                                providerName = formatProviderName(matchedId),
-                                onPatch = {
-                                    if (fields.hasOwnRegex) {
-                                        patchAfterDiscard = matchedId
-                                        showDiscard = true
-                                    } else {
-                                        patchBuiltIn(matchedId)
-                                    }
-                                },
-                                onKeep = { dismissedConflictProvider = matchedId },
-                                modifier = Modifier
-                                    .padding(horizontal = gutter)
-                                    .padding(top = 12.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(
-                        Modifier
-                            .height(20.dp)
-                            .onPlaced { sheetTop = it.positionInParent().y + it.size.height }
-                    )
-                    Spacer(Modifier.height(ListSheetLead))
-
-                    // Trackers
-                    SectionHead("Trackers", first = true, gutter = gutter)
-                    TrackersGroup(
-                        input = trackerInput,
-                        onInputChange = { trackerInput = it },
-                        onCommit = {
-                            if (trackerInput.isNotBlank()) {
-                                addTrackers(trackerInput)
-                                trackerInput = ""
-                                click()
-                            }
-                        },
-                        params = params,
-                        chipsShown = liveParams.isNotEmpty(),
-                        chipFor = { chipFor(it) },
-                        onRemove = { param ->
-                            chipFor(param).visible.targetState = false
-                            click()
-                        },
-                        focused = focus == EditorFocus.TRACKER,
-                        requester = requesters.getValue(EditorFocus.TRACKER),
-                        onFocus = onFocus(EditorFocus.TRACKER),
-                        onTap = focusOn(EditorFocus.TRACKER),
-                        compact = compact,
-                        modifier = Modifier.padding(horizontal = gutter)
-                    )
-
-                    // Open on (simple) or Rewrite (regex): swaps with the mode, the sheet itself never moves
-                    AnimatedContent(
-                        targetState = mode,
-                        transitionSpec = { motion.fadeThrough(reducedMotion) },
-                        label = "openOnOrRewrite"
-                    ) { currentMode ->
-                        Column(Modifier.fillMaxWidth()) {
-                            if (currentMode == MODE_SIMPLE) {
-                                SectionHead("Open on", first = false, gutter = gutter)
-                                val frontends = domain?.let { KnownFrontends[it] }.orEmpty()
-                                OpenOnGroup(
-                                    value = swapTo,
-                                    onValueChange = { swapTo = it.trim() },
-                                    target = swapInput.to,
-                                    error = when {
-                                        swapTo.isBlank() -> null
-                                        swapInput.to == null -> "Enter a website like fixupx.com"
-                                        swapInput.to == swapInput.from -> "Pick a different website"
-                                        else -> null
-                                    },
-                                    frontends = frontends,
-                                    onPick = { frontend ->
-                                        swapTo = if (swapInput.to == frontend) "" else frontend
-                                        click()
-                                    },
-                                    onDone = { focusManager.clearFocus() },
-                                    focused = focus == EditorFocus.TARGET,
-                                    requester = requesters.getValue(EditorFocus.TARGET),
-                                    onFocus = onFocus(EditorFocus.TARGET),
-                                    onTap = focusOn(EditorFocus.TARGET),
-                                    compact = compact,
-                                    modifier = Modifier.padding(horizontal = gutter)
-                                )
+                shownMatch?.let { matchedId ->
+                    BuiltInMatchCard(
+                        providerName = formatProviderName(matchedId),
+                        onPatch = {
+                            if (fields.hasOwnRegex) {
+                                patchAfterDiscard = matchedId
+                                showDiscard = true
                             } else {
-                                SectionHead("Rewrite", first = false, gutter = gutter)
-                                RewriteGroup(
-                                    find = regexFields?.rewritePattern.orEmpty(),
-                                    onFindChange = { rewritePattern = it.replace("\n", "") },
-                                    replace = regexFields?.rewriteReplacement.orEmpty(),
-                                    onReplaceChange = { rewriteReplacement = it.replace("\n", "") },
-                                    findError = if (rewritePattern.isNotBlank()) rewriteError else null,
-                                    replaceError = if (rewritePattern.isBlank()) rewriteError else null,
-                                    onDone = { focusManager.clearFocus() },
-                                    focus = focus,
-                                    requesters = requesters,
-                                    onFocus = { onFocus(it) },
-                                    compact = compact,
-                                    modifier = Modifier.padding(horizontal = gutter)
-                                )
+                                patchBuiltIn(matchedId)
                             }
-                        }
-                    }
-
-                    KeepBuiltInRow(
-                        on = keepBuiltIn,
-                        compact = compact,
-                        onToggle = {
-                            keepBuiltIn = !keepBuiltIn
-                            click()
                         },
+                        onKeep = { dismissedConflictProvider = matchedId },
                         modifier = Modifier
                             .padding(horizontal = gutter)
                             .padding(top = 12.dp)
                     )
-
-                    // Try it: the real engine on a pasted link, local only
-                    SectionHead("Try it", first = false, gutter = gutter)
-                    TryItGroup(
-                        link = testLink,
-                        onLinkChange = { testLink = it },
-                        placeholder = if (mode == MODE_SIMPLE && domain != null) "Paste a $domain link" else "Paste a link",
-                        preview = preview,
-                        onPaste = {
-                            val text = context.clipboardText()
-                            if (text.isBlank()) {
-                                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                            } else {
-                                testLink = text.trim()
-                                click()
-                            }
-                        },
-                        onClear = { testLink = "" },
-                        onAddTracker = { param ->
-                            addTrackers(param)
-                            click()
-                        },
-                        onDone = { focusManager.clearFocus() },
-                        focused = focus == EditorFocus.TEST,
-                        requester = requesters.getValue(EditorFocus.TEST),
-                        onFocus = onFocus(EditorFocus.TEST),
-                        onTap = focusOn(EditorFocus.TEST),
-                        compact = compact,
-                        modifier = Modifier.padding(horizontal = gutter)
-                    )
-
-                    // Scrolls the last row clear of the bar it now runs under
-                    Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
                 }
             }
+
+            Spacer(
+                Modifier
+                    .height(20.dp)
+                    .onPlaced { sheetTop = it.positionInParent().y + it.size.height }
+            )
+            Spacer(Modifier.height(ListSheetLead))
+
+            // Trackers
+            SectionHead("Trackers", first = true, gutter = gutter)
+            TrackersGroup(
+                input = trackerInput,
+                onInputChange = { trackerInput = it },
+                onCommit = {
+                    if (trackerInput.isNotBlank()) {
+                        addTrackers(trackerInput)
+                        trackerInput = ""
+                        click()
+                    }
+                },
+                params = params,
+                chipsShown = liveParams.isNotEmpty(),
+                chipFor = { chipFor(it) },
+                onRemove = { param ->
+                    chipFor(param).visible.targetState = false
+                    click()
+                },
+                focused = focus == EditorFocus.TRACKER,
+                requester = requesters.getValue(EditorFocus.TRACKER),
+                onFocus = onFocus(EditorFocus.TRACKER),
+                onTap = focusOn(EditorFocus.TRACKER),
+                compact = compact,
+                modifier = Modifier.padding(horizontal = gutter)
+            )
+
+            // Open on (simple) or Rewrite (regex): swaps with the mode, the sheet itself never moves
+            AnimatedContent(
+                targetState = mode,
+                transitionSpec = { motion.fadeThrough(reducedMotion) },
+                label = "openOnOrRewrite"
+            ) { currentMode ->
+                Column(Modifier.fillMaxWidth()) {
+                    if (currentMode == MODE_SIMPLE) {
+                        SectionHead("Open on", first = false, gutter = gutter)
+                        val frontends = domain?.let { KnownFrontends[it] }.orEmpty()
+                        OpenOnGroup(
+                            value = swapTo,
+                            onValueChange = { swapTo = it.trim() },
+                            target = swapInput.to,
+                            error = when {
+                                swapTo.isBlank() -> null
+                                swapInput.to == null -> "Enter a website like fixupx.com"
+                                swapInput.to == swapInput.from -> "Pick a different website"
+                                else -> null
+                            },
+                            frontends = frontends,
+                            onPick = { frontend ->
+                                swapTo = if (swapInput.to == frontend) "" else frontend
+                                click()
+                            },
+                            onDone = { focusManager.clearFocus() },
+                            focused = focus == EditorFocus.TARGET,
+                            requester = requesters.getValue(EditorFocus.TARGET),
+                            onFocus = onFocus(EditorFocus.TARGET),
+                            onTap = focusOn(EditorFocus.TARGET),
+                            compact = compact,
+                            modifier = Modifier.padding(horizontal = gutter)
+                        )
+                    } else {
+                        SectionHead("Rewrite", first = false, gutter = gutter)
+                        RewriteGroup(
+                            find = regexFields?.rewritePattern.orEmpty(),
+                            onFindChange = { rewritePattern = it.replace("\n", "") },
+                            replace = regexFields?.rewriteReplacement.orEmpty(),
+                            onReplaceChange = { rewriteReplacement = it.replace("\n", "") },
+                            findError = if (rewritePattern.isNotBlank()) rewriteError else null,
+                            replaceError = if (rewritePattern.isBlank()) rewriteError else null,
+                            onDone = { focusManager.clearFocus() },
+                            focus = focus,
+                            requesters = requesters,
+                            onFocus = { onFocus(it) },
+                            compact = compact,
+                            modifier = Modifier.padding(horizontal = gutter)
+                        )
+                    }
+                }
+            }
+
+            KeepBuiltInRow(
+                on = keepBuiltIn,
+                compact = compact,
+                onToggle = {
+                    keepBuiltIn = !keepBuiltIn
+                    click()
+                },
+                modifier = Modifier
+                    .padding(horizontal = gutter)
+                    .padding(top = 12.dp)
+            )
+
+            // Try it: the real engine on a pasted link, local only
+            SectionHead("Try it", first = false, gutter = gutter)
+            TryItGroup(
+                link = testLink,
+                onLinkChange = { testLink = it },
+                placeholder = if (mode == MODE_SIMPLE && domain != null) "Paste a $domain link" else "Paste a link",
+                preview = preview,
+                onPaste = {
+                    val text = context.clipboardText()
+                    if (text.isBlank()) {
+                        Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                    } else {
+                        testLink = text.trim()
+                        click()
+                    }
+                },
+                onClear = { testLink = "" },
+                onAddTracker = { param ->
+                    addTrackers(param)
+                    click()
+                },
+                onDone = { focusManager.clearFocus() },
+                focused = focus == EditorFocus.TEST,
+                requester = requesters.getValue(EditorFocus.TEST),
+                onFocus = onFocus(EditorFocus.TEST),
+                onTap = focusOn(EditorFocus.TEST),
+                compact = compact,
+                modifier = Modifier.padding(horizontal = gutter)
+            )
+
+            // Scrolls the last row clear of the bar it now runs under
+            Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }
     }
 }
