@@ -1,15 +1,22 @@
 package com.sanelink.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -193,6 +200,34 @@ internal fun RemovedChips(names: List<String>, max: Int = Int.MAX_VALUE, muted: 
                 container = scheme.surfaceContainerHighest,
                 content = scheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+/** The clean link, joined under a Before well: the result, in the clean-result color. */
+@Composable
+internal fun CleanLinkWell(clean: String, maxLines: Int, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val text = remember(clean, scheme) {
+        cleanLinkAnnotated(clean, muted = scheme.onPrimaryContainer, strong = scheme.onPrimaryContainer)
+    }
+    Surface(
+        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(text = "Clean link", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            SelectionContainer {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansCode),
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

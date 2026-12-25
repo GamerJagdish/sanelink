@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -105,34 +104,10 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
     }
 }
 
-/** The clean link, joined under the Before well, in the clean-result color. */
+/** The clean link, joined under the Before well. */
 @Composable
 internal fun RuleTestAfterWell(clean: String) {
-    val scheme = MaterialTheme.colorScheme
-    val text = remember(clean, scheme) {
-        cleanLinkAnnotated(clean, muted = scheme.onPrimaryContainer, strong = scheme.onPrimaryContainer)
-    }
-    Surface(
-        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clearAndSetSemantics { contentDescription = "Clean link: $clean" }
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(text = "Clean link", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            SelectionContainer {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansCode),
-                    maxLines = TEST_MAX_LINES,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
+    CleanLinkWell(clean, TEST_MAX_LINES, Modifier.clearAndSetSemantics { contentDescription = "Clean link: $clean" })
 }
 
 /** A link nothing changed: one plain well, nothing celebrated. */

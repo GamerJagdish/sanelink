@@ -33,7 +33,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -101,6 +100,9 @@ import kotlin.math.min
 
 /** Where a recent row lives: the dashboard's peek (no Delete, shorter details) or the full page. */
 enum class RecentRowVariant { Dashboard, Page }
+
+/** How many lines of a link its details show, before and after cleaning. */
+private val RecentRowVariant.maxLines get() = if (this == RecentRowVariant.Dashboard) 4 else 8
 
 /** What a recent row shows, worked out once per link. */
 @Immutable
@@ -405,7 +407,7 @@ fun RecentLinkRow(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BeforeWell(link, variant, compact, onCopyOriginal)
-                    AfterWell(link, variant)
+                    CleanLinkWell(link.clean, maxLines = variant.maxLines)
                 }
                 CleanLinkActions(
                     copyLabel = if (compact) "Copy" else "Copy clean link",
@@ -503,7 +505,6 @@ private fun TimeSlot(copied: Boolean, timeLabel: String, style: TextStyle) {
 @Composable
 internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boolean, onCopyOriginal: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val maxLines = if (variant == RecentRowVariant.Dashboard) 4 else 8
     val maxChips = if (variant == RecentRowVariant.Dashboard) 6 else 12
     val original = link.original
 
@@ -542,7 +543,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = GoogleSansCode),
-                    maxLines = maxLines,
+                    maxLines = variant.maxLines,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layout = it },
                     modifier = Modifier.trackerHighlights({ layout }, ranges) { scheme.tertiaryContainer }
@@ -588,34 +589,6 @@ internal fun CopyOriginalPill(compact: Boolean, onClick: () -> Unit) {
 @Composable
 private fun PillIcon(@DrawableRes res: Int) {
     Icon(painter = painterResource(res), contentDescription = null, modifier = Modifier.size(16.dp))
-}
-
-/** The clean link, joined to the Before well: the result, in the clean-result color. */
-@Composable
-internal fun AfterWell(link: RecentLink, variant: RecentRowVariant) {
-    val scheme = MaterialTheme.colorScheme
-    val text = remember(link.id, scheme) {
-        cleanLinkAnnotated(link.clean, muted = scheme.onPrimaryContainer, strong = scheme.onPrimaryContainer)
-    }
-    Surface(
-        shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(text = "Clean link", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            SelectionContainer {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = GoogleSansCode),
-                    maxLines = if (variant == RecentRowVariant.Dashboard) 4 else 8,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
 }
 
 /** Time of day for a recent link ("12:41 PM"), used for days before today on the page. */
