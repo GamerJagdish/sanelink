@@ -10,13 +10,11 @@ data class ClearUrlsData(
 @Serializable
 data class ProviderRule(
     val urlPattern: String = "",
-    val completeProvider: Boolean = false,
     val rules: List<String> = emptyList(),
     val referralMarketing: List<String> = emptyList(),
     val rawRules: List<String> = emptyList(),
     val exceptions: List<String> = emptyList(),
     val redirections: List<String> = emptyList(),
-    val forceRedirection: Boolean = false,
     /** SaneLink extension: open matching links on an alternative frontend domain. */
     val frontendSwaps: List<DomainSwap> = emptyList(),
     /**
@@ -42,7 +40,6 @@ data class DomainSwap(
 @Serializable
 data class ProviderPatch(
     val urlPattern: String? = null,
-    val completeProvider: Boolean? = null,
     val addRules: List<String> = emptyList(),
     val removeRules: List<String> = emptyList(),
     val addRawRules: List<String> = emptyList(),
@@ -53,7 +50,6 @@ data class ProviderPatch(
     val removeExceptions: List<String> = emptyList(),
     val addRedirections: List<String> = emptyList(),
     val removeRedirections: List<String> = emptyList(),
-    val forceRedirection: Boolean? = null,
     val removeProvider: Boolean = false
 )
 

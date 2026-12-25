@@ -68,7 +68,6 @@ Each provider entry inside `"providers"` in `rules/patches.json` supports the fo
 | `addRules` | `List<String>` | Parameter names (or regex) to append to the provider's strip list. |
 | `removeRules` | `List<String>` | Parameters from the base rule to ignore/prevent from being stripped. |
 | `urlPattern` | `String` | Regex pattern matching the provider's domain (required when adding a new site). |
-| `completeProvider` | `Boolean` | Set `true` if parameter matching applies to the entire URL rather than query string. |
 | `addRawRules` | `List<String>` | Regex patterns to clean/strip path tokens from the URL. |
 | `removeRawRules` | `List<String>` | Path cleanup patterns to remove from the base rule. |
 | `addReferralMarketing` | `List<String>` | Referral/affiliate parameter keys to strip. |
@@ -77,7 +76,6 @@ Each provider entry inside `"providers"` in `rules/patches.json` supports the fo
 | `removeRedirections` | `List<String>` | Redirection patterns to disable. |
 | `addExceptions` | `List<String>` | URLs or regex patterns that should be excluded from sanitization. |
 | `removeExceptions` | `List<String>` | Exceptions to remove. |
-| `forceRedirection` | `Boolean` | Force redirection unwrapping even if destination domain matches provider. |
 | `removeProvider` | `Boolean` | Set `true` to completely disable/remove an upstream provider. |
 
 ---
@@ -106,7 +104,6 @@ If a platform (like Threads) does not exist in the upstream baseline, define its
 {
   "threads": {
     "urlPattern": "^https?:\\/\\/(?:www\\.)?threads\\.net",
-    "completeProvider": false,
     "addRules": [
       "xmt",
       "sjid",

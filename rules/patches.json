@@ -23,7 +23,6 @@
     },
     "threads": {
       "urlPattern": "^https?:\\/\\/(?:www\\.)?threads\\.(?:net|com)",
-      "completeProvider": false,
       "addRules": [
         "xmt",
         "sjid",

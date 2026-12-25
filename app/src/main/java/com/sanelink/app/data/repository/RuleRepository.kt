@@ -145,28 +145,24 @@ class RuleRepository(
                 if (!patch.urlPattern.isNullOrBlank()) {
                     merged[id] = ProviderRule(
                         urlPattern = patch.urlPattern,
-                        completeProvider = patch.completeProvider ?: false,
                         rules = patch.addRules,
                         rawRules = patch.addRawRules,
                         referralMarketing = patch.addReferralMarketing,
                         exceptions = patch.addExceptions,
-                        redirections = patch.addRedirections,
-                        forceRedirection = patch.forceRedirection ?: false
+                        redirections = patch.addRedirections
                     )
                     bundledPatched.add(id)
                 }
             } else {
                 merged[id] = existing.copy(
                     urlPattern = patch.urlPattern ?: existing.urlPattern,
-                    completeProvider = patch.completeProvider ?: existing.completeProvider,
                     rules = (existing.rules + patch.addRules).filterNot { it in patch.removeRules }.distinct(),
                     rawRules = (existing.rawRules + patch.addRawRules).filterNot { it in patch.removeRawRules }.distinct(),
                     referralMarketing = (existing.referralMarketing + patch.addReferralMarketing)
                         .filterNot { it in patch.removeReferralMarketing }.distinct(),
                     exceptions = (existing.exceptions + patch.addExceptions).filterNot { it in patch.removeExceptions }.distinct(),
                     redirections = (existing.redirections + patch.addRedirections)
-                        .filterNot { it in patch.removeRedirections }.distinct(),
-                    forceRedirection = patch.forceRedirection ?: existing.forceRedirection
+                        .filterNot { it in patch.removeRedirections }.distinct()
                 )
                 bundledPatched.add(id)
             }
