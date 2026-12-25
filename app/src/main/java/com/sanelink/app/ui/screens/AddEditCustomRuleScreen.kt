@@ -2,10 +2,11 @@ package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.PageTopBar
+import com.sanelink.app.ui.components.cappedSp
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -93,7 +94,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -165,6 +165,7 @@ import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.quickFade
 import com.sanelink.app.ui.theme.rememberExitingValue
 import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.clipboardText
 import com.sanelink.app.util.formatProviderName
 import com.sanelink.app.util.performClickHapticIfEnabled
 import com.sanelink.app.util.performConfirmHapticIfEnabled
@@ -265,10 +266,9 @@ fun AddEditCustomRuleScreen(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val gutter = rememberPageGutter()
+    val compact = rememberCompact()
     val repository = SaneLinkApp.instance.repository
     fun click() {
         scope.launch { context.performClickHapticIfEnabled() }
@@ -833,9 +833,7 @@ fun AddEditCustomRuleScreen(
                         placeholder = if (mode == MODE_SIMPLE && domain != null) "Paste a $domain link" else "Paste a link",
                         preview = preview,
                         onPaste = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            val clip = clipboard?.primaryClip
-                            val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+                            val text = context.clipboardText()
                             if (text.isBlank()) {
                                 Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                             } else {
@@ -1023,13 +1021,12 @@ private fun NameHeadline(
 ) {
     val motion = LocalMotionScheme.current
     val scheme = MaterialTheme.colorScheme
-    val fontScale = LocalDensity.current.fontScale
     val keyboardController = LocalSoftwareKeyboardController.current
-    val headSize = 26f * min(fontScale, 1.3f) / fontScale
+    val headSize = cappedSp(26f)
     val style = TextStyle(
         fontFamily = DisplayFont,
         fontWeight = FontWeight(900),
-        fontSize = headSize.sp,
+        fontSize = headSize,
         lineHeight = 1.15.em,
         letterSpacing = (-0.5).sp,
         color = scheme.onPrimaryContainer
@@ -1065,7 +1062,7 @@ private fun NameHeadline(
                             style = style,
                             color = scheme.onPrimaryContainer.copy(alpha = 0.5f),
                             maxLines = 2,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = max(headSize, 16f).sp),
+                            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = max(headSize.value, 16f).sp),
                             modifier = Modifier.clearAndSetSemantics { }
                         )
                     }

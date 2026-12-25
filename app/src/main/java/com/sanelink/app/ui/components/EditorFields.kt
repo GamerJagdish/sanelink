@@ -45,7 +45,6 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -144,9 +143,9 @@ internal fun EditorRow(
 ) {
     val motion = LocalMotionScheme.current
     val scheme = MaterialTheme.colorScheme
-    val seam = if (focused) FocusedSeam else RuleInnerCorner
-    val top = animateDpAsState(if (index == 0) RuleOuterCorner else seam, motion.fastSpatialSpec(), label = "editorRowTop")
-    val bottom = animateDpAsState(if (index == count - 1) RuleOuterCorner else seam, motion.fastSpatialSpec(), label = "editorRowBottom")
+    val seam = if (focused) FocusedSeam else RowInnerCorner
+    val top = animateDpAsState(if (index == 0) RowOuterCorner else seam, motion.fastSpatialSpec(), label = "editorRowTop")
+    val bottom = animateDpAsState(if (index == count - 1) RowOuterCorner else seam, motion.fastSpatialSpec(), label = "editorRowBottom")
     val border = fieldBorderColor(focused, isError)
     val tap = rememberUpdatedState(onTap)
     Row(
@@ -317,13 +316,12 @@ internal fun EditorField(
 /** A heading on the rule sheet, in the Rules tab's letter-head type: capped at 1.3x, wraps freely. */
 @Composable
 internal fun SectionHead(text: String, first: Boolean, gutter: Dp, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
     Text(
         text = text,
         style = TextStyle(
             fontFamily = DisplayFont,
             fontWeight = FontWeight(900),
-            fontSize = (22f * min(fontScale, 1.3f) / fontScale).sp,
+            fontSize = cappedSp(22f),
             lineHeight = 1.15.em,
             letterSpacing = (-0.5).sp
         ),

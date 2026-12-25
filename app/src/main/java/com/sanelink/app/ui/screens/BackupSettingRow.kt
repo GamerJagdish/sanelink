@@ -1,6 +1,5 @@
 package com.sanelink.app.ui.screens
 
-import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -83,6 +82,7 @@ import com.sanelink.app.ui.components.token
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.clipboardText
 import com.sanelink.app.util.performConfirmHapticIfEnabled
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -515,9 +515,7 @@ private fun PasteBackupDialog(onImport: (String) -> Unit, onDismiss: () -> Unit)
         )
         PressableSurface(
             onClick = {
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                text = cm?.primaryClip?.takeIf { it.itemCount > 0 }
-                    ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                text = context.clipboardText()
             },
             color = scheme.surfaceContainerHighest,
             contentColor = scheme.onSurface,

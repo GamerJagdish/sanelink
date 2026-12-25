@@ -1,5 +1,7 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.rememberSharedTextSize
 import com.sanelink.app.ui.components.SharedFitText
 import com.sanelink.app.ui.components.SharedTextSize
@@ -87,7 +89,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -130,7 +131,7 @@ import com.sanelink.app.ui.components.MorphingShape
 import com.sanelink.app.ui.components.NotOff
 import com.sanelink.app.ui.components.PageOriginKeys
 import com.sanelink.app.ui.components.PressableSurface
-import com.sanelink.app.ui.components.RuleOuterCorner
+import com.sanelink.app.ui.components.RowOuterCorner
 import com.sanelink.app.ui.components.RuleRowShell
 import com.sanelink.app.ui.components.ShapeBadge
 import com.sanelink.app.ui.components.SheetDialog
@@ -185,9 +186,8 @@ fun SettingsScreen(
     val hazeState = LocalHazeState.current
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val gutter = rememberPageGutter()
+    val compact = rememberCompact()
     val bottomBar = LocalBottomBarHeight.current
 
     // All null until loaded: no stamp morph or badge turn on the first value, no false "None saved yet"
@@ -343,7 +343,7 @@ fun SettingsScreen(
                         .padding(horizontal = gutter)
                         .padding(bottom = 3.dp)
                         // The guide grows out of the row (container transform)
-                        .pageOrigin(PageOriginKeys.SETTINGS_ONBOARDING, cornerRadius = RuleOuterCorner, color = scheme.surfaceBright)
+                        .pageOrigin(PageOriginKeys.SETTINGS_ONBOARDING, cornerRadius = RowOuterCorner, color = scheme.surfaceBright)
                 )
             }
             item(key = "about", contentType = "nav") {
@@ -1051,7 +1051,7 @@ private fun RecentLinksRow(
         interaction = interaction,
         action = Modifier,
         // The log grows out of the whole row (container transform)
-        modifier = modifier.pageOrigin(PageOriginKeys.SETTINGS_RECENT_LINKS, cornerRadius = RuleOuterCorner, color = scheme.surfaceBright)
+        modifier = modifier.pageOrigin(PageOriginKeys.SETTINGS_RECENT_LINKS, cornerRadius = RowOuterCorner, color = scheme.surfaceBright)
     ) {
         Column(Modifier.weight(1f)) {
             // Shares the shell's interaction, so the whole row squashes while it's pressed
@@ -1366,7 +1366,7 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     facts.forEachIndexed { i, (label, value) ->
                         Surface(
-                            shape = expressiveSegmentShape(i, facts.size, 6.dp, RuleOuterCorner),
+                            shape = expressiveSegmentShape(i, facts.size, 6.dp, RowOuterCorner),
                             color = scheme.surfaceBright,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1470,7 +1470,7 @@ private fun AboutLinkCard(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, motion.fastSpatial, label = "aboutCardScale")
-    val outer by animateDpAsState(if (pressed) 16.dp else RuleOuterCorner, motion.fastSpatialSpec(), label = "aboutCardCorner")
+    val outer by animateDpAsState(if (pressed) 16.dp else RowOuterCorner, motion.fastSpatialSpec(), label = "aboutCardCorner")
     Surface(
         onClick = onClick,
         shape = expressiveSegmentShape(index, count, 6.dp, outer),

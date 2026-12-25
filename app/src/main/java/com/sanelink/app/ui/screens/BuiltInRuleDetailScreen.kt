@@ -2,11 +2,11 @@ package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.PageTopBar
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -64,7 +64,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -104,7 +103,7 @@ import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.ResetRuleRow
 import com.sanelink.app.ui.components.RuleMasthead
-import com.sanelink.app.ui.components.RuleOuterCorner
+import com.sanelink.app.ui.components.RowOuterCorner
 import com.sanelink.app.ui.components.RuleSheetHead
 import com.sanelink.app.ui.components.RulesNoMatches
 import com.sanelink.app.ui.components.SamplePills
@@ -126,6 +125,7 @@ import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.pageTransition
 import com.sanelink.app.ui.theme.rememberReducedMotion
 import com.sanelink.app.ui.theme.titleSwapTransition
+import com.sanelink.app.util.clipboardText
 import com.sanelink.app.util.performClickHapticIfEnabled
 import com.sanelink.app.util.performConfirmHapticIfEnabled
 import kotlinx.coroutines.Dispatchers
@@ -198,10 +198,9 @@ fun BuiltInRuleDetailScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
-    val configuration = LocalConfiguration.current
     val density = LocalDensity.current
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val gutter = rememberPageGutter()
+    val compact = rememberCompact()
 
     val clearUrlsData by app.repository.clearUrlsData.collectAsState()
     val disabledProviderIds by app.repository.disabledProviderIds.collectAsState()
@@ -491,9 +490,7 @@ fun BuiltInRuleDetailScreen(
     }
 
     fun paste() {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = cm?.primaryClip
-        val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(context).toString() else ""
+        val text = context.clipboardText()
         if (text.isBlank()) {
             Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
             return
@@ -902,7 +899,7 @@ private fun EditLower(
             modifier = Modifier
                 .padding(horizontal = gutter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(RuleOuterCorner))
+                .clip(RoundedCornerShape(RowOuterCorner))
                 .background(scheme.surfaceBright)
                 .padding(if (compact) 12.dp else 16.dp)
         ) {
@@ -957,7 +954,7 @@ private fun EditLower(
                 onToChange = onSwapToChange,
                 modifier = Modifier.padding(horizontal = gutter),
                 containerColor = scheme.surfaceBright,
-                shape = RoundedCornerShape(RuleOuterCorner)
+                shape = RoundedCornerShape(RowOuterCorner)
             )
         }
     }

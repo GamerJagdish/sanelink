@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -117,7 +116,6 @@ internal fun ShapeBadge(
 /** A big display-face heading over a group of rows on a raised sheet (set like a rule letter). */
 @Composable
 internal fun SheetSectionHead(text: String, first: Boolean, gutter: Dp, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -131,7 +129,7 @@ internal fun SheetSectionHead(text: String, first: Boolean, gutter: Dp, modifier
             style = TextStyle(
                 fontFamily = DisplayFont,
                 fontWeight = FontWeight(900),
-                fontSize = (26f * min(fontScale, 1.3f) / fontScale).sp,
+                fontSize = cappedSp(26f),
                 lineHeight = 1.15.em,
                 letterSpacing = (-0.5).sp
             ),

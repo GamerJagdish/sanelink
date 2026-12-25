@@ -489,7 +489,7 @@ internal fun RuleSheetHead(
                         fontFamily = DisplayNumberFont,
                         fontWeight = FontWeight(900),
                         // Grows with the font scale, but at most 1.3x
-                        fontSize = (26f * min(fontScale, 1.3f) / fontScale).sp,
+                        fontSize = cappedSp(26f),
                         letterSpacing = (-0.5).sp
                     ),
                     color = amountColor,
@@ -934,7 +934,7 @@ internal fun TrackerBlock(
             .padding(horizontal = gutter)
             .fillMaxWidth()
             .graphicsLayer {
-                shape = RoundedCornerShape(RuleOuterCorner)
+                shape = RoundedCornerShape(RowOuterCorner)
                 clip = true
             }
             .drawBehind { drawRect(lerp(rowColor, sheetColor, 0.5f * off.value)) }

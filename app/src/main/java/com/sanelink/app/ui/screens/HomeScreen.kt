@@ -1,8 +1,10 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.rememberCompact
 import com.sanelink.app.ui.components.topScrollFade
 import androidx.compose.ui.platform.LocalConfiguration
+import com.sanelink.app.util.clipboardText
 import com.sanelink.app.util.performConfirmHapticIfEnabled
 import com.sanelink.app.ui.components.relativeTime
 import com.sanelink.app.ui.components.toRowModel
@@ -11,8 +13,6 @@ import com.sanelink.app.ui.components.RecentLinkRow
 import com.sanelink.app.util.shareLink
 import androidx.compose.ui.text.style.TextOverflow
 import com.sanelink.app.ui.components.ProtectionStatus
-import android.content.ClipboardManager
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -154,11 +154,7 @@ fun HomeScreen(
 
         /** Pastes the clipboard into the tester and brings it into view; the verdict is the feedback. */
         fun pasteLink() {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val clip = cm?.primaryClip
-            val text = if (clip != null && clip.itemCount > 0) {
-                clip.getItemAt(0).coerceToText(context).toString()
-            } else ""
+            val text = context.clipboardText()
             if (text.isBlank()) {
                 dock?.show(DockMessage.Note("Clipboard is empty", R.drawable.ic_content_copy))
                     ?: Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
@@ -275,7 +271,7 @@ private fun RecentSheet(
     }
     // One row open at a time; tap opens, holding a closed row copies
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val compact = LocalConfiguration.current.screenWidthDp < 360 || LocalDensity.current.fontScale > 1.3f
+    val compact = rememberCompact()
     val rows = remember(links) { links.map { it.toRowModel() } }
 
     Column(

@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.sanelink.app.ui.components.cappedSp
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.rememberOuterPagerHandoff
 import com.sanelink.app.ui.components.rememberEdgeReleasingFling
@@ -17,7 +20,6 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.animateDpAsState
-import kotlin.math.min
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import androidx.compose.animation.animateColorAsState
@@ -72,7 +74,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -82,7 +83,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
@@ -194,9 +194,8 @@ fun RulesScreen(
     val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val gutter = rememberPageGutter()
+    val compact = rememberCompact()
     val bottomBar = LocalBottomBarHeight.current
     val hazeState = LocalHazeState.current
 
@@ -685,7 +684,7 @@ fun RulesScreen(
                                     style = TextStyle(
                                         fontFamily = DisplayFont,
                                         fontWeight = FontWeight(900),
-                                        fontSize = (22f * min(density.fontScale, 1.3f) / density.fontScale).sp,
+                                        fontSize = cappedSp(22f),
                                         lineHeight = 1.18.em
                                     ),
                                     color = scheme.onSurface,

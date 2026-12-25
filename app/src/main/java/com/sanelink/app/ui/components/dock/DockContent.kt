@@ -44,7 +44,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -53,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.sanelink.app.R
+import com.sanelink.app.ui.components.rememberCompact
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.SaneLinkMotionScheme
 import com.sanelink.app.ui.theme.delayed
@@ -107,10 +107,8 @@ fun DockMessageContent(
     modifier: Modifier = Modifier
 ) {
     val motion = LocalMotionScheme.current
-    val configuration = LocalConfiguration.current
-    val density = LocalDensity.current
     // Narrow screens and large text: the text buttons become round icon buttons
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
+    val compact = rememberCompact()
     val firstKey = remember { message.key }
 
     Row(

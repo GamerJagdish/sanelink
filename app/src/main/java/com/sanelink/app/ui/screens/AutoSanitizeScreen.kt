@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -90,6 +89,8 @@ import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.PageTopBar
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.AutoCoverageLanes
 import com.sanelink.app.ui.components.AutoLaneModel
@@ -391,9 +392,8 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
         }
     }
 
-    val configuration = LocalConfiguration.current
-    val compact = configuration.screenWidthDp < 360 || density.fontScale > 1.3f
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val compact = rememberCompact()
+    val gutter = rememberPageGutter()
     val listState = rememberLazyListState()
     val leadPx = with(density) { ListSheetLead.toPx() }
     val cornerPx = with(density) { ListSheetCorner.toPx() }

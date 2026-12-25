@@ -15,7 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,13 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -448,7 +445,6 @@ private fun AmountSlot(copied: Boolean, removed: Int) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
-    val fontScale = LocalDensity.current.fontScale
     AnimatedContent(
         targetState = copied,
         transitionSpec = {
@@ -463,14 +459,14 @@ private fun AmountSlot(copied: Boolean, removed: Int) {
         label = "rowAmount"
     ) { isCopied ->
         when {
-            isCopied -> CopiedStamp()
+            isCopied -> SaneStamp()
             removed > 0 -> Text(
                 text = "−$removed",
                 style = TextStyle(
                     fontFamily = DisplayNumberFont,
                     fontWeight = FontWeight(900),
                     // Grows with the font scale, but at most 1.3x
-                    fontSize = (24f * min(fontScale, 1.3f) / fontScale).sp,
+                    fontSize = cappedSp(24f),
                     letterSpacing = (-0.5).sp
                 ),
                 color = scheme.tertiary,
@@ -504,32 +500,6 @@ private fun TimeSlot(copied: Boolean, timeLabel: String, style: TextStyle) {
             color = if (isCopied) scheme.primary else scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-/** The hero's "sane" cookie with a tick, spinning into place. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CopiedStamp() {
-    val scheme = MaterialTheme.colorScheme
-    val motion = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
-    val spin = remember { Animatable(if (reducedMotion) 0f else -45f) }
-    LaunchedEffect(Unit) { spin.animateTo(0f, motion.fastSpatial) }
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .graphicsLayer { rotationZ = spin.value }
-            .clip(MaterialShapes.Cookie12Sided.toShape())
-            .background(scheme.primary),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_check),
-            contentDescription = null,
-            tint = scheme.onPrimary,
-            modifier = Modifier.size(18.dp)
         )
     }
 }

@@ -142,10 +142,12 @@ import com.sanelink.app.ui.components.DomainMonogram
 import com.sanelink.app.ui.components.ExpressiveSwitch
 import com.sanelink.app.ui.components.ExpressiveTactileButton
 import com.sanelink.app.ui.components.GuideRow
-import com.sanelink.app.ui.components.GuideSaneStamp
+import com.sanelink.app.ui.components.SaneStamp
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.MorphingShape
 import com.sanelink.app.ui.components.PressableSurface
+import com.sanelink.app.ui.components.cappedSp
+import com.sanelink.app.ui.components.cappedTextSize
 import com.sanelink.app.ui.components.drawMorph
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.monogramNotch
@@ -603,14 +605,6 @@ internal fun lerpAtPosition(values: List<Float>, position: Float): Float {
 internal fun guideSheetTop(heights: List<Float>, measured: List<Boolean>, position: Float): Float? =
     if (measured.isEmpty() || !measured.all { it }) null else lerpAtPosition(heights, position)
 
-/** [base] grown with [fontScale], but by at most [cap] times. */
-internal fun cappedTextSize(base: Float, fontScale: Float, cap: Float): Float =
-    base * kotlin.math.min(fontScale, cap) / fontScale
-
-/** A page's display text size: grows with the font scale, but at most 1.3x. */
-@Composable
-private fun cappedSp(base: Float): TextUnit = cappedTextSize(base, LocalDensity.current.fontScale, 1.3f).sp
-
 // ---------------------------------------------------------------------------------------------
 // Stage shape
 // ---------------------------------------------------------------------------------------------
@@ -1032,7 +1026,7 @@ private fun LinkDemo(active: Boolean, gutter: Dp, onCleanChanged: (Boolean) -> U
                             color = scheme.tertiary,
                             maxLines = 1
                         )
-                        DemoTail.Stamp -> GuideSaneStamp()
+                        DemoTail.Stamp -> SaneStamp()
                     }
                 }
             }
@@ -1497,7 +1491,7 @@ private fun AddTilePill(added: Boolean, onAdded: () -> Unit) {
         label = "addTile"
     ) { isAdded ->
         if (isAdded) {
-            GuideSaneStamp(Modifier.semantics { contentDescription = "Tile added" })
+            SaneStamp(Modifier.semantics { contentDescription = "Tile added" })
         } else {
             PressableSurface(
                 onClick = {

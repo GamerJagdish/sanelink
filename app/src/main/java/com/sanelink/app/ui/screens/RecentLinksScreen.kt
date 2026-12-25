@@ -2,6 +2,9 @@ package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.PageTopBar
+import com.sanelink.app.ui.components.cappedSp
+import com.sanelink.app.ui.components.rememberCompact
+import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.sheetTop
 import com.sanelink.app.ui.components.listSheet
@@ -81,7 +84,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -123,7 +125,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Calendar
-import kotlin.math.min
 
 /** The space between the header and the site chips (the bar's share plus the chips' own 4dp), where scrolled content fades out. */
 private val HeaderGap = 4.dp + HeaderBar.Shift
@@ -222,10 +223,9 @@ fun RecentLinksScreen(onBack: () -> Unit) {
         shownSite?.let { d -> links.filter { recentLinkDomain(it) == d } } ?: links
     }
     val journal = remember(shownLinks, context) { buildJournal(context, shownLinks) }
-    val configuration = LocalConfiguration.current
     val fontScale = density.fontScale
-    val compact = configuration.screenWidthDp < 360 || fontScale > 1.3f
-    val gutter = if (configuration.screenWidthDp < 340) 16.dp else 20.dp
+    val compact = rememberCompact()
+    val gutter = rememberPageGutter()
     val listState = rememberLazyListState()
     val sheetColor = scheme.surfaceContainerHigh
     val sheetLeadPx = with(density) { SheetLead.toPx() }
@@ -604,7 +604,7 @@ private fun DayHeader(group: DayGroup, first: Boolean, gutter: Dp, fontScale: Fl
                     style = TextStyle(
                         fontFamily = DisplayNumberFont,
                         fontWeight = FontWeight(900),
-                        fontSize = (26f * min(fontScale, 1.3f) / fontScale).sp,
+                        fontSize = cappedSp(26f),
                         letterSpacing = (-0.5).sp
                     ),
                     color = scheme.tertiary,

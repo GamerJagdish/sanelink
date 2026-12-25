@@ -4,11 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.em
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,15 +129,7 @@ fun buildEntries(data: ClearUrlsData, bundled: Set<String>, user: Set<String>): 
         )
     }.sortedBy { it.title.lowercase() }
 
-internal val RuleOuterCorner = 28.dp
-internal val RuleInnerCorner = 6.dp
-internal val RuleSqueezeCorner = 14.dp
-
-/**
- * The shell every Rules row shares with the Recent rows: a segmented group of rows on
- * surfaceBright (28dp ends, 6dp seams that round off a little while pressed), a slight press
- * squash, and an off state that sinks toward the sheet. All of it is read while drawing.
- */
+/** The [SegmentedRow] every Rules row shares: on surfaceBright, with an [off] state that sinks toward the sheet. */
 @Composable
 internal fun RuleRowShell(
     index: Int,
@@ -150,30 +140,17 @@ internal fun RuleRowShell(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit
 ) {
-    val motion = LocalMotionScheme.current
     val scheme = MaterialTheme.colorScheme
-    val pressed by interaction.collectIsPressedAsState()
-    val first = index == 0
-    val last = index == count - 1
-    val top = animateDpAsState(if (first) RuleOuterCorner else if (pressed) RuleSqueezeCorner else RuleInnerCorner, motion.fastSpatialSpec(), label = "rowTop")
-    val bottom = animateDpAsState(if (last) RuleOuterCorner else if (pressed) RuleSqueezeCorner else RuleInnerCorner, motion.fastSpatialSpec(), label = "rowBottom")
-    val scale = animateFloatAsState(if (pressed) 0.98f else 1f, motion.fastSpatial, label = "rowScale")
     val rowColor = scheme.surfaceBright
     val sheetColor = scheme.surfaceContainerHigh
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-                shape = RoundedCornerShape(top.value, top.value, bottom.value, bottom.value)
-                clip = true
-            }
-            .drawBehind { drawRect(lerp(rowColor, sheetColor, 0.5f * off.value)) }
-            .heightIn(min = 72.dp)
-            .then(action)
+    SegmentedRow(
+        index = index,
+        count = count,
+        color = { lerp(rowColor, sheetColor, 0.5f * off.value) },
+        interaction = interaction,
+        modifier = modifier,
+        action = action,
+        content = content
     )
 }
 
@@ -354,7 +331,7 @@ fun ProviderRow(
         // Its page grows out of the row (container transform)
         modifier = modifier.pageOrigin(
             PageOriginKeys.builtInRule(entry.id),
-            cornerRadius = if (first || last) RuleOuterCorner else RuleInnerCorner,
+            cornerRadius = if (first || last) RowOuterCorner else RowInnerCorner,
             color = scheme.surfaceBright
         )
     ) {
@@ -549,7 +526,7 @@ fun CustomRuleRow(
             .padding(start = if (compact) 12.dp else 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         modifier = modifier.pageOrigin(
             PageOriginKeys.customRule(rule.id),
-            cornerRadius = if (first || last) RuleOuterCorner else RuleInnerCorner,
+            cornerRadius = if (first || last) RowOuterCorner else RowInnerCorner,
             color = scheme.surfaceBright
         )
     ) {
@@ -657,7 +634,6 @@ fun AddRulePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /** A big letter heading the rules under it; tapping it opens the letter picker. */
 @Composable
 fun RuleLetterHead(letter: Char, count: Int, first: Boolean, gutter: Dp, onJump: () -> Unit, modifier: Modifier = Modifier) {
-    val fontScale = LocalDensity.current.fontScale
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -676,7 +652,7 @@ fun RuleLetterHead(letter: Char, count: Int, first: Boolean, gutter: Dp, onJump:
             style = TextStyle(
                 fontFamily = DisplayFont,
                 fontWeight = FontWeight(900),
-                fontSize = (26f * min(fontScale, 1.3f) / fontScale).sp,
+                fontSize = cappedSp(26f),
                 lineHeight = 1.15.em,
                 letterSpacing = (-0.5).sp
             ),
