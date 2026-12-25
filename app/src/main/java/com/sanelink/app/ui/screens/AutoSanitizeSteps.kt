@@ -49,15 +49,34 @@ internal data class AutoSetupFacts(
 internal val AutoSetupFacts.shizukuLive: Boolean
     get() = shizuku == ShizukuManager.State.ACTIVE || status.shizukuActive
 
-/**
- * Lite: device logs are granted but don't work on this phone right now: logs stopped reaching
- * SaneLink, or the phone blocked its reader from opening in the background.
- */
-internal val AutoSetupFacts.liteLogsBroken: Boolean
-    get() = lite && (status.logsSilent || status.readerBlocked)
-
 internal val AutoSetupFacts.adbLive: Boolean
     get() = status.logAccessGranted && !status.logAccessDenied && (!lite || overlayGranted)
+
+/** Why granted device logs don't catch copies on this phone right now. */
+internal enum class LogTrouble {
+    /** The phone blocked SaneLink's reader from opening in the background. */
+    BLOCKED,
+
+    /** Logs stopped reaching SaneLink. */
+    SILENT
+}
+
+internal val AutoSetupFacts.logTrouble: LogTrouble?
+    get() = when {
+        !adbLive -> null
+        // Full: the log reader isn't running, because Shizuku took over or the service is off
+        !lite && (shizukuLive || !serviceEnabled) -> null
+        status.readerBlocked -> LogTrouble.BLOCKED
+        status.logsSilent -> LogTrouble.SILENT
+        else -> null
+    }
+
+/**
+ * [logTrouble] on the step that explains it: Android 13+'s log prompt, or the command itself on
+ * older phones, which have no prompt step.
+ */
+internal fun AutoSetupFacts.troubleAt(step: AutoStep): LogTrouble? =
+    logTrouble.takeIf { step == if (asksForLogs) AutoStep.ADB_PROMPT else AutoStep.ADB_COMMAND }
 
 /**
  * The ADB path is proven, not just granted. Android 13+ asks before letting SaneLink read device
@@ -65,8 +84,8 @@ internal val AutoSetupFacts.adbLive: Boolean
  * still be open. Without the service the reader can't start, so the grant is all there is to see.
  */
 internal val AutoSetupFacts.adbConfirmed: Boolean
-    // Lite: also not while the phone keeps logs or the reader from SaneLink (see liteLogsBroken)
-    get() = adbLive && !liteLogsBroken && (
+    // Also not while the phone keeps logs or the reader from SaneLink
+    get() = adbLive && logTrouble == null && (
         !asksForLogs ||
             // Lite: Android approves each log reader on its own, and a Shizuku signal also sets
             // "verified", so only SaneLink's own running reader proves the prompt was answered
@@ -82,7 +101,7 @@ internal val AutoSetupFacts.method: DetectionMethod
         !lite && !serviceEnabled -> DetectionMethod.NONE
         !catchesSelectedText -> DetectionMethod.DIRECT
         !lite && shizukuLive -> DetectionMethod.SHIZUKU
-        adbLive && !liteLogsBroken -> DetectionMethod.ADB
+        adbLive && logTrouble == null -> DetectionMethod.ADB
         // Lite has no other way to notice copies, so it is never partly set up
         lite -> DetectionMethod.NONE
         else -> DetectionMethod.COPY_BUTTONS
@@ -123,7 +142,7 @@ internal fun AutoSetupFacts.isDone(step: AutoStep): Boolean = when (step) {
     AutoStep.SHIZUKU_INSTALL -> shizuku != ShizukuManager.State.NOT_INSTALLED || status.shizukuActive
     AutoStep.SHIZUKU_START -> shizuku in StartedStates || status.shizukuActive
     AutoStep.SHIZUKU_ALLOW -> shizuku == ShizukuManager.State.READY || shizukuLive
-    AutoStep.ADB_COMMAND -> status.logAccessGranted && (!lite || overlayGranted)
+    AutoStep.ADB_COMMAND -> status.logAccessGranted && (!lite || overlayGranted) && troubleAt(step) == null
     AutoStep.ADB_PROMPT -> adbConfirmed
     AutoStep.NOTIFY -> notificationsGranted
     AutoStep.BATTERY -> exempt

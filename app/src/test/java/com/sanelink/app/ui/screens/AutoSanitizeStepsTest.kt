@@ -4,6 +4,7 @@ import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
 import com.sanelink.app.ui.components.AutoStepState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -139,6 +140,45 @@ class AutoSanitizeStepsTest {
     }
 
     @Test
+    fun `logs that stopped coming leave only the copy buttons`() {
+        val working = facts(
+            status = ClipboardMonitor.Status(
+                serviceConnected = true, logAccessGranted = true, logStreamRunning = true, logStreamVerified = true
+            )
+        )
+        val broken = mapOf(
+            LogTrouble.SILENT to working.status.copy(logsSilent = true, logStreamVerified = false),
+            LogTrouble.BLOCKED to working.status.copy(readerBlocked = true)
+        )
+        val p = AutoCopyPath.ADB
+        for ((trouble, status) in broken) {
+            val f = working.copy(status = status)
+            assertEquals(AutoSanitizeState.PARTIAL, f.state(autoEnabled = true))
+            assertEquals(DetectionMethod.COPY_BUTTONS, f.method)
+            assertFalse(f.adbConfirmed)
+            // The prompt step says what's wrong and stays the one to look at
+            assertEquals(trouble, f.troubleAt(AutoStep.ADB_PROMPT))
+            assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_COMMAND, p))
+            assertEquals(AutoStep.ADB_PROMPT, f.nextStep(p))
+
+            // Below Android 13 there is no prompt step, so the command says it
+            val older = f.copy(asksForLogs = false)
+            assertEquals(AutoSanitizeState.PARTIAL, older.state(autoEnabled = true))
+            assertEquals(trouble, older.troubleAt(AutoStep.ADB_COMMAND))
+            assertNull(older.troubleAt(AutoStep.ADB_PROMPT))
+            assertEquals(AutoStep.ADB_COMMAND, older.nextStep(p))
+
+            // Shizuku doesn't need the log reader
+            val shizuku = f.copy(shizuku = ShizukuManager.State.ACTIVE)
+            assertEquals(AutoSanitizeState.FULL, shizuku.state(autoEnabled = true))
+            assertNull(shizuku.logTrouble)
+            // Without the service nothing reads logs, so that comes first
+            assertNull(f.copy(serviceEnabled = false).logTrouble)
+        }
+        assertEquals(AutoSanitizeState.FULL, working.state(autoEnabled = true))
+    }
+
+    @Test
     fun `log prompt waits for the command`() {
         val f = facts()
         val p = AutoCopyPath.ADB
@@ -199,7 +239,7 @@ class AutoSanitizeStepsTest {
         for (service in bools) for (selected in bools) for (asks in bools) for (exempt in bools)
             for (shizuku in ShizukuManager.State.entries)
                 for (granted in bools) for (denied in bools) for (shizukuActive in bools) for (verified in bools)
-                    for (path in AutoCopyPath.entries) {
+                    for (silent in bools) for (path in AutoCopyPath.entries) {
                         val f = facts(
                             serviceEnabled = service,
                             catchesSelectedText = selected,
@@ -210,7 +250,8 @@ class AutoSanitizeStepsTest {
                                 logAccessGranted = granted,
                                 logAccessDenied = denied,
                                 shizukuActive = shizukuActive,
-                                logStreamVerified = verified
+                                logStreamVerified = verified,
+                                logsSilent = silent
                             ),
                             exempt = exempt
                         )
