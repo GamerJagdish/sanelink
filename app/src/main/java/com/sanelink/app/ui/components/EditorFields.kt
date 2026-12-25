@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sanelink.app.R
 import com.sanelink.app.ui.theme.DisplayFont
+import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.collapseOut
 import com.sanelink.app.ui.theme.expandIn
@@ -168,6 +169,40 @@ internal fun EditorRow(
         }
     }
 }
+
+/** The second row of a group, under its field row: what the field leads to, while there's anything to show. */
+@Composable
+internal fun EditorDetailRow(
+    visible: Boolean,
+    compact: Boolean,
+    contentPadding: PaddingValues? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val motion = LocalMotionScheme.current
+    val reducedMotion = rememberReducedMotion()
+    AnimatedVisibility(
+        visible = visible,
+        enter = motion.expandIn(reducedMotion),
+        exit = motion.collapseOut(reducedMotion)
+    ) {
+        EditorRow(
+            index = 1,
+            count = 2,
+            focused = false,
+            isError = false,
+            compact = compact,
+            onTap = null,
+            contentPadding = contentPadding,
+            modifier = Modifier.padding(top = 3.dp),
+            content = content
+        )
+    }
+}
+
+/** What's typed into a field, in the code font at [base]'s size. */
+@Composable
+internal fun codeStyle(base: TextStyle): TextStyle =
+    base.copy(fontFamily = GoogleSansCode, color = MaterialTheme.colorScheme.onSurface)
 
 /**
  * The row being built, at hero size, inside the rule card: a surfaceContainerLowest well (so every

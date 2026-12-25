@@ -121,6 +121,7 @@ import com.sanelink.app.core.sanitizer.DomainSwapper
 import com.sanelink.app.core.sanitizer.RegexBudget
 import com.sanelink.app.core.sanitizer.RegexStoppedException
 import com.sanelink.app.core.sanitizer.UrlSanitizer
+import com.sanelink.app.ui.components.EditorDetailRow
 import com.sanelink.app.ui.components.EditorField
 import com.sanelink.app.ui.components.EditorRow
 import com.sanelink.app.ui.components.EditorWell
@@ -140,6 +141,7 @@ import com.sanelink.app.ui.components.RuleTestUnchangedWell
 import com.sanelink.app.ui.components.SectionHead
 import com.sanelink.app.ui.components.SheetPageColumn
 import com.sanelink.app.ui.components.StringStateListSaver
+import com.sanelink.app.ui.components.codeStyle
 import com.sanelink.app.ui.components.parseDomainSwapInput
 import com.sanelink.app.ui.components.rememberSettledKey
 import com.sanelink.app.ui.components.trackerNames
@@ -930,11 +932,7 @@ private fun RuleCard(
                             error = websiteError,
                             focusRequester = requesters.getValue(EditorFocus.SITE),
                             onFocus = onFocus(EditorFocus.SITE),
-                            textStyle = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = GoogleSansCode,
-                                fontWeight = FontWeight.SemiBold,
-                                color = scheme.onSurface
-                            ),
+                            textStyle = codeStyle(MaterialTheme.typography.titleMedium).copy(fontWeight = FontWeight.SemiBold),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Uri,
                                 imeAction = ImeAction.Next,
@@ -951,10 +949,7 @@ private fun RuleCard(
                             error = urlPatternError,
                             focusRequester = requesters.getValue(EditorFocus.PATTERN),
                             onFocus = onFocus(EditorFocus.PATTERN),
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = GoogleSansCode,
-                                color = scheme.onSurface
-                            ),
+                            textStyle = codeStyle(MaterialTheme.typography.bodyMedium),
                             singleLine = false,
                             maxLines = 4,
                             keyboardOptions = KeyboardOptions(
@@ -1151,8 +1146,6 @@ private fun TrackersGroup(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val motion = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
     Column(modifier) {
         EditorRow(
             index = 0,
@@ -1172,10 +1165,7 @@ private fun TrackersGroup(
                 error = null,
                 focusRequester = requester,
                 onFocus = onFocus,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = GoogleSansCode,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
+                textStyle = codeStyle(MaterialTheme.typography.bodyLarge),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Ascii,
                     imeAction = ImeAction.Done,
@@ -1185,29 +1175,15 @@ private fun TrackersGroup(
                 keyboardActions = KeyboardActions(onDone = { onCommit() })
             )
         }
-        AnimatedVisibility(
-            visible = chipsShown,
-            enter = motion.expandIn(reducedMotion),
-            exit = motion.collapseOut(reducedMotion)
-        ) {
-            EditorRow(
-                index = 1,
-                count = 2,
-                focused = false,
-                isError = false,
-                compact = compact,
-                onTap = null,
-                modifier = Modifier.padding(top = 3.dp)
+        EditorDetailRow(visible = chipsShown, compact = compact) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    params.forEach { param ->
-                        key(param) {
-                            RemovableTrackerChip(name = param, chip = chipFor(param), onRemove = { onRemove(param) })
-                        }
+                params.forEach { param ->
+                    key(param) {
+                        RemovableTrackerChip(name = param, chip = chipFor(param), onRemove = { onRemove(param) })
                     }
                 }
             }
@@ -1321,8 +1297,6 @@ private fun OpenOnGroup(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val motion = LocalMotionScheme.current
-    val reducedMotion = rememberReducedMotion()
     val targetSettled by rememberSettledKey(target)
     Column(modifier) {
         EditorRow(
@@ -1353,10 +1327,7 @@ private fun OpenOnGroup(
                 error = error,
                 focusRequester = requester,
                 onFocus = onFocus,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = GoogleSansCode,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
+                textStyle = codeStyle(MaterialTheme.typography.bodyLarge),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Done,
@@ -1366,35 +1337,21 @@ private fun OpenOnGroup(
             )
         }
         val shownFrontends = rememberExitingValue(frontends.takeIf { it.isNotEmpty() }).orEmpty()
-        AnimatedVisibility(
-            visible = frontends.isNotEmpty(),
-            enter = motion.expandIn(reducedMotion),
-            exit = motion.collapseOut(reducedMotion)
-        ) {
-            EditorRow(
-                index = 1,
-                count = 2,
-                focused = false,
-                isError = false,
-                compact = compact,
-                onTap = null,
-                modifier = Modifier.padding(top = 3.dp)
+        EditorDetailRow(visible = frontends.isNotEmpty(), compact = compact) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    shownFrontends.forEach { frontend ->
-                        FilterPill(
-                            label = frontend,
-                            count = null,
-                            selected = target == frontend,
-                            onClick = { onPick(frontend) },
-                            spoken = "Open on $frontend",
-                            monogram = frontend
-                        )
-                    }
+                shownFrontends.forEach { frontend ->
+                    FilterPill(
+                        label = frontend,
+                        count = null,
+                        selected = target == frontend,
+                        onClick = { onPick(frontend) },
+                        spoken = "Open on $frontend",
+                        monogram = frontend
+                    )
                 }
             }
         }
@@ -1417,10 +1374,7 @@ private fun RewriteGroup(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val codeStyle = MaterialTheme.typography.bodyMedium.copy(
-        fontFamily = GoogleSansCode,
-        color = MaterialTheme.colorScheme.onSurface
-    )
+    val textStyle = codeStyle(MaterialTheme.typography.bodyMedium)
     Column(modifier) {
         EditorRow(
             index = 0,
@@ -1439,7 +1393,7 @@ private fun RewriteGroup(
                 error = findError,
                 focusRequester = requesters.getValue(EditorFocus.FIND),
                 onFocus = onFocus(EditorFocus.FIND),
-                textStyle = codeStyle,
+                textStyle = textStyle,
                 singleLine = false,
                 maxLines = 3,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false)
@@ -1463,7 +1417,7 @@ private fun RewriteGroup(
                 error = replaceError,
                 focusRequester = requesters.getValue(EditorFocus.REPLACE),
                 onFocus = onFocus(EditorFocus.REPLACE),
-                textStyle = codeStyle,
+                textStyle = textStyle,
                 singleLine = false,
                 maxLines = 3,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false),
@@ -1585,10 +1539,7 @@ private fun TryItGroup(
                 error = null,
                 focusRequester = requester,
                 onFocus = onFocus,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = GoogleSansCode,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
+                textStyle = codeStyle(MaterialTheme.typography.bodyMedium),
                 singleLine = false,
                 maxLines = 3,
                 keyboardOptions = KeyboardOptions(
@@ -1600,23 +1551,8 @@ private fun TryItGroup(
             )
         }
         val shownPreview = rememberExitingValue(preview)
-        AnimatedVisibility(
-            visible = showResult,
-            enter = motion.expandIn(reducedMotion),
-            exit = motion.collapseOut(reducedMotion)
-        ) {
-            EditorRow(
-                index = 1,
-                count = 2,
-                focused = false,
-                isError = false,
-                compact = compact,
-                onTap = null,
-                contentPadding = PaddingValues(12.dp),
-                modifier = Modifier.padding(top = 3.dp)
-            ) {
-                shownPreview?.let { TestResult(preview = it, onAddTracker = onAddTracker, motion = motion, reducedMotion = reducedMotion) }
-            }
+        EditorDetailRow(visible = showResult, compact = compact, contentPadding = PaddingValues(12.dp)) {
+            shownPreview?.let { TestResult(preview = it, onAddTracker = onAddTracker, motion = motion, reducedMotion = reducedMotion) }
         }
     }
 }
@@ -1682,72 +1618,61 @@ private fun TestResult(
             .semantics { liveRegion = LiveRegionMode.Polite }
     ) { shown ->
         Column(Modifier.fillMaxWidth()) {
-            when (shown) {
-                RulePreview.NotALink -> Text(
-                    text = "Paste a full link, like https://…",
+            val message = when (shown) {
+                RulePreview.NotALink -> "Paste a full link, like https://…"
+                RulePreview.TooLong -> "This link is too long to test"
+                RulePreview.TooSlow -> "This pattern is too slow to test on this link"
+                is RulePreview.Result -> if (shown.covered) null else "This rule doesn't cover this link"
+            }
+            if (message != null) {
+                Text(
+                    text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = if (shown is RulePreview.Result) 8.dp else 0.dp)
                 )
-                RulePreview.TooLong -> Text(
-                    text = "This link is too long to test",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant
-                )
-                RulePreview.TooSlow -> Text(
-                    text = "This pattern is too slow to test on this link",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant
-                )
-                is RulePreview.Result -> {
-                    if (!shown.covered) {
-                        Text(
-                            text = "This rule doesn't cover this link",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-                    if (shown.result.wasModified) {
-                        RuleTestBeforeWell(
-                            original = shown.link,
-                            clean = shown.result.cleanText,
-                            removed = shown.result.removedParameters,
-                            yours = shown.yours
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        RuleTestAfterWell(clean = shown.result.cleanText)
-                    } else {
-                        RuleTestUnchangedWell(link = shown.link)
-                    }
-                    if (shown.leftover.isNotEmpty()) {
-                        Text(
-                            text = "Still in the link",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            shown.leftover.forEach { param ->
-                                key(param) {
-                                    val visible = remember { MutableTransitionState(true) }
-                                    AnimatedVisibility(
-                                        visibleState = visible,
-                                        enter = fadeIn(motion.fastEffects),
-                                        exit = if (reducedMotion) {
-                                            fadeOut(motion.fastEffects)
-                                        } else {
-                                            scaleOut(motion.fastSpatialSpec(), targetScale = 0.8f) + fadeOut(motion.fastEffects)
-                                        }
-                                    ) {
-                                        AddTrackerChip(name = param) {
-                                            visible.targetState = false
-                                            onAddTracker(param)
-                                        }
+            }
+            if (shown is RulePreview.Result) {
+                if (shown.result.wasModified) {
+                    RuleTestBeforeWell(
+                        original = shown.link,
+                        clean = shown.result.cleanText,
+                        removed = shown.result.removedParameters,
+                        yours = shown.yours
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    RuleTestAfterWell(clean = shown.result.cleanText)
+                } else {
+                    RuleTestUnchangedWell(link = shown.link)
+                }
+                if (shown.leftover.isNotEmpty()) {
+                    Text(
+                        text = "Still in the link",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        shown.leftover.forEach { param ->
+                            key(param) {
+                                val visible = remember { MutableTransitionState(true) }
+                                AnimatedVisibility(
+                                    visibleState = visible,
+                                    enter = fadeIn(motion.fastEffects),
+                                    exit = if (reducedMotion) {
+                                        fadeOut(motion.fastEffects)
+                                    } else {
+                                        scaleOut(motion.fastSpatialSpec(), targetScale = 0.8f) + fadeOut(motion.fastEffects)
+                                    }
+                                ) {
+                                    AddTrackerChip(name = param) {
+                                        visible.targetState = false
+                                        onAddTracker(param)
                                     }
                                 }
                             }
