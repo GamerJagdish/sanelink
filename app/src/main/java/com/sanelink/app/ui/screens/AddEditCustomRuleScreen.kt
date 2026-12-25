@@ -780,13 +780,15 @@ fun AddEditCustomRuleScreen(
                         )
                     } else {
                         SectionHead("Rewrite", first = false, gutter = gutter)
+                        val findBroken = remember(rewritePattern) { CustomRuleValidator.regexError(rewritePattern) != null }
                         RewriteGroup(
                             find = regexFields?.rewritePattern.orEmpty(),
                             onFindChange = { rewritePattern = it.replace("\n", "") },
                             replace = regexFields?.rewriteReplacement.orEmpty(),
                             onReplaceChange = { rewriteReplacement = it.replace("\n", "") },
-                            findError = if (rewritePattern.isNotBlank()) rewriteError else null,
-                            replaceError = if (rewritePattern.isBlank()) rewriteError else null,
+                            // Under Find only when its own pattern is broken; the rest is about the replacement
+                            findError = rewriteError.takeIf { findBroken },
+                            replaceError = rewriteError.takeUnless { findBroken },
                             onDone = { focusManager.clearFocus() },
                             focus = focus,
                             requesters = requesters,
