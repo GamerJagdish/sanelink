@@ -108,9 +108,13 @@ object ClipboardPickup {
         return stamp == link.stamp && !ClipboardCleaner.holdsOwnClip(cm)
     }
 
-    /** Cleans [link]: writes the clean link to the clipboard and logs it like any other clean. */
+    /**
+     * Cleans [link]: writes the clean link to the clipboard and logs it like any other clean.
+     * Returns false, leaving the clipboard alone, when something newer has been copied since.
+     */
     suspend fun clean(context: Context, link: DockMessage.ClipboardLink): Boolean {
         settled = link.stamp
+        if (!stillHolds(context, link)) return false
         if (!ClipboardCleaner.writeOwnClip(context, link.cleaned)) return false
         val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(link.original)
         ClipboardCleaner.recordCleaned(link.original, result, CleanSource.IN_APP)
