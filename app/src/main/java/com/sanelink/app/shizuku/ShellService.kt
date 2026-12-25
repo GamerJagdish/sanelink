@@ -153,8 +153,6 @@ class ShellService : IShellService.Stub() {
         }
     }
 
-    override fun isWatching(): Boolean = synchronized(lock) { logcat != null }
-
     private companion object {
         const val TAG = "SaneLinkShell"
     }
@@ -185,11 +183,4 @@ class ShellService : IShellService.Stub() {
     }
 
     override fun drainCleaned(): String = cleaner.drain()
-
-    override fun isCleaning(): Boolean = cleaner.isRunning
-
-    override fun stopCleaning() {
-        cleaner.stop()
-        cleaner.callback = null
-    }
 }

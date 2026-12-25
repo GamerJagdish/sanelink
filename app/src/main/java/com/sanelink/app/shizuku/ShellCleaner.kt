@@ -68,8 +68,6 @@ internal class ShellCleaner {
         stopListening = null
     }
 
-    val isRunning: Boolean get() = stopListening != null
-
     fun drain(): String = synchronized(queue) {
         val all = queue.toList()
         queue.clear()

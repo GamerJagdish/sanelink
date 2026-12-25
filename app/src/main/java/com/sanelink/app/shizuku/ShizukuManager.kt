@@ -307,9 +307,6 @@ object ShizukuManager {
         }
     }
 
-    /** Whether the shell service is connected, so [grantLogMode] can do its work. */
-    val connected: Boolean get() = shellService != null
-
     /**
      * Grants `READ_LOGS`, the fallback for when Shizuku stops later, once SaneLink has been off
      * screen for a moment: Android closes an app that gets it, and nobody should see that happen.

@@ -102,7 +102,6 @@ object ClipboardMonitor {
     private var appContext: Context? = null
     private var clipboardManager: ClipboardManager? = null
     private var logcatProcess: Process? = null
-    private var logcatThread: Thread? = null
     @Volatile private var isAppInForeground = false
     /** Mirrors the dashboard toggle, so paused protection never steals focus. */
     @Volatile private var autoSanitizeEnabled = true
@@ -396,7 +395,8 @@ object ClipboardMonitor {
             mainHandler.postDelayed(consentCheck, CONSENT_CHECK_MS)
         }
 
-        logcatThread = Thread({
+        // Ends with its stream: stopLogStream only has to close the process
+        Thread({
             try {
                 BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                     while (true) {
@@ -425,7 +425,6 @@ object ClipboardMonitor {
         mainHandler.post {
             if (logcatProcess !== process) return@post
             logcatProcess = null
-            logcatThread = null
             _status.update { it.copy(logStreamRunning = false) }
             // Unexpected exit while the service still runs: retry later.
             if (appContext != null) {
@@ -439,7 +438,6 @@ object ClipboardMonitor {
         mainHandler.removeCallbacks(consentCheck)
         val process = logcatProcess
         logcatProcess = null
-        logcatThread = null
         try {
             process?.destroy()
         } catch (_: Exception) {

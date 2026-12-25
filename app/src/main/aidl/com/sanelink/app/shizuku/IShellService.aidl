@@ -3,7 +3,10 @@ package com.sanelink.app.shizuku;
 import com.sanelink.app.shizuku.IClipboardSignalCallback;
 import com.sanelink.app.shizuku.IShellCleanCallback;
 
-/** Runs inside a Shizuku user service process with shell (or root) privileges. */
+/**
+ * Runs inside a Shizuku user service process with shell (or root) privileges. The number after
+ * each call is what goes over the binder: 4, 8 and 9 belonged to removed calls, don't reuse them.
+ */
 interface IShellService {
     /** Reserved by Shizuku: called when the service is unbound with remove = true. */
     void destroy() = 16777114;
@@ -15,8 +18,6 @@ interface IShellService {
     boolean startClipboardWatch(String packageName, IClipboardSignalCallback callback) = 2;
 
     void stopClipboardWatch() = 3;
-
-    boolean isWatching() = 4;
 
     /**
      * Clean mode: the shell process itself listens to the clipboard, reads each copy, cleans it
@@ -31,10 +32,6 @@ interface IShellService {
 
     /** The links cleaned while SaneLink wasn't listening, as a JSON array; empties the queue. */
     String drainCleaned() = 7;
-
-    boolean isCleaning() = 8;
-
-    void stopCleaning() = 9;
 
     /** Runs `appops set <packageName> <op> <mode>`; returns the exit code. */
     int setAppOp(String packageName, String op, String mode) = 10;
