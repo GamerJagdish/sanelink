@@ -445,7 +445,6 @@ internal fun RuleSheetHead(
     gutter: Dp,
     amount: Int? = null,
     amountPrefix: String = "",
-    amountColor: Color = MaterialTheme.colorScheme.tertiary,
     check: Boolean = false,
     spoken: String = title,
     live: Boolean = false,
@@ -492,7 +491,7 @@ internal fun RuleSheetHead(
                         fontSize = cappedSp(26f),
                         letterSpacing = (-0.5).sp
                     ),
-                    color = amountColor,
+                    color = scheme.tertiary,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 12.dp)
                 )
