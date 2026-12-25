@@ -24,6 +24,22 @@ data class CustomRuleFields(
     /** The site to open on, once it makes a swap with [site]. */
     val target: String? get() = DomainSwapper.normalizeDomain(swapTo)?.takeIf { site != null && it != site }
 
+    /** The name the rule gets while none is typed: it follows the website and "Open on". */
+    val autoName: String? get() = CustomRuleDraft.autoName(site, target)
+
+    /**
+     * [name] as shown and saved. The regex form fills in the automatic one, and until another is
+     * typed it says what the pattern and the rewrite do now, not what they did at the switch.
+     */
+    val currentName: String
+        get() {
+            // Exactly equal: a space typed after it is the start of a name of your own
+            if (simple || name.isBlank() || name != autoName) return name
+            val from = siteOfPattern(urlPattern) ?: site
+            val swap = SwapRewrite.parse(rewritePattern, rewriteReplacement)?.takeIf { it.from == from }
+            return CustomRuleDraft.autoName(from, swap?.to) ?: name
+        }
+
     /**
      * These fields in the regex form: the website and "Open on" written out as the pattern and
      * the rewrite that do the same. A pattern or rewrite of your own from before stays.
@@ -35,7 +51,7 @@ data class CustomRuleFields(
         val carried = if (to != null && rewritePattern.isBlank() && rewriteReplacement.isBlank()) SwapRewrite.of(from, to) else null
         return copy(
             simple = false,
-            name = name.ifBlank { from },
+            name = name.ifBlank { autoName.orEmpty() },
             urlPattern = urlPattern.ifBlank { DomainSwapper.urlPatternFor(from) },
             rewritePattern = carried?.first ?: rewritePattern,
             rewriteReplacement = carried?.second ?: rewriteReplacement
@@ -51,7 +67,7 @@ data class CustomRuleFields(
         val patternSite = siteOfPattern(urlPattern)
         val from = patternSite ?: site
         val swap = SwapRewrite.parse(rewritePattern, rewriteReplacement)?.takeIf { it.from == from }
-        return copy(
+        val next = copy(
             simple = true,
             website = if (from == null || from == site) website else from,
             swapTo = when {
@@ -65,6 +81,9 @@ data class CustomRuleFields(
             rewritePattern = if (swap != null) "" else rewritePattern,
             rewriteReplacement = if (swap != null) "" else rewriteReplacement
         )
+        // The regex form needs a name, so the automatic one was filled in there
+        val automatic = name.trim() == autoName || name.trim() == next.autoName
+        return if (automatic) next.copy(name = "") else next
     }
 
     companion object {
@@ -87,7 +106,8 @@ data class CustomRuleFields(
             val swap = if (!simple && site.isNotBlank() && target.isNotBlank()) SwapRewrite.of(site, target) else null
             return CustomRuleFields(
                 simple = simple,
-                name = rule?.name ?: "",
+                // An automatic name was never typed, so it keeps following the fields
+                name = rule?.name?.takeUnless { simple && it == CustomRuleDraft.autoName(site, target.ifBlank { null }) } ?: "",
                 website = site.ifEmpty { siteOfPattern(rule?.urlPattern.orEmpty()).orEmpty() },
                 swapTo = target,
                 params = rule?.stripParameters ?: emptyList(),
@@ -130,6 +150,10 @@ object SwapRewrite {
 /** Builds the [CustomRule] the editor saves, or a looser one for its live test. */
 object CustomRuleDraft {
 
+    /** The name of a rule for [domain] that opens on [target] (null to stay there), until one is typed. */
+    fun autoName(domain: String?, target: String?): String? =
+        if (domain != null && target != null) "$domain → $target" else domain
+
     /**
      * The rule for these fields. [domain] is the normalized website (null when it isn't one) and
      * [target] the site to open on, only when that swap is valid.
@@ -157,7 +181,7 @@ object CustomRuleDraft {
             if (domain == null) return null
             return CustomRule(
                 id = id,
-                name = name.trim().ifBlank { if (target != null) "$domain → $target" else domain },
+                name = name.trim().ifBlank { autoName(domain, target) ?: domain },
                 urlPattern = DomainSwapper.urlPatternFor(domain),
                 stripParameters = params.toList(),
                 matchDomain = domain,

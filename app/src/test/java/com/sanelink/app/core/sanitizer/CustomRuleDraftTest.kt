@@ -121,7 +121,7 @@ class CustomRuleDraftTest {
 
     /** The rule the editor saves with these fields. */
     private fun CustomRuleFields.save(): CustomRule? = CustomRuleDraft.build(
-        simple = simple, id = "id3", name = name, domain = site, target = target, params = params,
+        simple = simple, id = "id3", name = currentName, domain = site, target = target, params = params,
         keepBuiltIn = keepBuiltIn, urlPattern = urlPattern, rewritePattern = rewritePattern,
         rewriteReplacement = rewriteReplacement, isEnabled = true, forPreview = false
     )
@@ -234,6 +234,41 @@ class CustomRuleDraftTest {
         // Half a site typed: nothing to write out, nothing lost
         val half = CustomRuleFields.of(null).copy(website = "reddit", swapTo = "rxd")
         assertEquals(half, half.toRegex().toSimple())
+    }
+
+    @Test
+    fun `an automatic name follows the site`() {
+        val opened = CustomRuleFields.of(simple(target = "rxddit.com"))
+        assertEquals("x.com → fixupx.com", opened.copy(website = "x.com", swapTo = "fixupx.com").save()!!.name)
+        assertEquals("reddit.com", opened.copy(swapTo = "").save()!!.name)
+        // Filled in for the regex form, which needs one, and automatic again after it
+        val regex = opened.toRegex()
+        assertEquals("reddit.com → rxddit.com", regex.name)
+        assertEquals("x.com", regex.toSimple().copy(website = "x.com", swapTo = "").save()!!.name)
+        val moved = regex.copy(rewriteReplacement = "$1fixupx.com").toSimple()
+        assertEquals("reddit.com → fixupx.com", moved.save()!!.name)
+    }
+
+    @Test
+    fun `an automatic name follows the regex form too`() {
+        val regex = CustomRuleFields.of(simple(target = "rxddit.com")).toRegex()
+        assertEquals("reddit.com → rxddit.com", regex.currentName)
+        assertEquals("reddit.com → fixupx.com", regex.copy(rewriteReplacement = "$1fixupx.com").currentName)
+        assertEquals("reddit.com", regex.copy(rewritePattern = "", rewriteReplacement = "").currentName)
+        // A rewrite of your own goes wherever it goes: the name only says which site it's for
+        assertEquals("reddit.com", regex.copy(rewriteReplacement = "$1rxddit.com/new").currentName)
+        assertEquals("Mine", regex.copy(name = "Mine", rewriteReplacement = "$1fixupx.com").currentName)
+        assertEquals("", regex.copy(name = "").currentName)
+        // Typing on after it, space first
+        assertEquals("reddit.com → rxddit.com ", regex.copy(name = regex.name + " ").currentName)
+    }
+
+    @Test
+    fun `a typed name never changes`() {
+        val opened = CustomRuleFields.of(simple(name = "Reddit", target = "rxddit.com"))
+        val changed = opened.toRegex().toSimple().copy(website = "x.com", swapTo = "")
+        assertEquals("Reddit", changed.save()!!.name)
+        assertEquals("Reddit", changed.toRegex().save()!!.name)
     }
 
     @Test

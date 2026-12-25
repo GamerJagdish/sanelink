@@ -346,11 +346,12 @@ fun AddEditCustomRuleScreen(
     }
     val isEditing = ruleToEdit != null
     // Only for a new rule: a saved one would stay in place and outrank the patch
-    val matchingProvider = remember(isEditing, mode, name, domain, urlPattern, providerPatterns, dismissedConflictProvider) {
+    val matchingProvider = remember(isEditing, mode, name, domain, swapInput, urlPattern, providerPatterns, dismissedConflictProvider) {
         if (isEditing) return@remember null
         findMatchingProvider(
             providers = providerPatterns.orEmpty(),
-            name = name,
+            // The site says more than the automatic name, which also holds the site to open on
+            name = name.takeUnless { it == CustomRuleDraft.autoName(domain, swapInput.to.takeIf { swapInput.isValid }) }.orEmpty(),
             sites = if (mode == MODE_SIMPLE) listOfNotNull(domain) else sitesInPattern(urlPattern),
             regexText = if (mode == MODE_ADVANCED) urlPattern else ""
         )?.takeIf { it != dismissedConflictProvider }
@@ -393,6 +394,7 @@ fun AddEditCustomRuleScreen(
         rewriteReplacement = rewriteReplacement
     )
     val dirty = fields != initial
+    val autoName = fields.autoName
     // What the regex form shows; the switch to Simple empties it, but not while it fades out
     val regexFields = rememberExitingValue(fields.takeIf { mode == MODE_ADVANCED })
 
@@ -410,7 +412,7 @@ fun AddEditCustomRuleScreen(
     fun draft(forPreview: Boolean, isEnabled: Boolean, trackers: List<String> = liveParams): CustomRule? = CustomRuleDraft.build(
         simple = mode == MODE_SIMPLE,
         id = draftId,
-        name = name,
+        name = fields.currentName,
         domain = domain,
         target = swapInput.to.takeIf { swapInput.isValid },
         params = trackers,
@@ -498,7 +500,7 @@ fun AddEditCustomRuleScreen(
     val heroKey = if (mode == MODE_SIMPLE) {
         domain?.let(::providerMonogramKey)
     } else {
-        (previewDraft?.matchDomain ?: name.trim().takeIf { it.isNotBlank() })?.let(::providerMonogramKey)
+        (previewDraft?.matchDomain ?: fields.currentName.trim().takeIf { it.isNotBlank() })?.let(::providerMonogramKey)
     }
     val heroSettled by rememberSettledKey(heroKey)
     val heroLanded = heroSettled != null
@@ -663,14 +665,14 @@ fun AddEditCustomRuleScreen(
                     }
 
                     RuleCard(
-                        name = name,
+                        name = fields.currentName,
                         onNameChange = { name = it.replace("\n", "") },
                         namePlaceholder = when {
                             mode == MODE_ADVANCED -> "Name this rule"
-                            domain != null && swapInput.isValid -> "$domain → ${swapInput.to}".replace(".", ".​")
-                            domain != null -> domain.replace(".", ".​")
-                            else -> "New rule"
+                            else -> autoName?.replace(".", ".​") ?: "New rule"
                         },
+                        // The automatic name is only a placeholder, which TalkBack doesn't read
+                        nameSpoken = "Rule name" + autoName?.takeIf { name.isEmpty() && mode == MODE_SIMPLE }?.let { ", $it" }.orEmpty(),
                         nameFocused = focus == EditorFocus.NAME,
                         nameRequester = requesters.getValue(EditorFocus.NAME),
                         onNameFocus = onFocus(EditorFocus.NAME),
@@ -885,6 +887,7 @@ private fun RuleCard(
     name: String,
     onNameChange: (String) -> Unit,
     namePlaceholder: String,
+    nameSpoken: String,
     nameFocused: Boolean,
     nameRequester: FocusRequester,
     onNameFocus: (Boolean) -> Unit,
@@ -920,6 +923,7 @@ private fun RuleCard(
                 value = name,
                 onValueChange = onNameChange,
                 placeholder = namePlaceholder,
+                spoken = nameSpoken,
                 focused = nameFocused,
                 requester = nameRequester,
                 onFocus = onNameFocus,
@@ -1016,6 +1020,7 @@ private fun NameHeadline(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
+    spoken: String,
     focused: Boolean,
     requester: FocusRequester,
     onFocus: (Boolean) -> Unit,
@@ -1055,7 +1060,7 @@ private fun NameHeadline(
                     onFocus(it.isFocused)
                     if (it.isFocused) keyboardController?.show()
                 }
-                .semantics { contentDescription = "Rule name" },
+                .semantics { contentDescription = spoken },
             decorationBox = { inner ->
                 Box {
                     if (value.isEmpty()) {
