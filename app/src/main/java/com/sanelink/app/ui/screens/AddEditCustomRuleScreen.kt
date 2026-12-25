@@ -393,6 +393,19 @@ fun AddEditCustomRuleScreen(
         rewriteReplacement = rewriteReplacement
     )
     val dirty = fields != initial
+    // What the regex form shows; the switch to Simple empties it, but not while it fades out
+    val regexFields = rememberExitingValue(fields.takeIf { mode == MODE_ADVANCED })
+
+    // Switches the form, or fills it from a preset (the trackers and the switch belong to both forms)
+    fun show(next: CustomRuleFields) {
+        mode = if (next.simple) MODE_SIMPLE else MODE_ADVANCED
+        name = next.name
+        website = next.website
+        swapTo = next.swapTo
+        urlPattern = next.urlPattern
+        rewritePattern = next.rewritePattern
+        rewriteReplacement = next.rewriteReplacement
+    }
 
     fun draft(forPreview: Boolean, isEnabled: Boolean, trackers: List<String> = liveParams): CustomRule? = CustomRuleDraft.build(
         simple = mode == MODE_SIMPLE,
@@ -485,7 +498,7 @@ fun AddEditCustomRuleScreen(
     val heroKey = if (mode == MODE_SIMPLE) {
         domain?.let(::providerMonogramKey)
     } else {
-        name.trim().takeIf { it.isNotBlank() }?.let(::providerMonogramKey)
+        (previewDraft?.matchDomain ?: name.trim().takeIf { it.isNotBlank() })?.let(::providerMonogramKey)
     }
     val heroSettled by rememberSettledKey(heroKey)
     val heroLanded = heroSettled != null
@@ -602,14 +615,10 @@ fun AddEditCustomRuleScreen(
                         options = listOf("Simple", "Regex"),
                         selectedIndex = mode,
                         onSelect = { selected ->
-                            if (selected == MODE_ADVANCED && urlPattern.isBlank() && domain != null) {
-                                urlPattern = DomainSwapper.urlPatternFor(domain)
+                            if (selected != mode) {
+                                click()
+                                show(if (selected == MODE_ADVANCED) fields.toRegex() else fields.toSimple())
                             }
-                            if (selected == MODE_ADVANCED && name.isBlank() && domain != null) {
-                                name = domain
-                            }
-                            if (selected != mode) click()
-                            mode = selected
                             focusManager.clearFocus()
                         },
                         modifier = Modifier
@@ -637,10 +646,7 @@ fun AddEditCustomRuleScreen(
                                     count = null,
                                     selected = matches,
                                     onClick = {
-                                        mode = MODE_SIMPLE
-                                        name = preset.name
-                                        website = preset.website
-                                        swapTo = preset.swapTo
+                                        show(fields.toSimple().copy(name = preset.name, website = preset.website, swapTo = preset.swapTo))
                                         params.clear()
                                         chipMotions.clear()
                                         preset.params.forEachIndexed { i, p -> chipMotions[p.lowercase()] = enteringChip(25 * i) }
@@ -673,7 +679,7 @@ fun AddEditCustomRuleScreen(
                         website = website,
                         onWebsiteChange = { website = it.trim() },
                         websiteError = if (website.isNotBlank() && domain == null) "Enter a website like reddit.com" else null,
-                        urlPattern = urlPattern,
+                        urlPattern = regexFields?.urlPattern.orEmpty(),
                         onUrlPatternChange = { urlPattern = it.replace("\n", "") },
                         urlPatternError = urlPatternError,
                         focus = focus,
@@ -792,9 +798,9 @@ fun AddEditCustomRuleScreen(
                             } else {
                                 SectionHead("Rewrite", first = false, gutter = gutter)
                                 RewriteGroup(
-                                    find = rewritePattern,
+                                    find = regexFields?.rewritePattern.orEmpty(),
                                     onFindChange = { rewritePattern = it.replace("\n", "") },
-                                    replace = rewriteReplacement,
+                                    replace = regexFields?.rewriteReplacement.orEmpty(),
                                     onReplaceChange = { rewriteReplacement = it.replace("\n", "") },
                                     findError = if (rewritePattern.isNotBlank()) rewriteError else null,
                                     replaceError = if (rewritePattern.isBlank()) rewriteError else null,

@@ -105,11 +105,11 @@ data class CustomRule(
     val rewriteReplacement: String? = null,
     val isEnabled: Boolean = true,
     /**
-     * Simple mode: the plain domain this rule applies to ("reddit.com"). When set, [urlPattern]
-     * is generated from it and the user never sees regex.
+     * The plain domain this rule applies to ("reddit.com"). A Simple rule's [urlPattern] is
+     * generated from it; a Regex rule has it only next to [swapToDomain], for its site swap.
      */
     val matchDomain: String? = null,
-    /** Simple mode: open matching links on this domain instead ("redlib.catsarch.com"). */
+    /** Open matching links on this domain instead ("redlib.catsarch.com"). */
     val swapToDomain: String? = null,
     /**
      * When true, built-in (ClearURLs + patch) cleaning still runs after this rule. Defaults to
