@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
  * - Large (16dp): Action buttons, text input fields, code preview containers.
  * - Large Increased (20dp): Provider cards, grouped segmented list containers.
  * - Extra Large (28dp): Dialogs, hero cards.
- * - Extra Large Increased (32dp): Modal bottom sheets, floating navigation bars.
  */
 object ExpressiveShapeTokens {
     val ExtraSmall = 4.dp
@@ -21,14 +20,12 @@ object ExpressiveShapeTokens {
     val Large = 16.dp
     val LargeIncreased = 20.dp
     val ExtraLarge = 28.dp
-    val ExtraLargeIncreased = 32.dp
 
     val ShapeExtraSmall = RoundedCornerShape(ExtraSmall)
     val ShapeSmall = RoundedCornerShape(Small)
     val ShapeLarge = RoundedCornerShape(Large)
     val ShapeLargeIncreased = RoundedCornerShape(LargeIncreased)
     val ShapeExtraLarge = RoundedCornerShape(ExtraLarge)
-    val ShapeExtraLargeIncreased = RoundedCornerShape(ExtraLargeIncreased)
 }
 
 /**
