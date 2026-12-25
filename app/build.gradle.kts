@@ -96,6 +96,11 @@ android {
         }
     }
 
+    // SaneLink is in English only: leave out the libraries' own translations
+    androidResources {
+        localeFilters += "en"
+    }
+
     // No Google-encrypted dependency metadata in the APK or bundle: F-Droid rejects it, and
     // nobody outside Google can read what it contains
     dependenciesInfo {
@@ -107,6 +112,19 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+// Build leftovers that nothing in the app reads: library version stamps, the metadata only
+// kotlin-reflect uses, and the coroutine debugger's probe. Debug builds keep them, since Android
+// Studio's Layout Inspector looks for the version stamps.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.resources.excludes.addAll(
+            "/META-INF/*.version",
+            "/kotlin/**",
+            "/DebugProbesKt.bin"
+        )
     }
 }
 
