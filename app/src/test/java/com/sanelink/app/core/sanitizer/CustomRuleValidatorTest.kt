@@ -35,6 +35,31 @@ class CustomRuleValidatorTest {
         assertNotNull(CustomRuleValidator.rewriteError("^https://a\\.com/(.*)", "https://b.com/$2"))
         // Escaped dollar is literal text, not a reference
         assertNull(CustomRuleValidator.rewriteError("^https://a\\.com/.*", "https://b.com/\\$5"))
+        assertNull(CustomRuleValidator.rewriteError("^https://a\\.com/(?<path>.*)", "https://b.com/\${path}"))
+        assertNotNull(CustomRuleValidator.rewriteError("^https://a\\.com/(?<path>.*)", "https://b.com/\${page}"))
+    }
+
+    @Test
+    fun `a replacement passes exactly when it can be used`() {
+        val replacements = listOf(
+            "b", "$0", "$1", "$2", "$9999999999", "$10", "$01", "x$1y", "$1$2", "\$", "a\$", "\$abc", "\$ 1", "$$1",
+            "\\", "a\\", "a\\\\", "\\$", "\\$1", "\\\\$1", "\\a", "\${", "\${}", "\${id", "\${id}", "\${id}0", "\${nope}",
+            "\${1}", "\${i d}", "$1\\"
+        )
+        for (pattern in listOf("a", "(a)", "(?<id>a)", "(a)|(b)", "(a)" + "()".repeat(9), "(?i)(A)")) {
+            for (replacement in replacements) {
+                val works = runCatching { Regex(pattern).replace("a", replacement) }.isSuccess
+                val error = CustomRuleValidator.rewriteError(pattern, replacement)
+                assertEquals("$pattern -> $replacement: $error", works, error == null)
+            }
+        }
+    }
+
+    @Test
+    fun `patterns and replacements are checked as they are saved, trimmed`() {
+        assertNotNull(CustomRuleValidator.regexError("a\\ "))
+        assertNotNull(CustomRuleValidator.rewriteError("a", "b\\ "))
+        assertNull(CustomRuleValidator.rewriteError(" (a) ", " $1 "))
     }
 
     @Test
