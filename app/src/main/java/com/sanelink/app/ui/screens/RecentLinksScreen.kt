@@ -13,8 +13,6 @@ import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.FilterPill
 import com.sanelink.app.ui.components.bringChipIntoView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import com.sanelink.app.ui.components.recentLinkDomain
 import com.sanelink.app.ui.components.PressableSurface
 import androidx.compose.ui.graphics.graphicsLayer
@@ -290,7 +288,6 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                                 modifier = Modifier
                                     .size(48.dp)
                                     .semantics {
-                                        role = Role.Button
                                         contentDescription = site?.let { "Clear $it links" } ?: "Clear all recent links"
                                     }
                             ) {

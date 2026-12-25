@@ -1508,7 +1508,6 @@ private fun AddTilePill(added: Boolean, onAdded: () -> Unit) {
                 restingCorner = 20,
                 modifier = Modifier.semantics {
                     contentDescription = "Add Quick Settings tile"
-                    role = Role.Button
                 }
             ) {
                 Row(

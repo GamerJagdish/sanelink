@@ -57,7 +57,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -588,7 +587,6 @@ fun CustomRuleRow(
                     modifier = Modifier
                         .size(40.dp)
                         .semantics {
-                            role = Role.Button
                             contentDescription = "Delete ${rule.name}"
                         }
                 ) {
@@ -616,7 +614,6 @@ fun AddRulePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
             // The editor grows out of the pill (container transform)
             .pageOrigin(PageOriginKeys.ADD_CUSTOM_RULE, cornerRadius = 24.dp, color = scheme.primaryContainer)
             .semantics {
-                role = Role.Button
                 contentDescription = "Add custom rule"
             }
     ) {
@@ -752,7 +749,6 @@ fun RulesNoMatches(title: String, body: String?, action: String?, onAction: () -
                 restingCorner = 20,
                 modifier = Modifier
                     .heightIn(min = 40.dp)
-                    .semantics { role = Role.Button }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
                     Text(action, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)

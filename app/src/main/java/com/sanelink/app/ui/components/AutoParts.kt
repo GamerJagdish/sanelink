@@ -60,7 +60,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -629,7 +628,6 @@ private fun AutoStepActionPill(action: AutoStepAction, filled: Boolean, modifier
         restingCorner = 24,
         modifier = modifier
             .heightIn(min = 48.dp)
-            .semantics { role = Role.Button }
     ) {
         AnimatedContent(
             targetState = action.label to action.icon,

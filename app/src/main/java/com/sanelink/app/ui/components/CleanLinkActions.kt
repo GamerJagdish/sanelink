@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,7 +177,7 @@ internal fun SquareAction(
     }
 }
 
-/** A surface that squishes and squares off a little while pressed. */
+/** A button surface that squishes and squares off a little while pressed. */
 @Composable
 internal fun PressableSurface(
     onClick: () -> Unit,
@@ -195,10 +198,12 @@ internal fun PressableSurface(
         contentColor = contentColor,
         shape = RoundedCornerShape(corner),
         interactionSource = interaction,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
+        modifier = modifier
+            .semantics { role = Role.Button }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
     ) {
         content()
     }

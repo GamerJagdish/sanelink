@@ -31,10 +31,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -257,7 +255,6 @@ internal fun LinkPill(label: String, description: String, compact: Boolean, onCl
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .semantics {
-                role = Role.Button
                 contentDescription = description
             }
     ) {

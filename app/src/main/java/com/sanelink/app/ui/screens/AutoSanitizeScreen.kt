@@ -64,7 +64,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -982,7 +981,6 @@ private fun GreyedOutWell() {
                 restingCorner = 24,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
-                    .semantics { role = Role.Button }
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Text(
@@ -1057,7 +1055,6 @@ private fun CommandWell(packageName: String, compact: Boolean, lite: Boolean = f
             modifier = modifier
                 .size(48.dp)
                 .semantics {
-                    role = Role.Button
                     contentDescription = "Copy command"
                     if (copied) stateDescription = "Copied"
                     liveRegion = LiveRegionMode.Polite

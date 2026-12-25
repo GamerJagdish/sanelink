@@ -1101,7 +1101,6 @@ private fun BuiltInMatchCard(
                     restingCorner = 20,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .semantics { role = Role.Button }
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1119,7 +1118,6 @@ private fun BuiltInMatchCard(
                     restingCorner = 20,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
-                        .semantics { role = Role.Button }
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
                         Text("Keep custom", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -1270,7 +1268,6 @@ private fun AddSquare(enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .size(48.dp)
             .semantics {
-                role = Role.Button
                 contentDescription = "Add tracker"
                 if (!enabled) disabled()
             }
@@ -1573,7 +1570,6 @@ private fun PasteOrClear(filled: Boolean, onPaste: () -> Unit, onClear: () -> Un
         modifier = Modifier
             .size(48.dp)
             .semantics {
-                role = Role.Button
                 contentDescription = if (filled) "Clear link" else "Paste link"
             }
     ) {
