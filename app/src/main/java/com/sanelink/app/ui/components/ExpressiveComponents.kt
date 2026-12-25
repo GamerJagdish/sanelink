@@ -97,7 +97,6 @@ fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     // On a filled container (its color and its content color), where the default track would
     // vanish: the track takes the content color and the thumb the container color
     filledContainer: Pair<Color, Color>? = null,
@@ -135,7 +134,6 @@ fun ExpressiveSwitch(
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        enabled = enabled,
         interactionSource = interactionSource,
         thumbContent = {
             AnimatedContent(
@@ -396,7 +394,7 @@ fun ExpressiveConnectedButtonGroup(
  * Implements the official Material 3 Search Bar specification:
  * - 56dp height and 28dp pill shape (CornerFull)
  * - surfaceContainerHigh background without boundary stroke
- * - 24dp leading search icon
+ * - Leading search icon
  * - bodyLarge typography for query and hint text
  * - Animated trailing clear icon button
  */
@@ -404,11 +402,10 @@ fun ExpressiveConnectedButtonGroup(
 fun ExpressiveSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    placeholder: String,
+    // The search icon (e.g. a shape that changes with what's typed)
+    leading: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search rules...",
-    onClear: () -> Unit = { onQueryChange("") },
-    // Replaces the search icon (e.g. a shape that changes with what's typed)
-    leading: (@Composable () -> Unit)? = null,
     // Links read better in the code face
     monospace: Boolean = false
 ) {
@@ -430,18 +427,7 @@ fun ExpressiveSearchBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         },
-        leadingIcon = {
-            if (leading != null) {
-                leading()
-            } else {
-                Icon(
-                    painter = painterResource(R.drawable.ic_search),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-        },
+        leadingIcon = leading,
         trailingIcon = {
             val clearMotion = LocalMotionScheme.current
             AnimatedVisibility(
@@ -449,7 +435,7 @@ fun ExpressiveSearchBar(
                 enter = fadeIn(clearMotion.fastEffects) + scaleIn(clearMotion.fastSpatial, initialScale = 0.6f),
                 exit = fadeOut(clearMotion.fastEffects) + scaleOut(clearMotion.fastPage, targetScale = 0.6f)
             ) {
-                IconButton(onClick = onClear) {
+                IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         painter = painterResource(R.drawable.ic_close),
                         contentDescription = "Clear search",
@@ -516,6 +502,13 @@ fun expressiveSegmentShape(index: Int, count: Int, innerRadius: Dp, outerRadius:
     else -> RoundedCornerShape(innerRadius)
 }
 
+/** The titles' variable font axes: heavy and wide, narrowing to [TITLE_MIN_WIDTH] when space is short. */
+private const val TITLE_WEIGHT = 1000
+private const val TITLE_WIDTH = 151f
+private const val TITLE_MIN_WIDTH = 60f
+private const val TITLE_ROUNDNESS = 10f
+private val TitleLetterSpacing = 0.5.sp
+
 /**
  * Auto-fitting title text using Google Sans Flex variable font.
  * Automatically detects when the title text overflows the available width (e.g. on high-DPI screens
@@ -529,13 +522,7 @@ fun AutoFitTitleText(
     modifier: Modifier = Modifier,
     targetFontSize: TextUnit = 24.sp,
     minFontSize: TextUnit = 14.sp,
-    targetWeight: Int = 1000,
-    targetWidth: Float = 151f,
-    minWidth: Float = 60f,
-    roundness: Float = 10f,
-    letterSpacing: TextUnit = 0.5.sp,
     color: Color = Color.Unspecified,
-    textAlign: TextAlign = TextAlign.Center,
     autoScroll: Boolean = true
 ) {
     BoxWithConstraints(
@@ -557,26 +544,22 @@ fun AutoFitTitleText(
             maxWidthPx,
             targetFontSize,
             effectiveMinSp,
-            targetWeight,
-            targetWidth,
-            minWidth,
-            roundness,
             density
         ) {
             if (text.isEmpty() || maxWidthPx <= 0) {
-                targetFontSize to targetWidth
+                targetFontSize to TITLE_WIDTH
             } else {
                 fun measureText(fontSizeSp: Float, fontWidth: Float): Int {
                     val style = TextStyle(
                         fontFamily = googleSansFlex(
-                            weight = targetWeight,
+                            weight = TITLE_WEIGHT,
                             width = fontWidth,
-                            roundness = roundness,
+                            roundness = TITLE_ROUNDNESS,
                             opticalSize = fontSizeSp
                         ),
                         fontSize = fontSizeSp.sp,
-                        fontWeight = FontWeight(targetWeight),
-                        letterSpacing = letterSpacing
+                        fontWeight = FontWeight(TITLE_WEIGHT),
+                        letterSpacing = TitleLetterSpacing
                     )
                     return textMeasurer.measure(
                         text = text,
@@ -586,29 +569,29 @@ fun AutoFitTitleText(
                     ).size.width
                 }
 
-                val initialWidth = measureText(targetFontSize.value, targetWidth)
+                val initialWidth = measureText(targetFontSize.value, TITLE_WIDTH)
                 if (initialWidth <= maxWidthPx) {
-                    targetFontSize to targetWidth
+                    targetFontSize to TITLE_WIDTH
                 } else {
                     // Overflow detected! Scale font size proportionally with a safe buffer
                     val scaleFactor = (maxWidthPx.toFloat() / initialWidth.toFloat()) * 0.98f
                     var candidateSp = (targetFontSize.value * scaleFactor).coerceAtLeast(effectiveMinSp.value)
-                    var candidateWidth = targetWidth
+                    var candidateWidth = TITLE_WIDTH
                     var currentWidth = measureText(candidateSp, candidateWidth)
 
                     // If minFontSize is reached and text still overflows, scale down the font's wdth axis
                     if (currentWidth > maxWidthPx && candidateSp <= effectiveMinSp.value) {
                         val widthScale = (maxWidthPx.toFloat() / currentWidth.toFloat()) * 0.98f
-                        candidateWidth = (targetWidth * widthScale).coerceIn(minWidth, targetWidth)
+                        candidateWidth = (TITLE_WIDTH * widthScale).coerceIn(TITLE_MIN_WIDTH, TITLE_WIDTH)
                         currentWidth = measureText(candidateSp, candidateWidth)
                     }
 
                     // Fine-tuning pass to guarantee text fits strictly within maxWidthPx
-                    while (currentWidth > maxWidthPx && (candidateSp > effectiveMinSp.value || candidateWidth > minWidth)) {
+                    while (currentWidth > maxWidthPx && (candidateSp > effectiveMinSp.value || candidateWidth > TITLE_MIN_WIDTH)) {
                         if (candidateSp > effectiveMinSp.value) {
                             candidateSp = (candidateSp - 0.5f).coerceAtLeast(effectiveMinSp.value)
                         } else {
-                            candidateWidth = (candidateWidth - 5f).coerceAtLeast(minWidth)
+                            candidateWidth = (candidateWidth - 5f).coerceAtLeast(TITLE_MIN_WIDTH)
                         }
                         currentWidth = measureText(candidateSp, candidateWidth)
                     }
@@ -628,20 +611,20 @@ fun AutoFitTitleText(
             text = text,
             style = MaterialTheme.typography.titleLarge.copy(
                 fontFamily = googleSansFlex(
-                    weight = targetWeight,
+                    weight = TITLE_WEIGHT,
                     width = bestWidth,
-                    roundness = roundness,
+                    roundness = TITLE_ROUNDNESS,
                     opticalSize = bestSize.value
                 ),
                 fontSize = bestSize,
-                fontWeight = FontWeight(targetWeight),
-                letterSpacing = letterSpacing,
+                fontWeight = FontWeight(TITLE_WEIGHT),
+                letterSpacing = TitleLetterSpacing,
                 color = color
             ),
             maxLines = 1,
             softWrap = false,
             overflow = if (autoScroll) TextOverflow.Clip else TextOverflow.Ellipsis,
-            textAlign = textAlign,
+            textAlign = TextAlign.Center,
             modifier = textModifier
         )
     }
@@ -664,11 +647,6 @@ fun ExpressiveDualActionButtonBar(
     onSecondaryClick: () -> Unit,
     modifier: Modifier = Modifier,
     primaryEnabled: Boolean = true,
-    secondaryEnabled: Boolean = true,
-    primaryContainerColor: Color = MaterialTheme.colorScheme.primary,
-    primaryContentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    secondaryContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    secondaryContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     shape: Shape = RectangleShape,
     tonalElevation: Dp = 2.dp
@@ -708,14 +686,14 @@ fun ExpressiveDualActionButtonBar(
             label = "dualBarPrimaryScale"
         )
         val secondaryPressScale by animateFloatAsState(
-            targetValue = if (isSecondaryPressed && secondaryEnabled) 0.96f else 1f,
+            targetValue = if (isSecondaryPressed) 0.96f else 1f,
             animationSpec = motionScheme.fastSpatial,
             label = "dualBarSecondaryScale"
         )
 
         val primaryBgColor by animateColorAsState(
             targetValue = if (primaryEnabled) {
-                primaryContainerColor
+                MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
             },
@@ -724,7 +702,7 @@ fun ExpressiveDualActionButtonBar(
         )
         val primaryTextColor by animateColorAsState(
             targetValue = if (primaryEnabled) {
-                primaryContentColor
+                MaterialTheme.colorScheme.onPrimary
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             },
@@ -741,7 +719,7 @@ fun ExpressiveDualActionButtonBar(
             label = "dualBarPrimaryEndRadius"
         )
         val secondaryStartRadius by animateDpAsState(
-            targetValue = if (isSecondaryPressed && secondaryEnabled) fullRadius else innerRadius,
+            targetValue = if (isSecondaryPressed) fullRadius else innerRadius,
             animationSpec = motionScheme.fastSpatialSpec(),
             label = "dualBarSecondaryStartRadius"
         )
@@ -806,9 +784,8 @@ fun ExpressiveDualActionButtonBar(
                         scaleY = secondaryPressScale
                     }
                     .clip(secondaryShape)
-                    .background(secondaryContainerColor)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable(
-                        enabled = secondaryEnabled,
                         interactionSource = secondaryInteractionSource,
                         indication = ripple()
                     ) {
@@ -820,7 +797,7 @@ fun ExpressiveDualActionButtonBar(
                     text = secondaryText,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleSmall,
-                    color = secondaryContentColor,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
                 )
@@ -861,12 +838,12 @@ private fun BottomBarSurface(
 }
 
 /**
- * Tactile drag-follow wobble shared by SaneLink's buttons: while pressed, the element follows
+ * Tactile drag-follow wobble of [ExpressiveTactileButton]: while pressed, the element follows
  * the finger horizontally at 35% (clamped to ±48px) and springs back on release.
  *
  * Observes pointer events on the Initial pass without consuming them, so clicks still work.
  */
-fun Modifier.expressiveDragWobble(enabled: Boolean = true): Modifier = composed {
+private fun Modifier.expressiveDragWobble(): Modifier = composed {
     val motionScheme = LocalMotionScheme.current
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     val animatedDragOffset by animateFloatAsState(
@@ -876,8 +853,7 @@ fun Modifier.expressiveDragWobble(enabled: Boolean = true): Modifier = composed 
     )
     this
         .graphicsLayer { translationX = animatedDragOffset }
-        .pointerInput(enabled) {
-            if (!enabled) return@pointerInput
+        .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val startX = down.position.x
@@ -907,7 +883,6 @@ fun Modifier.expressiveDragWobble(enabled: Boolean = true): Modifier = composed 
 fun ExpressiveTactileButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     filled: Boolean = false,
     colors: ButtonColors? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
@@ -918,17 +893,17 @@ fun ExpressiveTactileButton(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scaleX by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.98f else 1f,
+        targetValue = if (isPressed) 0.98f else 1f,
         animationSpec = motionScheme.fastSpatial,
         label = "tactileBtnScaleX"
     )
     val scaleY by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.92f else 1f,
+        targetValue = if (isPressed) 0.92f else 1f,
         animationSpec = motionScheme.fastSpatial,
         label = "tactileBtnScaleY"
     )
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed && enabled) 14.dp else 24.dp,
+        targetValue = if (isPressed) 14.dp else 24.dp,
         animationSpec = motionScheme.fastSpatialSpec(),
         label = "tactileBtnCorner"
     )
@@ -938,12 +913,11 @@ fun ExpressiveTactileButton(
             this.scaleX = scaleX
             this.scaleY = scaleY
         }
-        .expressiveDragWobble(enabled)
+        .expressiveDragWobble()
 
     if (filled) {
         Button(
             onClick = onClick,
-            enabled = enabled,
             interactionSource = interactionSource,
             shape = RoundedCornerShape(cornerRadius),
             colors = colors ?: ButtonDefaults.buttonColors(),
@@ -954,7 +928,6 @@ fun ExpressiveTactileButton(
     } else {
         FilledTonalButton(
             onClick = onClick,
-            enabled = enabled,
             interactionSource = interactionSource,
             shape = RoundedCornerShape(cornerRadius),
             colors = colors ?: ButtonDefaults.filledTonalButtonColors(),
