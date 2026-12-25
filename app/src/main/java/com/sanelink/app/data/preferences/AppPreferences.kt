@@ -218,11 +218,17 @@ class AppPreferences(
         return replaced
     }
 
-    /** Undoes [turnAllProvidersOff]: the rules that were off before stay off; with no memory, all go on. */
-    suspend fun turnAllProvidersOn(validProviderIds: Set<String>) =
-        editBuiltInSwitches { it.allOn(validProviderIds) }
+    /**
+     * Undoes [turnAllProvidersOff]: the rules that were off before stay off; with no memory, all
+     * go on. Returns how many stay off.
+     */
+    suspend fun turnAllProvidersOn(validProviderIds: Set<String>): Int {
+        var stillOff = 0
+        editBuiltInSwitches { before -> before.allOn(validProviderIds).also { stillOff = it.disabled.size } }
+        return stillOff
+    }
 
-    /** Undo for one [turnAllProvidersOff]: puts back exactly what that call replaced. */
+    /** Puts back exactly this setup: Undo for one [turnAllProvidersOff], with what it returned. */
     suspend fun restoreProviders(switches: BuiltInSwitches) = editBuiltInSwitches { switches }
 
     suspend fun saveCustomRule(rule: CustomRule) = editCustomRules { rules ->

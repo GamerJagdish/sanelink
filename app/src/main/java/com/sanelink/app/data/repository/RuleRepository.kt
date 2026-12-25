@@ -187,9 +187,9 @@ class RuleRepository(
     suspend fun turnAllProvidersOff(): BuiltInSwitches? =
         preferences.turnAllProvidersOff(_clearUrlsData.value.providers.keys)
 
-    suspend fun turnAllProvidersOn() {
+    /** Back to the setup from before they were all turned off. Returns how many of them stay off. */
+    suspend fun turnAllProvidersOn(): Int =
         preferences.turnAllProvidersOn(_clearUrlsData.value.providers.keys)
-    }
 
     suspend fun restoreProviders(switches: BuiltInSwitches) {
         preferences.restoreProviders(switches)

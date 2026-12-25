@@ -90,6 +90,7 @@ import androidx.compose.ui.util.lerp
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.model.CustomRule
+import com.sanelink.app.core.sanitizer.BuiltInSwitches
 import com.sanelink.app.core.sanitizer.RuleIndex
 import com.sanelink.app.ui.components.AddRulePill
 import com.sanelink.app.ui.components.CatalogEntry
@@ -104,6 +105,7 @@ import com.sanelink.app.ui.components.JumpToDialog
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.LocalBottomBarHeight
+import com.sanelink.app.ui.components.dock.DockMessage
 import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.LocalHazeState
 import com.sanelink.app.ui.components.MasterRuleRow
@@ -639,7 +641,21 @@ fun RulesScreen(
                                                     collect = false
                                                 ) { app.repository.launchDetached { restoreProviders(replaced) } }
                                             } else {
-                                                app.repository.turnAllProvidersOn()
+                                                // Back to how it was, which may be only a few rules
+                                                // on. Then say so, with a way to have them all.
+                                                val stillOff = app.repository.turnAllProvidersOn()
+                                                if (stillOff > keys.size / 2) dock?.show(
+                                                    DockMessage.Undoable(
+                                                        kind = "built-in-rules-still-off",
+                                                        describe = { "$stillOff rules still off" },
+                                                        icon = R.drawable.ic_shield,
+                                                        actionLabel = "Turn on",
+                                                        actionIcon = R.drawable.ic_check,
+                                                        undos = listOf {
+                                                            app.repository.launchDetached { restoreProviders(BuiltInSwitches(emptySet())) }
+                                                        }
+                                                    )
+                                                )
                                             }
                                         }
                                     },

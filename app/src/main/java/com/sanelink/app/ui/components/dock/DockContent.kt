@@ -204,9 +204,9 @@ private fun MessageBody(
                 Spacer(Modifier.width(8.dp))
                 val slot = Modifier.dockSlot(actionDelay, SlotMove.Pop(0.6f), reducedMotion)
                 if (compact) {
-                    DockCircleButton(R.drawable.ic_undo, "Undo", filled = true, onClick = { onUndo(message) }, reducedMotion, slot)
+                    DockCircleButton(message.actionIcon, message.actionLabel, filled = true, onClick = { onUndo(message) }, reducedMotion, slot)
                 } else {
-                    DockPillButton("Undo", onClick = { onUndo(message) }, reducedMotion, slot)
+                    DockPillButton(message.actionLabel, onClick = { onUndo(message) }, reducedMotion, slot)
                 }
             }
             is DockMessage.ClipboardLink -> {
@@ -348,7 +348,7 @@ private fun recommendedTimeout(context: android.content.Context, millis: Int, fl
     } else millis
 }
 
-/** A filled pill button, 40dp tall: "Undo" or "Clean". */
+/** A filled pill button, 40dp tall: "Undo", "Clean". */
 @Composable
 private fun DockPillButton(
     text: String,
