@@ -272,26 +272,26 @@ class AppPreferences(
     }
 
     /** Snapshot of the user's setup for export (the recent links log is not included). */
-    suspend fun exportBackup(): SaneLinkBackup {
-        val prefs = context.dataStore.data.first()
-        return SaneLinkBackup(
-            exportedAt = System.currentTimeMillis(),
-            customRules = decodeCustomRules(prefs[KEY_CUSTOM_RULES]),
-            userPatches = decodeUserPatches(prefs[KEY_USER_PATCHES]),
-            disabledProviders = prefs[KEY_DISABLED_PROVIDERS] ?: emptySet(),
-            settings = BackupSettings(
-                autoSanitize = prefs[KEY_AUTO_SANITIZE] ?: true,
-                hapticFeedback = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
-                showToast = prefs[KEY_SHOW_TOAST] ?: true,
-                historyLimit = prefs[KEY_HISTORY_LIMIT] ?: RecentLinks.DEFAULT_LIMIT
-            )
+    suspend fun exportBackup(): SaneLinkBackup = backupOf(context.dataStore.data.first())
+
+    private fun backupOf(prefs: Preferences) = SaneLinkBackup(
+        exportedAt = System.currentTimeMillis(),
+        customRules = decodeCustomRules(prefs[KEY_CUSTOM_RULES]),
+        userPatches = decodeUserPatches(prefs[KEY_USER_PATCHES]),
+        disabledProviders = prefs[KEY_DISABLED_PROVIDERS] ?: emptySet(),
+        settings = BackupSettings(
+            autoSanitize = prefs[KEY_AUTO_SANITIZE] ?: true,
+            hapticFeedback = prefs[KEY_HAPTIC_FEEDBACK] ?: true,
+            showToast = prefs[KEY_SHOW_TOAST] ?: true,
+            historyLimit = prefs[KEY_HISTORY_LIMIT] ?: RecentLinks.DEFAULT_LIMIT
         )
-    }
+    )
 
     /** Applies an imported backup in one write, merged with the current setup or replacing it. */
     suspend fun importBackup(incoming: SaneLinkBackup, replace: Boolean) {
-        val result = BackupCodec.combine(exportBackup(), incoming, replace)
         context.dataStore.edit { prefs ->
+            // Read in here, so a change made just before the import isn't written over
+            val result = BackupCodec.combine(backupOf(prefs), incoming, replace)
             prefs[KEY_CUSTOM_RULES] = json.encodeToString(result.customRules)
             prefs[KEY_USER_PATCHES] = json.encodeToString(result.userPatches)
             prefs[KEY_DISABLED_PROVIDERS] = result.disabledProviders
