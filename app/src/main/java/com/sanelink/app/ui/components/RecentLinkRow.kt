@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -670,7 +671,10 @@ internal fun CopyOriginalPill(compact: Boolean, onClick: () -> Unit) {
         restingCorner = 16,
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .semantics { contentDescription = "Copy original link" }
+            .semantics {
+                role = Role.Button
+                contentDescription = "Copy original link"
+            }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
