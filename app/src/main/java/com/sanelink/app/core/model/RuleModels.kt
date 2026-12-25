@@ -112,6 +112,21 @@ data class CustomRule(
     val keepBuiltInCleaning: Boolean = false
 )
 
+/**
+ * These rules with a new id for each one that repeats an earlier rule's, since lists and edits
+ * find a rule by its id. The new id is the old one with a number ("abc#2"), never a random one,
+ * so reading the same rules again gives the same ids.
+ */
+fun List<CustomRule>.withDistinctIds(): List<CustomRule> {
+    val taken = mapTo(HashSet()) { it.id }
+    if (taken.size == size) return this
+    val seen = HashSet<String>()
+    return map { rule ->
+        if (seen.add(rule.id)) return@map rule
+        rule.copy(id = generateSequence(2) { it + 1 }.map { "${rule.id}#$it" }.first(taken::add))
+    }
+}
+
 data class SanitizerResult(
     val cleanText: String,
     val removedParameters: List<String> = emptyList(),

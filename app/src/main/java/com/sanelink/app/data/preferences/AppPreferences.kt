@@ -19,6 +19,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.core.model.UserPatch
+import com.sanelink.app.core.model.withDistinctIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,9 +58,10 @@ class AppPreferences(
     }
 
     // Custom rules and user patches are stored as JSON strings. Unreadable JSON counts as empty.
+    // SaneLink 1.6 and older could store a backup's repeated rule ids, which crashes the list.
     private fun decodeCustomRules(raw: String?): List<CustomRule> =
         if (raw.isNullOrBlank()) emptyList()
-        else runCatching { json.decodeFromString<List<CustomRule>>(raw) }.getOrDefault(emptyList())
+        else runCatching { json.decodeFromString<List<CustomRule>>(raw) }.getOrDefault(emptyList()).withDistinctIds()
 
     private fun decodeUserPatches(raw: String?): Map<String, UserPatch> =
         if (raw.isNullOrBlank()) emptyMap()

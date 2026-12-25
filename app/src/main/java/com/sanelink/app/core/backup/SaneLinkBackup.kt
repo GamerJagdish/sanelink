@@ -2,6 +2,7 @@ package com.sanelink.app.core.backup
 
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.UserPatch
+import com.sanelink.app.core.model.withDistinctIds
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -64,7 +65,8 @@ object BackupCodec {
         if (backup.version > SaneLinkBackup.VERSION) {
             return BackupParseResult.Error("This backup is from a newer SaneLink. Update the app, then try again.")
         }
-        return BackupParseResult.Success(backup)
+        // An edited or joined-up file can repeat an id; both rules stay
+        return BackupParseResult.Success(backup.copy(customRules = backup.customRules.withDistinctIds()))
     }
 
     /**

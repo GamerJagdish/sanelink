@@ -3,6 +3,7 @@ package com.sanelink.app.core.backup
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.DomainSwap
 import com.sanelink.app.core.model.UserPatch
+import com.sanelink.app.core.model.withDistinctIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,23 @@ class BackupCodecTest {
     fun `ignores unknown fields from future minor additions`() {
         val text = """{"format":"sanelink-backup","version":1,"somethingNew":true,"customRules":[]}"""
         assertTrue(BackupCodec.decode(text) is BackupParseResult.Success)
+    }
+
+    @Test
+    fun `a repeated rule id gets its own id and both rules stay`() {
+        val doubled = full.copy(customRules = listOf(reddit, x.copy(id = "r"), x.copy(id = "r#2"), x.copy(id = "r", name = "Third")))
+        val rules = (BackupCodec.decode(BackupCodec.encode(doubled)) as BackupParseResult.Success).backup.customRules
+        assertEquals(listOf("Reddit", "X", "X", "Third"), rules.map { it.name })
+        // The first keeps its id, and a new one never lands on an id another rule already has
+        assertEquals(listOf("r", "r#3", "r#2", "r#4"), rules.map { it.id })
+    }
+
+    @Test
+    fun `distinct ids are the same on every read and leave distinct rules alone`() {
+        val stored = listOf(reddit, x.copy(id = "r"), x)
+        assertEquals(stored.withDistinctIds(), stored.withDistinctIds())
+        assertEquals(stored.withDistinctIds(), stored.withDistinctIds().withDistinctIds())
+        assertEquals(full.customRules, full.customRules.withDistinctIds())
     }
 
     @Test
