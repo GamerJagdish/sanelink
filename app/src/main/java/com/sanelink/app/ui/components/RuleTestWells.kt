@@ -20,11 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
@@ -39,13 +34,12 @@ import com.sanelink.app.core.history.redirectChipLabel
 import com.sanelink.app.core.history.trackerRanges
 import com.sanelink.app.core.history.unplacedTrackers
 import com.sanelink.app.ui.theme.GoogleSansCode
-import kotlin.math.max
-import kotlin.math.min
 
 /*
  * The custom rule editor's live test: the Recent page's Before and After wells, with one change.
  * The Before well tells apart what the rule being written removes (the tracker color) from what
- * other rules remove (neutral grey). Kept apart from RecentLinkRow so the Recent page can't change.
+ * other rules remove (neutral grey). The layout is kept apart from RecentLinkRow so neither page
+ * changes with the other; only the drawing and text pieces in LinkText.kt are shared.
  */
 
 private const val TEST_MAX_LINES = 8
@@ -63,7 +57,6 @@ private fun isRedirect(entry: String) = entry.startsWith("redirect:")
 @Composable
 internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<String>, yours: Set<String>) {
     val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
 
     val hostChanged = remember(original, clean) {
         val before = linkHost(original)
@@ -103,7 +96,7 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
     val hiddenNames by remember(original, ranges) {
         derivedStateOf {
             val l = layout ?: return@derivedStateOf emptyList<String>()
-            val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
+            val visibleEnd = l.shownEnd()
             ranges.filter { it.first >= visibleEnd }.map { original.substring(it).substringBefore('=') }
         }
     }
@@ -125,8 +118,6 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
             if (byOthers.isNotEmpty()) append(" Removed by other rules: ${byOthers.joinToString(", ")}.")
         }
     }
-    val yoursLight = scheme.tertiaryContainer
-    val othersLight = scheme.surfaceContainerHighest
 
     Surface(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
@@ -149,31 +140,8 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
                 maxLines = TEST_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { layout = it },
-                modifier = Modifier.drawBehind {
-                    val l = layout ?: return@drawBehind
-                    if (ranges.isEmpty() || l.lineCount == 0) return@drawBehind
-                    val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
-                    val bleed = with(density) { 2.dp.toPx() }
-                    val radius = with(density) { 6.dp.toPx() }
-                    ranges.forEachIndexed { i, r ->
-                        if (r.first >= visibleEnd) return@forEachIndexed
-                        val end = min(r.last + 1, visibleEnd)
-                        for (line in l.getLineForOffset(r.first)..l.getLineForOffset(end - 1)) {
-                            val s = max(r.first, l.getLineStart(line))
-                            val t = min(end, l.getLineEnd(line, visibleEnd = true))
-                            if (t <= s) continue
-                            // Edges from the glyphs themselves: an offset at a line break would
-                            // resolve to the start of the next line
-                            val x0 = l.getBoundingBox(s).left
-                            val x1 = l.getBoundingBox(t - 1).right
-                            drawRoundRect(
-                                color = if (mine[i]) yoursLight else othersLight,
-                                topLeft = Offset(min(x0, x1) - bleed, l.getLineTop(line)),
-                                size = Size(kotlin.math.abs(x1 - x0) + 2 * bleed, l.getLineBottom(line) - l.getLineTop(line)),
-                                cornerRadius = CornerRadius(radius)
-                            )
-                        }
-                    }
+                modifier = Modifier.trackerHighlights({ layout }, ranges) { i ->
+                    if (mine[i]) scheme.tertiaryContainer else scheme.surfaceContainerHighest
                 }
             )
             if (chips.isNotEmpty()) {

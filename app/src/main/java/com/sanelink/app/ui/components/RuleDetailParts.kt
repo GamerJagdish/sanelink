@@ -68,9 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -138,7 +136,6 @@ import com.sanelink.app.util.performClickHapticIfEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -601,38 +598,6 @@ private class TrackerStyleTransformation(private val styled: AnnotatedString) : 
 }
 
 /**
- * Paints the tracker highlighter behind [ranges] of a text laid out as [layout], read only
- * while drawing. Skipped while the text scrolls inside its field (offsets would be off).
- */
-private fun Modifier.trackerHighlights(layout: () -> TextLayoutResult?, ranges: List<IntRange>, color: Color): Modifier =
-    drawBehind {
-        if (ranges.isEmpty()) return@drawBehind
-        val l = layout() ?: return@drawBehind
-        if (l.size.height > size.height + 1f) return@drawBehind
-        val textLength = l.layoutInput.text.length
-        val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
-        val bleed = 2.dp.toPx()
-        val radius = 6.dp.toPx()
-        ranges.forEach { r ->
-            if (r.first >= visibleEnd || r.last >= textLength) return@forEach
-            val end = min(r.last + 1, visibleEnd)
-            for (line in l.getLineForOffset(r.first)..l.getLineForOffset(end - 1)) {
-                val s = max(r.first, l.getLineStart(line))
-                val t = min(end, l.getLineEnd(line, visibleEnd = true))
-                if (t <= s) continue
-                val x0 = l.getBoundingBox(s).left
-                val x1 = l.getBoundingBox(t - 1).right
-                drawRoundRect(
-                    color = color,
-                    topLeft = Offset(min(x0, x1) - bleed, l.getLineTop(line)),
-                    size = Size(abs(x1 - x0) + 2 * bleed, l.getLineBottom(line) - l.getLineTop(line)),
-                    cornerRadius = CornerRadius(radius)
-                )
-            }
-        }
-    }
-
-/**
  * The link to try, editable: trackers this rule strips are struck where they sit on the
  * tracker highlighter, as on the Recent links page. [result] only styles the text it was
  * worked out for ([resultFor]); a pending one never paints on edited text.
@@ -730,7 +695,7 @@ internal fun EditableBeforeWell(
                 .fillMaxWidth()
                 .padding(end = 4.dp)
                 .onFocusChanged { if (it.isFocused) keyboard?.show() }
-                .trackerHighlights({ layout }, ranges, scheme.tertiaryContainer)
+                .trackerHighlights({ layout }, ranges) { scheme.tertiaryContainer }
                 .semantics {
                     contentDescription = if (removedSpoken.isEmpty()) "Link to try" else "Link to try. Removed: $removedSpoken"
                 },

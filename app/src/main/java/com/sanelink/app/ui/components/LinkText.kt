@@ -7,9 +7,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -17,6 +22,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.sanelink.app.ui.theme.GoogleSansCode
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 private val LinkParts = Regex("""^(https?://)(www\.)?([^/?#\s]+)(.*)$""", RegexOption.IGNORE_CASE)
 
@@ -37,6 +45,44 @@ internal fun cleanLinkAnnotated(link: String, muted: Color, strong: Color): Anno
         }
     }
 }
+
+/** Where the shown text ends: at its last character, or earlier when it's cut off with an ellipsis. */
+internal fun TextLayoutResult.shownEnd(): Int = if (lineCount == 0) 0 else getLineEnd(lineCount - 1, visibleEnd = true)
+
+/**
+ * Paints the tracker highlighter behind [ranges] of a text laid out as [layout], each in the
+ * [color] for its index, read only while drawing. Skipped while the text scrolls inside its
+ * field (offsets would be off).
+ */
+internal fun Modifier.trackerHighlights(layout: () -> TextLayoutResult?, ranges: List<IntRange>, color: (Int) -> Color): Modifier =
+    drawBehind {
+        if (ranges.isEmpty()) return@drawBehind
+        val l = layout() ?: return@drawBehind
+        if (l.size.height > size.height + 1f) return@drawBehind
+        val textLength = l.layoutInput.text.length
+        val shownEnd = l.shownEnd()
+        val bleed = 2.dp.toPx()
+        val radius = CornerRadius(6.dp.toPx())
+        ranges.forEachIndexed { i, r ->
+            if (r.first >= shownEnd || r.last >= textLength) return@forEachIndexed
+            val end = min(r.last + 1, shownEnd)
+            for (line in l.getLineForOffset(r.first)..l.getLineForOffset(end - 1)) {
+                val s = max(r.first, l.getLineStart(line))
+                val t = min(end, l.getLineEnd(line, visibleEnd = true))
+                if (t <= s) continue
+                // Edges from the glyphs themselves: an offset at a line break would resolve to
+                // the start of the next line
+                val x0 = l.getBoundingBox(s).left
+                val x1 = l.getBoundingBox(t - 1).right
+                drawRoundRect(
+                    color = color(i),
+                    topLeft = Offset(min(x0, x1) - bleed, l.getLineTop(line)),
+                    size = Size(abs(x1 - x0) + 2 * bleed, l.getLineBottom(line) - l.getLineTop(line)),
+                    cornerRadius = radius
+                )
+            }
+        }
+    }
 
 /**
  * A removed tracker: struck through, in the tracker color. [struck] off (with other colors) for

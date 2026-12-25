@@ -57,10 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
@@ -106,7 +103,6 @@ import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlin.math.max
 import kotlin.math.min
 
 /** Where a recent row lives: the dashboard's peek (no Delete, shorter details) or the full page. */
@@ -514,7 +510,6 @@ private fun TimeSlot(copied: Boolean, timeLabel: String, style: TextStyle) {
 @Composable
 internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boolean, onCopyOriginal: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
     val maxLines = if (variant == RecentRowVariant.Dashboard) 4 else 8
     val maxChips = if (variant == RecentRowVariant.Dashboard) 6 else 12
     val original = link.original
@@ -555,7 +550,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
     val hiddenNames by remember(ranges) {
         derivedStateOf {
             val l = layout ?: return@derivedStateOf emptyList<String>()
-            val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
+            val visibleEnd = l.shownEnd()
             ranges.filter { it.first >= visibleEnd }.map { original.substring(it).substringBefore('=') }
         }
     }
@@ -568,7 +563,6 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
         }
         (hiddenNames + unplaced).distinct()
     }
-    val highlighter = scheme.tertiaryContainer
 
     Surface(
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
@@ -598,32 +592,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
                     maxLines = maxLines,
                     overflow = TextOverflow.Ellipsis,
                     onTextLayout = { layout = it },
-                    modifier = Modifier.drawBehind {
-                        val l = layout ?: return@drawBehind
-                        if (ranges.isEmpty()) return@drawBehind
-                        val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
-                        val bleed = with(density) { 2.dp.toPx() }
-                        val radius = with(density) { 6.dp.toPx() }
-                        ranges.forEach { r ->
-                            if (r.first >= visibleEnd) return@forEach
-                            val end = min(r.last + 1, visibleEnd)
-                            for (line in l.getLineForOffset(r.first)..l.getLineForOffset(end - 1)) {
-                                val s = max(r.first, l.getLineStart(line))
-                                val t = min(end, l.getLineEnd(line, visibleEnd = true))
-                                if (t <= s) continue
-                                // Edges from the glyphs themselves: an offset at a line break would
-                                // resolve to the start of the next line
-                                val x0 = l.getBoundingBox(s).left
-                                val x1 = l.getBoundingBox(t - 1).right
-                                drawRoundRect(
-                                    color = highlighter,
-                                    topLeft = Offset(min(x0, x1) - bleed, l.getLineTop(line)),
-                                    size = Size(kotlin.math.abs(x1 - x0) + 2 * bleed, l.getLineBottom(line) - l.getLineTop(line)),
-                                    cornerRadius = CornerRadius(radius)
-                                )
-                            }
-                        }
-                    }
+                    modifier = Modifier.trackerHighlights({ layout }, ranges) { scheme.tertiaryContainer }
                 )
             }
             if (chips.isNotEmpty()) {
