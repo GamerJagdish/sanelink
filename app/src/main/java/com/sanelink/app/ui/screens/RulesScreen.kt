@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +42,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -72,6 +75,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -585,18 +589,8 @@ fun RulesScreen(
                     .fillMaxSize()
                     .nestedScroll(rememberOuterPagerHandoff(subTabPagerState, parentPagerState, motion.defaultPageSpec()))
             ) { page ->
-                val overscroll = rememberOverscrollEffect()
                 if (page == 0) {
-                    LazyColumn(
-                        state = builtInListState,
-                        // The stretch moves the painted sheet with the rows, so its curve never steps
-                        overscrollEffect = overscroll?.withoutVisualEffect(),
-                        contentPadding = PaddingValues(bottom = bottomBar + 24.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
-                            .listSheet(top = sharedTop, color = sheetColor)
-                    ) {
+                    RulesSheetList(builtInListState, sharedTop, sheetColor) {
                         item(key = "lead", contentType = "lead") {
                             Column {
                                 Spacer(Modifier.height(ListGap))
@@ -649,8 +643,7 @@ fun RulesScreen(
                                             }
                                         }
                                     },
-                                    modifier = Modifier
-                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    modifier = rowMotion(itemFade, itemPlacement)
                                         .padding(horizontal = gutter)
                                         .padding(bottom = 3.dp)
                                         .graphicsLayer { alpha = listAlpha.value }
@@ -670,8 +663,7 @@ fun RulesScreen(
                                         compact = compact,
                                         onToggle = onToggleProvider,
                                         onOpen = onOpenProvider,
-                                        modifier = Modifier
-                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        modifier = rowMotion(itemFade, itemPlacement)
                                             .padding(horizontal = gutter)
                                             .padding(bottom = 24.dp)
                                             .graphicsLayer { alpha = listAlpha.value }
@@ -692,8 +684,7 @@ fun RulesScreen(
                                     color = scheme.onSurface,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    modifier = rowMotion(itemFade, itemPlacement)
                                         .padding(start = gutter + 8.dp, end = gutter, top = 4.dp, bottom = 10.dp)
                                         .semantics { heading() }
                                 )
@@ -707,8 +698,7 @@ fun RulesScreen(
                                     first = item.first,
                                     gutter = gutter,
                                     onJump = { jumpOpen = true },
-                                    modifier = Modifier
-                                        .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    modifier = rowMotion(itemFade, itemPlacement)
                                         .graphicsLayer { alpha = listAlpha.value }
                                 )
                                 is RowItem -> {
@@ -727,8 +717,7 @@ fun RulesScreen(
                                         compact = compact,
                                         onToggle = onToggleProvider,
                                         onOpen = onOpenProvider,
-                                        modifier = Modifier
-                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        modifier = rowMotion(itemFade, itemPlacement)
                                             .padding(horizontal = gutter)
                                             .padding(bottom = if (item.index == item.count - 1) 0.dp else 3.dp)
                                             .graphicsLayer { alpha = listAlpha.value }
@@ -764,7 +753,7 @@ fun RulesScreen(
                                             pickFilter(RuleFilter.All)
                                         }
                                     },
-                                    modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                    modifier = rowMotion(itemFade, itemPlacement)
                                 )
                             }
                         }
@@ -772,15 +761,7 @@ fun RulesScreen(
                 } else {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val emptyMin = maxHeight - ListGap - 76.dp - bottomBar - 24.dp
-                        LazyColumn(
-                            state = customListState,
-                            overscrollEffect = overscroll?.withoutVisualEffect(),
-                            contentPadding = PaddingValues(bottom = bottomBar + 24.dp),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
-                                .listSheet(top = sharedTop, color = sheetColor)
-                        ) {
+                        RulesSheetList(customListState, sharedTop, sheetColor) {
                             item(key = "lead", contentType = "lead") {
                                 AddRulePill(
                                     onClick = onAddCustomRule,
@@ -794,7 +775,7 @@ fun RulesScreen(
                                 customRules.isEmpty() -> item(key = "empty", contentType = "empty") {
                                     CustomEmpty(
                                         minHeight = emptyMin,
-                                        modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        modifier = rowMotion(itemFade, itemPlacement)
                                     )
                                 }
                                 shownCustom.isEmpty() && !hitsPending -> item(key = "none", contentType = "none") {
@@ -806,7 +787,7 @@ fun RulesScreen(
                                         onAction = {
                                             scope.launch { subTabPagerState.animateScrollToPage(0, animationSpec = motion.defaultPageSpec()) }
                                         },
-                                        modifier = Modifier.animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        modifier = rowMotion(itemFade, itemPlacement)
                                     )
                                 }
                                 else -> itemsIndexed(shownCustom, key = { _, rule -> rule.id }, contentType = { _, _ -> "row" }) { i, rule ->
@@ -820,8 +801,7 @@ fun RulesScreen(
                                         onToggle = onToggleCustom,
                                         onEdit = onEditCustomRule,
                                         onAskDelete = onAskDelete,
-                                        modifier = Modifier
-                                            .animateItem(fadeInSpec = itemFade, placementSpec = itemPlacement, fadeOutSpec = itemFade)
+                                        modifier = rowMotion(itemFade, itemPlacement)
                                             .padding(horizontal = gutter)
                                             .padding(bottom = if (i == shownCustom.lastIndex) 0.dp else 3.dp)
                                     )
@@ -855,6 +835,29 @@ fun RulesScreen(
     }
 }
 
+/** One page's list, on the raised sheet it shares with the other page. */
+@Composable
+private fun RulesSheetList(state: LazyListState, sheetTop: () -> Float?, sheetColor: Color, content: LazyListScope.() -> Unit) {
+    val overscroll = rememberOverscrollEffect()
+    LazyColumn(
+        state = state,
+        // The stretch moves the painted sheet with the rows, so its curve never steps
+        overscrollEffect = overscroll?.withoutVisualEffect(),
+        contentPadding = PaddingValues(bottom = LocalBottomBarHeight.current + 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (overscroll != null) Modifier.overscroll(overscroll) else Modifier)
+            .listSheet(top = sheetTop, color = sheetColor),
+        content = content
+    )
+}
+
+/** How a row (or a pill) comes, goes and moves in its list. Null specs switch a part off. */
+private fun LazyItemScope.rowMotion(
+    fade: FiniteAnimationSpec<Float>?,
+    placement: FiniteAnimationSpec<IntOffset>?
+): Modifier = Modifier.animateItem(fadeInSpec = fade, placementSpec = placement, fadeOutSpec = fade)
+
 /** The Built-in page's quick filters, scrolling sideways; a picked pill slides fully into view. */
 @Composable
 private fun FilterRow(
@@ -886,11 +889,7 @@ private fun FilterRow(
                 onClick = { onPick(f) },
                 spoken = if (f == RuleFilter.All) "Show all rules" else "${f.label}, ${n ?: 0} " + if (n == 1) "rule" else "rules",
                 monogram = if (f == RuleFilter.YourSites) topSite else null,
-                modifier = Modifier.animateItem(
-                    fadeInSpec = motion.fastEffects,
-                    placementSpec = motion.defaultPageSpec(),
-                    fadeOutSpec = motion.fastEffects
-                )
+                modifier = rowMotion(motion.fastEffects, motion.defaultPageSpec())
             )
         }
     }
