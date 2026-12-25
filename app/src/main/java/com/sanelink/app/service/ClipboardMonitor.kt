@@ -112,6 +112,8 @@ object ClipboardMonitor {
     /** When the log reader last saw another process's line (uptime ms); proof logs still flow. */
     @Volatile private var lastForeignLineAt = 0L
     private var launchedAt = 0L
+    /** When the running log reader was started (uptime ms). */
+    private var logReaderStartedAt = 0L
     private val livenessCheck = Runnable { checkLiveness() }
     /** When the reader activity was last opened for a copy and hasn't had focus since; 0 if none. */
     private var readerOpenedAt = 0L
@@ -251,6 +253,8 @@ object ClipboardMonitor {
         // Only a reader that already has access can prove anything; a new one has its own check
         if (logcatProcess?.isAliveCompat() != true || awaitingLogConsent) return
         if (_status.value.shizukuActive || ShizukuManager.cleaning.value) return
+        // Started after the screen (say, once Shizuku had its chance): it never saw the launch lines
+        if (logReaderStartedAt > launchedAt) return
         // The launch line is logged just before the screen starts, so allow for that
         val silent = lastForeignLineAt < launchedAt - PROBE_LOOKBACK_MS
         if (silent != _status.value.logsSilent) {
@@ -388,6 +392,7 @@ object ClipboardMonitor {
             return
         }
         logcatProcess = process
+        logReaderStartedAt = SystemClock.uptimeMillis()
         _status.update { it.copy(logStreamRunning = true, logStreamNeedsAppOpen = false) }
         awaitingLogConsent = needsConsent
         if (needsConsent) {

@@ -120,7 +120,7 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
     val container by animateColorAsState(
         when (status) {
             ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.primary
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseSurface
+            ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> scheme.inverseSurface
             ProtectionStatus.PAUSED -> scheme.surfaceContainerHigh
         },
         motion.defaultColorEffects,
@@ -129,7 +129,7 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
     val content by animateColorAsState(
         when (status) {
             ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.onPrimary
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseOnSurface
+            ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> scheme.inverseOnSurface
             ProtectionStatus.PAUSED -> scheme.onSurface
         },
         motion.defaultColorEffects,
@@ -138,7 +138,7 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
     val shape by animateColorAsState(
         when (status) {
             ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.primaryContainer
-            ProtectionStatus.NEEDS_SETUP -> scheme.inversePrimary
+            ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> scheme.inversePrimary
             ProtectionStatus.PAUSED -> scheme.secondaryContainer
         },
         motion.defaultColorEffects,
@@ -147,7 +147,7 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
     val face by animateColorAsState(
         when (status) {
             ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> scheme.onPrimaryContainer
-            ProtectionStatus.NEEDS_SETUP -> scheme.inverseSurface
+            ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> scheme.inverseSurface
             ProtectionStatus.PAUSED -> scheme.onSecondaryContainer
         },
         motion.defaultColorEffects,
@@ -161,7 +161,7 @@ internal fun rememberAutoMastheadColors(status: ProtectionStatus): AutoMastheadC
 internal fun autoStatusPolygon(status: ProtectionStatus): RoundedPolygon = when (status) {
     ProtectionStatus.FULL -> MaterialShapes.Cookie12Sided   // calm, scalloped
     ProtectionStatus.PARTIAL -> MaterialShapes.Cookie9Sided
-    ProtectionStatus.NEEDS_SETUP -> MaterialShapes.Sunny     // asks for attention
+    ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> MaterialShapes.Sunny     // asks for attention
     ProtectionStatus.PAUSED -> MaterialShapes.Boom           // chaos: insane links
 }
 

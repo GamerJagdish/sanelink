@@ -60,8 +60,8 @@ class LogModeService : Service() {
             s.launch {
                 combine(ClipboardMonitor.status, ShizukuManager.cleaning) { status, cleaning ->
                     when {
-                        // Shizuku cleaning, or its watch catching copies for the reader
-                        cleaning || status.shizukuActive -> Notice.SHIZUKU
+                        // Shizuku cleaning, or its watch catching copies for the reader (unless that's blocked)
+                        cleaning || (status.shizukuActive && !status.readerBlocked) -> Notice.SHIZUKU
                         status.logAccessDenied -> Notice.DECLINED
                         // Running, but this phone keeps it from working
                         status.readerBlocked -> Notice.BLOCKED

@@ -142,6 +142,7 @@ internal fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
     AutoSanitizeState.FULL -> ProtectionStatus.FULL
     AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
     AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP
+    AutoSanitizeState.BLOCKED -> ProtectionStatus.BLOCKED
     AutoSanitizeState.PAUSED -> ProtectionStatus.PAUSED
 }
 
@@ -403,10 +404,9 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                 val (firstLane, secondLane) = when {
                     // Lite: two ways to catch every copy, Shizuku and device logs
                     lite && LogModeAccess.needsSignal -> liteShizukuLane(facts) to liteLogsLane(facts)
-                    // Lite below Android 10: the clipboard listener catches every copy
-                    lite -> copyButtonsLane(true) to selectedTextLane(facts)
-                    // With Shizuku cleaning, copy buttons are caught without the service too
-                    else -> copyButtonsLane(facts.serviceEnabled || facts.shizukuCleaning) to selectedTextLane(facts)
+                    // Below Android 10 the clipboard listener catches every copy.
+                    // Full: with Shizuku cleaning, copy buttons are caught without the service too
+                    else -> copyButtonsLane(facts) to selectedTextLane(facts)
                 }
                 SetupMasthead(
                     status = state.toProtection(),
@@ -427,6 +427,13 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                                 showStep(KEY_HEAD_COPY)
                             }
                             lite -> showStep("head-run")
+                            // Blocked: both lanes lead to the step that explains it
+                            facts.method == DetectionMethod.BLOCKED ->
+                                if (facts.troubleAt(AutoStep.ACCESSIBILITY) != null) showStep(KEY_A11Y)
+                                else {
+                                    picked = AutoCopyPath.ADB
+                                    showStep(KEY_HEAD_COPY)
+                                }
                             else -> showStep(if (lane == 1 && LogModeAccess.needsSignal) KEY_HEAD_COPY else KEY_A11Y)
                         }
                     },
@@ -441,6 +448,7 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
             }
             if (!lite) item(key = KEY_A11Y) {
                 val (line, plain) = row(AutoStep.ACCESSIBILITY)
+                val trouble = facts.troubleAt(AutoStep.ACCESSIBILITY)
                 Box(Modifier.padding(horizontal = gutter)) {
                     AutoStepRow(
                         index = 0,
@@ -451,12 +459,16 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                         subline = line,
                         sublinePlain = plain,
                         compact = compact,
-                        action = AutoStepAction(
+                        action = trouble?.let { troubleAction(context, it) } ?: AutoStepAction(
                             label = if (facts.serviceEnabled) "Manage" else "Open settings",
                             icon = R.drawable.ic_open_in_new,
                             onClick = { openAccessibilitySettings(context) }
                         ),
                         extra = {
+                            val shownTrouble = rememberExitingValue(trouble)
+                            AutoStepExtra(visible = trouble != null) {
+                                if (shownTrouble != null) StepNote(troubleNote(shownTrouble))
+                            }
                             AutoStepExtra(
                                 visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !facts.serviceEnabled && fromFile
                             ) { GreyedOutWell() }
@@ -685,7 +697,7 @@ private fun troubleAction(context: Context, trouble: LogTrouble): AutoStepAction
 
 private fun troubleNote(trouble: LogTrouble): String = when (trouble) {
     LogTrouble.BLOCKED ->
-        "Your phone stopped SaneLink from reading a copy in the background. In App info, allow pop-ups or windows in the background (OnePlus and OPPO: Display pop-up windows while running in background)."
+        "Your phone stopped SaneLink from reading a copy in the background. In App info, allow pop-ups or windows in the background (OnePlus and OPPO: Display pop-up windows while running in background). Then copy a link to check."
     LogTrouble.SILENT ->
         "Some phones stop sharing device logs when Developer options is turned off. Keep it on, or let Shizuku clean copies."
 }
@@ -771,26 +783,35 @@ private fun SetupMasthead(
     }
 }
 
-private fun copyButtonsLane(serviceEnabled: Boolean) = AutoLaneModel(
-    label = "Copy buttons",
-    caption = if (serviceEnabled) "Caught" else "Not yet",
-    caught = serviceEnabled,
-    spoken = if (serviceEnabled) "Copy buttons, caught" else "Copy buttons, not caught yet"
-)
+private fun copyButtonsLane(facts: AutoSetupFacts): AutoLaneModel {
+    val blocked = facts.method == DetectionMethod.BLOCKED
+    val caught = !blocked && facts.method != DetectionMethod.NONE
+    return AutoLaneModel(
+        label = "Copy buttons",
+        caption = if (caught) "Caught" else if (blocked) troubleCaption(LogTrouble.BLOCKED) else "Not yet",
+        caught = caught,
+        spoken = "Copy buttons, " + if (caught) "caught" else if (blocked) "blocked by phone" else "not caught yet"
+    )
+}
 
 private fun selectedTextLane(facts: AutoSetupFacts): AutoLaneModel {
+    val trouble = if (facts.method == DetectionMethod.BLOCKED) LogTrouble.BLOCKED else facts.logTrouble
     val caption = when (facts.method) {
         DetectionMethod.DIRECT -> "Caught"
         DetectionMethod.SHIZUKU -> "Through Shizuku"
         DetectionMethod.ADB -> "Through device logs"
-        DetectionMethod.COPY_BUTTONS, DetectionMethod.NONE -> facts.logTrouble?.let(::troubleCaption) ?: "Not yet"
+        DetectionMethod.COPY_BUTTONS, DetectionMethod.BLOCKED, DetectionMethod.NONE ->
+            trouble?.let(::troubleCaption) ?: "Not yet"
     }
-    val caught = facts.method != DetectionMethod.COPY_BUTTONS && facts.method != DetectionMethod.NONE
+    val caught = when (facts.method) {
+        DetectionMethod.DIRECT, DetectionMethod.SHIZUKU, DetectionMethod.ADB -> true
+        DetectionMethod.COPY_BUTTONS, DetectionMethod.BLOCKED, DetectionMethod.NONE -> false
+    }
     return AutoLaneModel(
         label = "Selected text",
         caption = caption,
         caught = caught,
-        spoken = if (caught) "Selected text, ${caption.lowercase()}" else "Selected text, not caught yet"
+        spoken = if (caught || trouble != null) "Selected text, ${caption.lowercase()}" else "Selected text, not caught yet"
     )
 }
 
@@ -864,6 +885,7 @@ private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorSchem
     val trouble = facts.troubleAt(step)
     return when (step) {
         AutoStep.ACCESSIBILITY -> when {
+            trouble != null -> troubleLine(trouble, scheme)
             done -> line(scheme, Tone.DONE to "On")
             facts.shizukuCleaning -> line(scheme, Tone.DONE to "Not needed", Tone.REST to "Shizuku cleans every copy")
             else -> line(scheme, Tone.EMPHASIS to "Required", Tone.REST to "Settings › Accessibility › SaneLink")

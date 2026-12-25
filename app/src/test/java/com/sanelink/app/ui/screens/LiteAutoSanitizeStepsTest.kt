@@ -137,12 +137,16 @@ class LiteAutoSanitizeStepsTest {
             // Connected but not cleaning yet
             lite(shizuku = ShizukuManager.State.ACTIVE),
             logs.copy(status = logs.status.copy(logsSilent = true)),
-            logs.copy(status = logs.status.copy(readerBlocked = true))
+            // Blocked before device logs were set up: that comes first
+            lite(status = ClipboardMonitor.Status(readerBlocked = true))
         )
         for (f in waiting) {
             assertEquals(DetectionMethod.NONE, f.method)
             assertEquals(AutoSanitizeState.NEEDS_SETUP, f.state(autoEnabled = true))
         }
+        val blocked = logs.copy(status = logs.status.copy(readerBlocked = true))
+        assertEquals(DetectionMethod.BLOCKED, blocked.method)
+        assertEquals(AutoSanitizeState.BLOCKED, blocked.state(autoEnabled = true))
         assertEquals(DetectionMethod.SHIZUKU, lite(cleaning = true).method)
         assertEquals(DetectionMethod.DIRECT, lite().copy(catchesSelectedText = false).method)
     }

@@ -396,6 +396,7 @@ private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (sum
     }
     AutoSanitizeState.PARTIAL -> listOf("Copy buttons only")
     AutoSanitizeState.NEEDS_SETUP -> listOf(if (Edition.lite) "Needs Shizuku or device logs" else "Accessibility service off")
+    AutoSanitizeState.BLOCKED -> listOf("Blocked by your phone")
     AutoSanitizeState.PAUSED -> listOf("Paused")
 }
 
@@ -408,7 +409,7 @@ private fun capsulePalette(state: AutoSanitizeState): CapsulePalette {
     return when (state) {
         AutoSanitizeState.FULL, AutoSanitizeState.PARTIAL ->
             CapsulePalette(scheme.primary, scheme.onPrimary, scheme.primaryContainer, scheme.onPrimaryContainer)
-        AutoSanitizeState.NEEDS_SETUP ->
+        AutoSanitizeState.NEEDS_SETUP, AutoSanitizeState.BLOCKED ->
             CapsulePalette(scheme.inverseSurface, scheme.inverseOnSurface, scheme.inversePrimary, scheme.inverseSurface)
         AutoSanitizeState.PAUSED ->
             CapsulePalette(scheme.surfaceContainerHigh, scheme.onSurface, scheme.surfaceContainerHighest, scheme.onSurfaceVariant)
@@ -439,7 +440,7 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
     val scale = animateFloatAsState(if (pressed) 0.98f else 1f, motion.fastSpatial, label = "capsuleScale")
     val words = remember(summary) { capsuleWords(summary) }
     val spoken = words.joinToString(", ")
-    val needsSetup = state == AutoSanitizeState.NEEDS_SETUP
+    val needsSetup = state == AutoSanitizeState.NEEDS_SETUP || state == AutoSanitizeState.BLOCKED
     val paused = state == AutoSanitizeState.PAUSED
     val outlineColor = scheme.outlineVariant.copy(alpha = 0.35f)
 

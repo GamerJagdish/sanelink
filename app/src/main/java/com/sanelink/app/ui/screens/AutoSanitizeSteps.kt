@@ -11,10 +11,16 @@ import com.sanelink.app.ui.components.AutoStepState
  */
 
 /** Overall state of background cleaning, derived from the live monitor status. */
-internal enum class AutoSanitizeState { PAUSED, NEEDS_SETUP, PARTIAL, FULL }
+internal enum class AutoSanitizeState { PAUSED, NEEDS_SETUP, BLOCKED, PARTIAL, FULL }
 
 /** How copies are currently detected, for display. */
-internal enum class DetectionMethod { DIRECT, SHIZUKU, ADB, COPY_BUTTONS, NONE }
+internal enum class DetectionMethod {
+    DIRECT, SHIZUKU, ADB, COPY_BUTTONS,
+
+    /** Nothing: copies are noticed, but the phone keeps SaneLink's reader from opening to read them. */
+    BLOCKED,
+    NONE
+}
 
 /** The two ways to catch copied selected text on Android 10+. */
 internal enum class AutoCopyPath { SHIZUKU, ADB }
@@ -72,11 +78,14 @@ internal val AutoSetupFacts.logTrouble: LogTrouble?
     }
 
 /**
- * [logTrouble] on the step that explains it: Android 13+'s log prompt, or the command itself on
- * older phones, which have no prompt step.
+ * What's wrong, on the step that explains it: Android 13+'s log prompt, or the command itself on
+ * older phones, which have no prompt step. A blocked reader stops the copy buttons too, so
+ * without device logs it's the accessibility service's to say.
  */
-internal fun AutoSetupFacts.troubleAt(step: AutoStep): LogTrouble? =
-    logTrouble.takeIf { step == if (asksForLogs) AutoStep.ADB_PROMPT else AutoStep.ADB_COMMAND }
+internal fun AutoSetupFacts.troubleAt(step: AutoStep): LogTrouble? = when (step) {
+    AutoStep.ACCESSIBILITY -> LogTrouble.BLOCKED.takeIf { method == DetectionMethod.BLOCKED && logTrouble == null }
+    else -> logTrouble.takeIf { step == if (asksForLogs) AutoStep.ADB_PROMPT else AutoStep.ADB_COMMAND }
+}
 
 /**
  * The ADB path is proven, not just granted. Android 13+ asks before letting SaneLink read device
@@ -100,7 +109,9 @@ internal val AutoSetupFacts.method: DetectionMethod
         shizukuCleaning -> DetectionMethod.SHIZUKU
         !lite && !serviceEnabled -> DetectionMethod.NONE
         !catchesSelectedText -> DetectionMethod.DIRECT
-        !lite && shizukuLive -> DetectionMethod.SHIZUKU
+        !lite && shizukuLive && !status.readerBlocked -> DetectionMethod.SHIZUKU
+        // Every way but Shizuku cleaning by itself opens the reader, also for a tapped copy button
+        status.readerBlocked && (adbLive || !lite) -> DetectionMethod.BLOCKED
         adbLive && logTrouble == null -> DetectionMethod.ADB
         // Lite has no other way to notice copies, so it is never partly set up
         lite -> DetectionMethod.NONE
@@ -110,6 +121,7 @@ internal val AutoSetupFacts.method: DetectionMethod
 internal fun AutoSetupFacts.state(autoEnabled: Boolean): AutoSanitizeState = when {
     !autoEnabled -> AutoSanitizeState.PAUSED
     method == DetectionMethod.NONE -> AutoSanitizeState.NEEDS_SETUP
+    method == DetectionMethod.BLOCKED -> AutoSanitizeState.BLOCKED
     method == DetectionMethod.COPY_BUTTONS -> AutoSanitizeState.PARTIAL
     else -> AutoSanitizeState.FULL
 }
@@ -138,7 +150,7 @@ internal fun AutoSetupFacts.pathSteps(path: AutoCopyPath): List<AutoStep> = when
 }
 
 internal fun AutoSetupFacts.isDone(step: AutoStep): Boolean = when (step) {
-    AutoStep.ACCESSIBILITY -> serviceEnabled
+    AutoStep.ACCESSIBILITY -> serviceEnabled && troubleAt(step) == null
     AutoStep.SHIZUKU_INSTALL -> shizuku != ShizukuManager.State.NOT_INSTALLED || status.shizukuActive
     AutoStep.SHIZUKU_START -> shizuku in StartedStates || status.shizukuActive
     AutoStep.SHIZUKU_ALLOW -> shizuku == ShizukuManager.State.READY || shizukuLive
@@ -175,7 +187,7 @@ internal fun AutoSetupFacts.livePath(): AutoCopyPath =
 
 /** The one step the page asks for next, or null when nothing is left. */
 internal fun AutoSetupFacts.nextStep(path: AutoCopyPath): AutoStep? = when {
-    !lite && !serviceEnabled -> AutoStep.ACCESSIBILITY
+    !lite && !isDone(AutoStep.ACCESSIBILITY) -> AutoStep.ACCESSIBILITY
     // Lite: device logs are the backup for when Shizuku stops, so their path leads with its steps
     catchesSelectedText && !adbConfirmed && (!shizukuLive || (lite && path == AutoCopyPath.ADB)) ->
         pathSteps(path).firstOrNull { !isDone(it) && isReady(it) } ?: if (!exempt) AutoStep.BATTERY else null

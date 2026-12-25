@@ -54,6 +54,9 @@ enum class ProtectionStatus {
     /** On, but the accessibility service that does the work isn't enabled. */
     NEEDS_SETUP,
 
+    /** On and set up, but the phone keeps SaneLink from reading copies. */
+    BLOCKED,
+
     /** Turned off from the dashboard. */
     PAUSED
 }
@@ -62,7 +65,7 @@ enum class ProtectionStatus {
 internal val ProtectionStatus.headline: String
     get() = when (this) {
         ProtectionStatus.FULL, ProtectionStatus.PARTIAL -> "Sane links on"
-        ProtectionStatus.NEEDS_SETUP -> "Almost sane"
+        ProtectionStatus.NEEDS_SETUP, ProtectionStatus.BLOCKED -> "Almost sane"
         ProtectionStatus.PAUSED -> "Insane links on"
     }
 
@@ -157,6 +160,7 @@ fun ProtectionHero(
                             ProtectionStatus.NEEDS_SETUP ->
                                 if (Edition.lite) "Set up Shizuku or device logs so links you copy get cleaned."
                                 else "Turn on the accessibility service so links you copy get cleaned."
+                            ProtectionStatus.BLOCKED -> "Your phone keeps SaneLink from reading what you copy."
                             ProtectionStatus.PAUSED -> "Good luck with your insane links ig"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -165,7 +169,7 @@ fun ProtectionHero(
                 }
             }
 
-            val setupVisible = status == ProtectionStatus.NEEDS_SETUP || status == ProtectionStatus.PARTIAL
+            val setupVisible = status != ProtectionStatus.FULL && status != ProtectionStatus.PAUSED
             // Keeps its label while collapsing
             val setupStatus = rememberExitingValue(status.takeIf { setupVisible })
             AnimatedVisibility(
@@ -182,7 +186,11 @@ fun ProtectionHero(
                     modifier = Modifier.padding(top = 16.dp)
                 ) {
                     Text(
-                        text = if (setupStatus == ProtectionStatus.PARTIAL) "Catch every copy" else "Set up",
+                        text = when (setupStatus) {
+                            ProtectionStatus.PARTIAL -> "Catch every copy"
+                            ProtectionStatus.BLOCKED -> "Fix it"
+                            else -> "Set up"
+                        },
                         fontWeight = FontWeight.SemiBold
                     )
                 }

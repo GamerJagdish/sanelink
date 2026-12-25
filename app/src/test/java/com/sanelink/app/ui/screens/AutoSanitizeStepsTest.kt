@@ -153,8 +153,13 @@ class AutoSanitizeStepsTest {
         val p = AutoCopyPath.ADB
         for ((trouble, status) in broken) {
             val f = working.copy(status = status)
-            assertEquals(AutoSanitizeState.PARTIAL, f.state(autoEnabled = true))
-            assertEquals(DetectionMethod.COPY_BUTTONS, f.method)
+            // A blocked reader can't read a tapped copy button either
+            val blocked = trouble == LogTrouble.BLOCKED
+            val state = if (blocked) AutoSanitizeState.BLOCKED else AutoSanitizeState.PARTIAL
+            assertEquals(state, f.state(autoEnabled = true))
+            assertEquals(if (blocked) DetectionMethod.BLOCKED else DetectionMethod.COPY_BUTTONS, f.method)
+            // The logs' own step says it, not the service's
+            assertNull(f.troubleAt(AutoStep.ACCESSIBILITY))
             assertFalse(f.adbConfirmed)
             // The prompt step says what's wrong and stays the one to look at
             assertEquals(trouble, f.troubleAt(AutoStep.ADB_PROMPT))
@@ -163,19 +168,39 @@ class AutoSanitizeStepsTest {
 
             // Below Android 13 there is no prompt step, so the command says it
             val older = f.copy(asksForLogs = false)
-            assertEquals(AutoSanitizeState.PARTIAL, older.state(autoEnabled = true))
+            assertEquals(state, older.state(autoEnabled = true))
             assertEquals(trouble, older.troubleAt(AutoStep.ADB_COMMAND))
             assertNull(older.troubleAt(AutoStep.ADB_PROMPT))
             assertEquals(AutoStep.ADB_COMMAND, older.nextStep(p))
 
             // Shizuku doesn't need the log reader
-            val shizuku = f.copy(shizuku = ShizukuManager.State.ACTIVE)
+            val shizuku = f.copy(shizuku = ShizukuManager.State.ACTIVE, shizukuCleaning = true)
             assertEquals(AutoSanitizeState.FULL, shizuku.state(autoEnabled = true))
             assertNull(shizuku.logTrouble)
             // Without the service nothing reads logs, so that comes first
             assertNull(f.copy(serviceEnabled = false).logTrouble)
         }
         assertEquals(AutoSanitizeState.FULL, working.state(autoEnabled = true))
+    }
+
+    @Test
+    fun `without device logs a blocked reader is the service's to say`() {
+        val f = facts(status = ClipboardMonitor.Status(serviceConnected = true, readerBlocked = true))
+        assertEquals(DetectionMethod.BLOCKED, f.method)
+        assertEquals(AutoSanitizeState.BLOCKED, f.state(autoEnabled = true))
+        assertEquals(LogTrouble.BLOCKED, f.troubleAt(AutoStep.ACCESSIBILITY))
+        assertEquals(AutoStep.ACCESSIBILITY, f.nextStep(AutoCopyPath.ADB))
+        // With the service off, turning it on comes first
+        val off = f.copy(serviceEnabled = false)
+        assertEquals(DetectionMethod.NONE, off.method)
+        assertNull(off.troubleAt(AutoStep.ACCESSIBILITY))
+        // Shizuku only noticing copies still needs the reader; cleaning them itself doesn't
+        val watching = f.copy(shizuku = ShizukuManager.State.ACTIVE)
+        assertEquals(AutoSanitizeState.BLOCKED, watching.state(autoEnabled = true))
+        assertEquals(LogTrouble.BLOCKED, watching.troubleAt(AutoStep.ACCESSIBILITY))
+        assertEquals(AutoSanitizeState.FULL, watching.copy(shizukuCleaning = true).state(autoEnabled = true))
+        // Android 9 reads the clipboard without it
+        assertEquals(AutoSanitizeState.FULL, f.copy(catchesSelectedText = false).state(autoEnabled = true))
     }
 
     @Test
