@@ -236,6 +236,7 @@ internal fun rememberAutoSetupFacts(exempt: Boolean = false): AutoSetupFacts {
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
     val cleaning by ShizukuManager.cleaning.collectAsState()
+    val logsRefused by ShizukuManager.logsRefused.collectAsState()
     val grants by LiteGrantsState.grants.collectAsState()
     return AutoSetupFacts(
         serviceEnabled = serviceEnabled,
@@ -245,6 +246,7 @@ internal fun rememberAutoSetupFacts(exempt: Boolean = false): AutoSetupFacts {
         status = status,
         exempt = exempt,
         shizukuCleaning = cleaning,
+        logsRefused = logsRefused,
         lite = Edition.lite,
         overlayGranted = grants.overlay,
         notificationsGranted = grants.notifications
@@ -622,7 +624,7 @@ private fun PathStepRow(
             trouble != null -> troubleAction(context, trouble)
             !facts.lite || state == AutoStepState.DONE -> null
             // Shizuku sets both, so device logs keep cleaning once it stops
-            facts.shizukuLive ->
+            facts.shizukuGrantsLogs ->
                 if (facts.overlayGranted) null // Log access follows once SaneLink is off screen
                 else AutoStepAction("Grant with Shizuku", R.drawable.ic_check) { grantOverlayWithShizuku(context) }
             facts.status.logAccessGranted -> AutoStepAction("Open settings", R.drawable.ic_open_in_new) { openOverlaySettings(context) }
@@ -655,7 +657,7 @@ private fun PathStepRow(
         AutoStep.ADB_COMMAND -> {
             {
                 // Lite with Shizuku connected: its button does it, no computer needed
-                AutoStepExtra(visible = !facts.status.logAccessGranted && !(facts.lite && facts.shizukuLive)) {
+                AutoStepExtra(visible = !facts.status.logAccessGranted && !facts.shizukuGrantsLogs) {
                     CommandWell(packageName = context.packageName, compact = compact, lite = facts.lite)
                 }
                 val shownTrouble = rememberExitingValue(trouble)
@@ -912,9 +914,9 @@ private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorSchem
             // No prompt step below Android 13, so this row says what's wrong with the logs
             trouble != null -> troubleLine(trouble, scheme)
             // Lite: Shizuku can grant both, or the last one is a switch in Settings
-            !done && facts.lite && facts.shizukuLive && facts.overlayGranted ->
+            !done && facts.shizukuGrantsLogs && facts.overlayGranted ->
                 line(scheme, Tone.EMPHASIS to "Almost done", Tone.REST to "finishes when you leave SaneLink")
-            !done && facts.lite && facts.shizukuLive -> line(scheme, Tone.EMPHASIS to "Shizuku can grant this", Tone.REST to "so cleaning goes on when it stops")
+            !done && facts.shizukuGrantsLogs -> line(scheme, Tone.EMPHASIS to "Shizuku can grant this", Tone.REST to "so cleaning goes on when it stops")
             !done && facts.lite && status.logAccessGranted ->
                 line(scheme, Tone.DONE to "Device logs granted", Tone.EMPHASIS to "now allow display over other apps")
             !done -> line(scheme, Tone.REST to "USB debugging on, from a computer:")

@@ -99,6 +99,15 @@ class LiteAutoSanitizeStepsTest {
     }
 
     @Test
+    fun `shizuku grants device logs unless this phone refused it`() {
+        val f = lite(shizuku = ShizukuManager.State.ACTIVE, cleaning = true)
+        assertTrue(f.shizukuGrantsLogs)
+        assertFalse(f.copy(logsRefused = true).shizukuGrantsLogs)
+        assertFalse(lite().shizukuGrantsLogs)
+        assertFalse(f.copy(lite = false).shizukuGrantsLogs)
+    }
+
+    @Test
     fun `with shizuku cleaning, the device logs path leads with its own steps`() {
         val f = lite(shizuku = ShizukuManager.State.ACTIVE, cleaning = true, status = granted)
         assertEquals(AutoStep.ADB_COMMAND, f.nextStep(AutoCopyPath.ADB))

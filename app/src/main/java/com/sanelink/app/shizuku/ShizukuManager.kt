@@ -86,6 +86,10 @@ object ShizukuManager {
     /** True while the shell process cleans copied links itself (no accessibility needed). */
     val cleaning: StateFlow<Boolean> = _cleaning.asStateFlow()
 
+    private val _logsRefused = MutableStateFlow(false)
+    /** True once Shizuku tried to grant `READ_LOGS` and this phone didn't let it. */
+    val logsRefused: StateFlow<Boolean> = _logsRefused.asStateFlow()
+
     private val cleanCallback = object : IShellCleanCallback.Stub() {
         override fun onCleaned(eventJson: String) {
             mainHandler.post { onCleaned?.invoke(eventJson) }
@@ -344,7 +348,8 @@ object ShizukuManager {
     private fun grantLogs(service: IShellService, ctx: Context) {
         if (LogModeAccess.logsGranted(ctx)) return
         try {
-            service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS)
+            // Granted: this process is on its way out, so only a refusal has anyone to tell
+            _logsRefused.value = service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS) != 0
         } catch (e: Exception) {
             Log.w(TAG, "Unable to grant READ_LOGS through Shizuku", e)
         }

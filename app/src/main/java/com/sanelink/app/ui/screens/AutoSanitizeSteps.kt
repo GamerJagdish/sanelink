@@ -46,6 +46,8 @@ internal data class AutoSetupFacts(
     val shizukuCleaning: Boolean = false,
     /** The lite build: no accessibility service; device logs need the overlay grant too. */
     val lite: Boolean = false,
+    /** Shizuku couldn't grant log access: some phones don't let it. */
+    val logsRefused: Boolean = false,
     /** Lite: "Display over other apps" is allowed. */
     val overlayGranted: Boolean = false,
     /** Lite, Android 13+: SaneLink may post its "open SaneLink to keep cleaning" notice. */
@@ -54,6 +56,10 @@ internal data class AutoSetupFacts(
 
 internal val AutoSetupFacts.shizukuLive: Boolean
     get() = shizuku == ShizukuManager.State.ACTIVE || status.shizukuActive
+
+/** Lite: Shizuku can give what device logs need, so nobody has to run a command. */
+internal val AutoSetupFacts.shizukuGrantsLogs: Boolean
+    get() = lite && shizukuLive && !logsRefused
 
 internal val AutoSetupFacts.adbLive: Boolean
     get() = status.logAccessGranted && !status.logAccessDenied && (!lite || overlayGranted)
