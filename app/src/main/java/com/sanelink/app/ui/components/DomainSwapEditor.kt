@@ -109,10 +109,12 @@ fun DomainSwapEditor(
 ) {
     val motionScheme = LocalMotionScheme.current
     val parsed = parseDomainSwapInput(fromText, toText)
-    val fromErrorText = swapFromError(fromText, parsed)
-    // An error collapsing away keeps its words until it's gone
-    val shownFromError = rememberExitingValue(fromErrorText)
-    val toError = toText.isNotBlank() && (parsed.to == null || parsed.to == parsed.from)
+    val toError = when {
+        toText.isBlank() -> null
+        parsed.to == null -> "Enter a website like oginstagram.com"
+        parsed.to == parsed.from -> "Pick a different website"
+        else -> null
+    }
     val suggestions = parsed.from?.let { KnownFrontends[it] }.orEmpty()
 
     Surface(
@@ -126,8 +128,7 @@ fun DomainSwapEditor(
                 onValueChange = onFromChange,
                 label = "Links on",
                 placeholder = "instagram.com",
-                isError = fromErrorText != null,
-                errorText = shownFromError.orEmpty()
+                error = swapFromError(fromText, parsed)
             )
 
             // Connector badge between the fields
@@ -168,15 +169,12 @@ fun DomainSwapEditor(
                 onValueChange = onToChange,
                 label = "Open on",
                 placeholder = suggestions.firstOrNull() ?: "oginstagram.com",
-                isError = toError,
-                errorText = if (parsed.to != null && parsed.to == parsed.from) {
-                    "Pick a different website"
-                } else {
-                    "Enter a website like oginstagram.com"
-                },
+                error = toError,
                 imeAction = ImeAction.Done
             )
 
+            // The pills stay in the row while it collapses
+            val shownSuggestions = rememberExitingValue(suggestions.takeIf { it.isNotEmpty() }).orEmpty()
             AnimatedVisibility(
                 visible = suggestions.isNotEmpty(),
                 enter = motionScheme.expandIn(rememberReducedMotion()),
@@ -187,7 +185,7 @@ fun DomainSwapEditor(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 12.dp)
                 ) {
-                    suggestions.forEach { domain ->
+                    shownSuggestions.forEach { domain ->
                         FilterPill(
                             label = domain,
                             count = null,
@@ -213,10 +211,10 @@ private fun DomainField(
     onValueChange: (String) -> Unit,
     label: String,
     placeholder: String,
-    isError: Boolean,
-    errorText: String,
+    error: String?,
     imeAction: ImeAction = ImeAction.Next
 ) {
+    val isError = error != null
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
@@ -251,7 +249,7 @@ private fun DomainField(
                 .onFocusChanged { focused = it.isFocused }
                 .semantics {
                     contentDescription = label
-                    if (isError) error(errorText)
+                    if (error != null) error(error)
                 },
             decorationBox = { inner ->
                 Column(
@@ -287,13 +285,15 @@ private fun DomainField(
                 }
             }
         )
+        // An error collapsing away keeps its words until it's gone
+        val shownError = rememberExitingValue(error)
         AnimatedVisibility(
             visible = isError,
             enter = motion.expandIn(reducedMotion),
             exit = motion.collapseOut(reducedMotion)
         ) {
             Text(
-                text = errorText,
+                text = shownError.orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.error,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp)
