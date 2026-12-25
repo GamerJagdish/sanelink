@@ -151,34 +151,14 @@ object ShizukuManager {
             grantLogsWhenAway()
         }
 
-        override fun onServiceDisconnected(name: ComponentName?) {
-            shellService = null
-            _cleaning.value = false
-            setActive(false, computeState())
-        }
+        override fun onServiceDisconnected(name: ComponentName?) = dropService()
     }
 
     private val binderReceived = Shizuku.OnBinderReceivedListener {
         refresh() // binds when allowed and wanted
     }
 
-    private val binderDead = Shizuku.OnBinderDeadListener {
-        // Shizuku's server died, but our shell helper is its own process and would keep its log
-        // reader running. Its binder is still reachable directly, so ask it to exit. This runs
-        // once, only when Shizuku goes away: no polling, nothing extra in the background.
-        shellService?.let { orphan ->
-            ipcExecutor.execute {
-                try {
-                    orphan.destroy()
-                } catch (_: Exception) {
-                    // Already gone, or exited while answering
-                }
-            }
-        }
-        shellService = null
-        _cleaning.value = false
-        setActive(false, computeState())
-    }
+    private val binderDead = Shizuku.OnBinderDeadListener { dropShizuku(computeState()) }
 
     private val permissionResult = Shizuku.OnRequestPermissionResultListener { code, _ ->
         if (code != PERMISSION_REQUEST_CODE) return@OnRequestPermissionResultListener
@@ -225,8 +205,7 @@ object ShizukuManager {
             } catch (_: Exception) {
             }
         }
-        shellService = null
-        setActive(false, computeState())
+        dropService()
         onSignal = null
         onActiveChanged = null
     }
@@ -303,12 +282,7 @@ object ShizukuManager {
         if (_state.value == State.ACTIVE && shellService != null) {
             if (current == State.READY) return // still allowed and connected
             // Access was revoked (or Shizuku stopped) while we were connected: drop the link.
-            try {
-                shellService?.stopClipboardWatch()
-            } catch (_: Exception) {
-            }
-            shellService = null
-            setActive(false, current)
+            dropShizuku(current)
             return
         }
         _state.value = current
@@ -434,6 +408,31 @@ object ShizukuManager {
             Log.w(TAG, "Unable to bind Shizuku user service", e)
             _state.value = State.UNAVAILABLE
         }
+    }
+
+    /** The shell service is gone or let go: nothing cleans or streams signals through it now. */
+    private fun dropService(newState: State = computeState()) {
+        shellService = null
+        _cleaning.value = false
+        setActive(false, newState)
+    }
+
+    /**
+     * Shizuku stopped or no longer allows SaneLink. Our shell helper is its own process and would
+     * go on cleaning and reading logs; its binder is still reachable directly, so ask it to exit.
+     * This runs once, only when Shizuku goes away: no polling, nothing extra in the background.
+     */
+    private fun dropShizuku(newState: State) {
+        shellService?.let { orphan ->
+            ipcExecutor.execute {
+                try {
+                    orphan.destroy()
+                } catch (_: Exception) {
+                    // Already gone, or exited while answering
+                }
+            }
+        }
+        dropService(newState)
     }
 
     private fun setActive(active: Boolean, newState: State) {
