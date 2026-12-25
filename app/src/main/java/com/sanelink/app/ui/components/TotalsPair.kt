@@ -170,8 +170,8 @@ fun TotalsPair(stats: SanitizationStats, modifier: Modifier = Modifier) {
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(Seam)
             ) {
-                val size = sideSize ?: NumberSizes.last().sp
-                val lines = sideLabelLines ?: 2
+                val size = sideSize
+                val lines = sideLabelLines
                 trackers(
                     Modifier
                         .weight(1f)

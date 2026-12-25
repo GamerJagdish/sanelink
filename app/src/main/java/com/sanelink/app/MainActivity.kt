@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
         val animDuration = splashView.iconAnimationDuration
         val introPlayed = icon != null && animStart != null && animDuration != null
         val remainingMs = if (introPlayed) {
-            animStart!!.toEpochMilli() + animDuration!!.toMillis() - System.currentTimeMillis()
+            animStart.toEpochMilli() + animDuration.toMillis() - System.currentTimeMillis()
         } else {
             0L
         }
@@ -389,7 +389,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     },
-                                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                                    colors = TopAppBarDefaults.topAppBarColors(
                                         containerColor = MaterialTheme.colorScheme.background
                                     ),
                                     // The space under the title is each page's, where it fades scrolled content

@@ -239,7 +239,7 @@ fun TestAndCleanCard(
 
                         val actionsVisible = (shownState is TestState.Cleaned || shownState == TestState.AlreadySane) && clean != null
                         val actions = rememberExitingValue(
-                            if (actionsVisible && clean != null) {
+                            if (actionsVisible) {
                                 clean to when {
                                     compactLabels -> "Copy"
                                     shownState is TestState.Cleaned -> "Copy clean link"
