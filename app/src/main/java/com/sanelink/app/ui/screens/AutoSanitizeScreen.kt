@@ -115,6 +115,7 @@ import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.openFirst
 import com.sanelink.app.util.performClickHapticIfEnabled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1298,17 +1299,12 @@ private fun openBatteryOptimizationSettings(context: Context, exempt: Boolean) {
     }
 }
 
+/** Shizuku in the app store, or its download page on a phone without one. */
 private fun openShizukuDownload(context: Context) {
-    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuManager.OFFICIAL_PACKAGE}"))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        context.startActivity(market)
-    } catch (_: Exception) {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
+    context.openFirst(
+        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${ShizukuManager.OFFICIAL_PACKAGE}")),
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+    )
 }
 
 /** Where "Allow restricted settings" lives on Android 13+. */
