@@ -2,6 +2,7 @@ package com.sanelink.app.ui.screens
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -130,6 +131,7 @@ import kotlinx.coroutines.flow.stateIn
 import com.sanelink.app.edition.Edition
 import com.sanelink.app.edition.EditionHost
 import com.sanelink.app.edition.LogModeAccess
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
@@ -578,9 +580,13 @@ private fun PathStepRow(
         if (!ShizukuManager.open(context)) ShizukuManager.refresh()
     }
     // Lite, Android 13+: lets SaneLink say when Android wants device logs allowed again
+    val activity = LocalActivity.current
+    var askedBefore by remember { mutableStateOf(false) }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         LiteGrantsState.refresh(context)
-        if (!granted) openNotificationSettings(context)
+        // Android can ask again after the first no, so that one is taken as an answer. Later it
+        // refuses without asking, and then only Settings can turn notifications on.
+        if (!granted && !askedBefore && !canAskNotificationsAgain(activity)) openNotificationSettings(context)
     }
     val (icon, title) = when (step) {
         AutoStep.SHIZUKU_INSTALL -> R.drawable.ic_download to "Install Shizuku"
@@ -622,7 +628,10 @@ private fun PathStepRow(
         }
         AutoStep.NOTIFY ->
             if (state == AutoStepState.DONE || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null
-            else AutoStepAction("Allow", R.drawable.ic_check) { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            else AutoStepAction("Allow", R.drawable.ic_check) {
+                askedBefore = canAskNotificationsAgain(activity)
+                notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         else -> null
     }
     val extra: (@Composable () -> Unit)? = when (step) {
@@ -1208,6 +1217,11 @@ private fun openOverlaySettings(context: Context) {
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
     )
 }
+
+/** Notifications were refused once and Android would still ask again (false before the first time, too). */
+private fun canAskNotificationsAgain(activity: Activity?): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
 
 /** Where notifications can be turned on after the permission dialog was declined for good. */
 private fun openNotificationSettings(context: Context) {
