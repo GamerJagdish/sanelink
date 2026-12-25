@@ -16,7 +16,8 @@ private val QUERY_PAIR = Regex("[?&]([^&#=]+)(=[^&#]*)?")
 private val HOST = Regex("^\\s*https?://(?:www\\.)?([^/?#\\s:]+)", RegexOption.IGNORE_CASE)
 private val SCHEME_AND_HOST = Regex("^https?://(?:www\\.)?[^/?#\\s]*", RegexOption.IGNORE_CASE)
 
-private fun isRedirect(entry: String) = entry.startsWith(REDIRECT_PREFIX)
+/** Whether a removed [entry] is an unwrapped redirect ("redirect:google") rather than a tracker. */
+fun isRedirect(entry: String): Boolean = entry.startsWith(REDIRECT_PREFIX)
 
 /**
  * Character ranges in [original] of every removed `key=value` pair (without its `?`/`&`
@@ -56,6 +57,20 @@ fun unplacedTrackers(removed: List<String>, ranges: List<IntRange>, original: St
         placed.none { it == name } && placed.none { it.equals(name, ignoreCase = true) }
     }
     return unplacedNames + removed.filter(::isRedirect)
+}
+
+/**
+ * What a link before cleaning can't show struck in place, for the chips below it: the names of
+ * [ranges] that start past [shownEnd] (where the text is cut off), then [unplacedTrackers].
+ */
+fun trackerChips(
+    original: String,
+    removed: List<String>,
+    ranges: List<IntRange>,
+    shownEnd: Int = original.length
+): List<String> {
+    val cutOff = ranges.filter { it.first >= shownEnd }.map { original.substring(it).substringBefore('=') }
+    return (cutOff + unplacedTrackers(removed, ranges, original)).distinct()
 }
 
 /** Chip label for a "redirect:<provider>" entry, e.g. "redirect:google" -> "Unwrapped from Google". */

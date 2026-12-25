@@ -116,9 +116,8 @@ import com.sanelink.app.R
 import com.sanelink.app.core.history.cleanPath
 import com.sanelink.app.core.history.hostChanged
 import com.sanelink.app.core.history.linkHost
-import com.sanelink.app.core.history.redirectChipLabel
+import com.sanelink.app.core.history.trackerChips
 import com.sanelink.app.core.history.trackerRanges
-import com.sanelink.app.core.history.unplacedTrackers
 import com.sanelink.app.core.model.DomainSwap
 import com.sanelink.app.core.model.ProviderRule
 import com.sanelink.app.core.model.SanitizerResult
@@ -600,13 +599,7 @@ internal fun EditableBeforeWell(
     val ranges = remember(text, removed, movedHost) {
         if (removed.isEmpty() || movedHost) emptyList() else trackerRanges(text, removed)
     }
-    val chips = remember(text, removed, ranges, movedHost) {
-        if (movedHost) {
-            (removed.filterNot { it.startsWith("redirect:") } + removed.filter { it.startsWith("redirect:") }).distinct()
-        } else {
-            unplacedTrackers(removed, ranges, text).distinct()
-        }
-    }
+    val chips = remember(text, removed, ranges) { trackerChips(text, removed, ranges) }
     val transformation = remember(text, ranges, movedHost, scheme) {
         TrackerStyleTransformation(beforeLinkAnnotated(text, ranges, movedHost, scheme))
     }
@@ -687,28 +680,7 @@ internal fun EditableBeforeWell(
                 }
             }
         )
-        if (chips.isNotEmpty()) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .clearAndSetSemantics { }
-            ) {
-                chips.forEach { name ->
-                    if (name.startsWith("redirect:")) {
-                        TrackerChip(
-                            text = redirectChipLabel(name),
-                            struck = false,
-                            container = scheme.secondaryContainer,
-                            content = scheme.onSecondaryContainer
-                        )
-                    } else {
-                        TrackerChip(text = name)
-                    }
-                }
-            }
-        }
+        RemovedChips(chips)
     }
 }
 

@@ -1,5 +1,8 @@
 package com.sanelink.app.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ColorScheme
@@ -13,6 +16,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -22,6 +26,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.sanelink.app.core.history.isRedirect
+import com.sanelink.app.core.history.redirectChipLabel
 import com.sanelink.app.ui.theme.GoogleSansCode
 import kotlin.math.abs
 import kotlin.math.max
@@ -144,5 +150,49 @@ internal fun TrackerChip(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
+    }
+}
+
+/**
+ * The removed entries a Before well can't strike in place ([names], from [trackerChips]): trackers
+ * as struck chips, grey for the ones [muted] picks, and unwrapped redirects as notes. Past [max],
+ * a count. Silent for TalkBack: the wells say what was removed themselves.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RemovedChips(names: List<String>, max: Int = Int.MAX_VALUE, muted: (String) -> Boolean = { false }) {
+    if (names.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .clearAndSetSemantics { }
+    ) {
+        names.take(max).forEach { name ->
+            when {
+                isRedirect(name) -> TrackerChip(
+                    text = redirectChipLabel(name),
+                    struck = false,
+                    container = scheme.secondaryContainer,
+                    content = scheme.onSecondaryContainer
+                )
+                muted(name) -> TrackerChip(
+                    text = name,
+                    container = scheme.surfaceContainerHighest,
+                    content = scheme.onSurfaceVariant
+                )
+                else -> TrackerChip(text = name)
+            }
+        }
+        if (names.size > max) {
+            TrackerChip(
+                text = "+${names.size - max}",
+                struck = false,
+                container = scheme.surfaceContainerHighest,
+                content = scheme.onSurfaceVariant
+            )
+        }
     }
 }

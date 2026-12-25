@@ -1,9 +1,6 @@
 package com.sanelink.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,9 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sanelink.app.core.history.hostChanged
+import com.sanelink.app.core.history.isRedirect
 import com.sanelink.app.core.history.redirectChipLabel
+import com.sanelink.app.core.history.trackerChips
 import com.sanelink.app.core.history.trackerRanges
-import com.sanelink.app.core.history.unplacedTrackers
 import com.sanelink.app.ui.theme.GoogleSansCode
 
 /*
@@ -42,14 +40,11 @@ import com.sanelink.app.ui.theme.GoogleSansCode
 private const val TEST_MAX_LINES = 8
 private const val TEST_MAX_CHIPS = 12
 
-private fun isRedirect(entry: String) = entry.startsWith("redirect:")
-
 /**
  * The tested link as pasted, each removed tracker struck through on a highlighter where it sat:
  * the tracker color for names in [yours] (lower-case), neutral grey for the rest. Trackers that
  * can't be shown in place are chips below, in the same two tones.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<String>, yours: Set<String>) {
     val scheme = MaterialTheme.colorScheme
@@ -66,20 +61,8 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // Trackers past the visible (ellipsized) end move to the chips
-    val hiddenNames by remember(original, ranges) {
-        derivedStateOf {
-            val l = layout ?: return@derivedStateOf emptyList<String>()
-            val visibleEnd = l.shownEnd()
-            ranges.filter { it.first >= visibleEnd }.map { original.substring(it).substringBefore('=') }
-        }
-    }
-    val chips = remember(original, removed, ranges, movedHost, hiddenNames) {
-        val unplaced = if (movedHost) {
-            removed.filterNot(::isRedirect) + removed.filter(::isRedirect)
-        } else {
-            unplacedTrackers(removed, ranges, original)
-        }
-        (hiddenNames + unplaced).distinct()
+    val chips by remember(original, removed, ranges) {
+        derivedStateOf { trackerChips(original, removed, ranges, layout?.shownEnd() ?: original.length) }
     }
     val spoken = remember(original, removed, yours) {
         val names = removed.filterNot(::isRedirect)
@@ -117,38 +100,7 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
                     if (mine[i]) scheme.tertiaryContainer else scheme.surfaceContainerHighest
                 }
             )
-            if (chips.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    chips.take(TEST_MAX_CHIPS).forEach { name ->
-                        when {
-                            isRedirect(name) -> TrackerChip(
-                                text = redirectChipLabel(name),
-                                struck = false,
-                                container = scheme.secondaryContainer,
-                                content = scheme.onSecondaryContainer
-                            )
-                            name.lowercase() in yours -> TrackerChip(text = name)
-                            else -> TrackerChip(
-                                text = name,
-                                container = scheme.surfaceContainerHighest,
-                                content = scheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (chips.size > TEST_MAX_CHIPS) {
-                        TrackerChip(
-                            text = "+${chips.size - TEST_MAX_CHIPS}",
-                            struck = false,
-                            container = scheme.surfaceContainerHighest,
-                            content = scheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            RemovedChips(chips, max = TEST_MAX_CHIPS, muted = { it.lowercase() !in yours })
         }
     }
 }

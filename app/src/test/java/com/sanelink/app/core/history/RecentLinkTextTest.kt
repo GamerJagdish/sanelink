@@ -75,6 +75,31 @@ class RecentLinkTextTest {
     }
 
     @Test
+    fun `chips list trackers cut off, then unplaced, then redirects`() {
+        val url = "https://example.com/?utm_source=x&id=1&gclid=y"
+        val removed = listOf("redirect:google", "fbclid", "utm_source", "gclid")
+        val ranges = trackerRanges(url, removed)
+        assertEquals(listOf("fbclid", "redirect:google"), trackerChips(url, removed, ranges))
+        val cutInGclid = url.indexOf("gclid") + 2
+        assertEquals(listOf("fbclid", "redirect:google"), trackerChips(url, removed, ranges, cutInGclid))
+        val cutAtGclid = url.indexOf("gclid")
+        assertEquals(listOf("gclid", "fbclid", "redirect:google"), trackerChips(url, removed, ranges, cutAtGclid))
+    }
+
+    @Test
+    fun `chips name everything when no tracker is marked in place`() {
+        val url = "https://www.google.com/url?q=https%3A%2F%2Fexample.com&sa=D"
+        assertEquals(listOf("sa", "utm_source", "redirect:google"), trackerChips(url, listOf("sa", "redirect:google", "utm_source"), emptyList()))
+    }
+
+    @Test
+    fun `a repeated tracker gets one chip, named as it is in the link`() {
+        val url = "https://example.com/?a=1&Fbclid=x&Fbclid=y"
+        assertEquals(listOf("Fbclid"), trackerChips(url, listOf("fbclid"), trackerRanges(url, listOf("fbclid")), url.indexOf("Fbclid")))
+        assertTrue(trackerChips(url, emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test
     fun `case insensitive fallback only when there is no exact match`() {
         val url = "https://example.com/?UTM_Source=x&utm_medium=y&UTM_MEDIUM=z"
         assertEquals(listOf("UTM_Source=x"), marked(url, listOf("utm_source")))

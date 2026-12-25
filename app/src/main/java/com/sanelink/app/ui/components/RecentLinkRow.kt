@@ -21,8 +21,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,9 +86,8 @@ import com.sanelink.app.core.history.CleanSource
 import com.sanelink.app.core.history.RecentLink
 import com.sanelink.app.core.history.cleanPath
 import com.sanelink.app.core.history.hostChanged
-import com.sanelink.app.core.history.redirectChipLabel
+import com.sanelink.app.core.history.trackerChips
 import com.sanelink.app.core.history.trackerRanges
-import com.sanelink.app.core.history.unplacedTrackers
 import com.sanelink.app.ui.theme.DisplayNumberFont
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
@@ -503,7 +500,6 @@ private fun TimeSlot(copied: Boolean, timeLabel: String, style: TextStyle) {
  * where it sat. Trackers that can't be shown in place (cut off, decoded differently, or from
  * an unwrapped redirect) are listed as chips below.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Boolean, onCopyOriginal: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -517,21 +513,8 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // Trackers past the visible (ellipsized) end move to the chips
-    val hiddenNames by remember(ranges) {
-        derivedStateOf {
-            val l = layout ?: return@derivedStateOf emptyList<String>()
-            val visibleEnd = l.shownEnd()
-            ranges.filter { it.first >= visibleEnd }.map { original.substring(it).substringBefore('=') }
-        }
-    }
-    val chips = remember(link.id, hiddenNames) {
-        val names = link.removed.filterNot { it.startsWith("redirect:") }
-        val unplaced = if (movedHost) {
-            names + link.removed.filter { it.startsWith("redirect:") }
-        } else {
-            unplacedTrackers(link.removed, ranges, original)
-        }
-        (hiddenNames + unplaced).distinct()
+    val chips by remember(link.id) {
+        derivedStateOf { trackerChips(original, link.removed, ranges, layout?.shownEnd() ?: original.length) }
     }
 
     Surface(
@@ -565,36 +548,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
                     modifier = Modifier.trackerHighlights({ layout }, ranges) { scheme.tertiaryContainer }
                 )
             }
-            if (chips.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .clearAndSetSemantics { }
-                ) {
-                    chips.take(maxChips).forEach { name ->
-                        if (name.startsWith("redirect:")) {
-                            TrackerChip(
-                                text = redirectChipLabel(name),
-                                struck = false,
-                                container = scheme.secondaryContainer,
-                                content = scheme.onSecondaryContainer
-                            )
-                        } else {
-                            TrackerChip(text = name)
-                        }
-                    }
-                    if (chips.size > maxChips) {
-                        TrackerChip(
-                            text = "+${chips.size - maxChips}",
-                            struck = false,
-                            container = scheme.surfaceContainerHighest,
-                            content = scheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+            RemovedChips(chips, max = maxChips)
         }
     }
 }
