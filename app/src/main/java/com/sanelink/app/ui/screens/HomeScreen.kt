@@ -68,6 +68,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -83,6 +84,7 @@ import com.sanelink.app.core.history.RecentLinks
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.ui.components.LocalBottomBarHeight
 import com.sanelink.app.ui.components.LocalHazeState
+import com.sanelink.app.ui.components.MAX_LINK_INPUT
 import com.sanelink.app.ui.components.dock.DockMessage
 import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.PageOriginKeys
@@ -125,6 +127,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val hazeState = LocalHazeState.current
     val dock = LocalDock.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
 
@@ -152,15 +155,20 @@ fun HomeScreen(
         var sheetTop by remember { mutableFloatStateOf(Float.NaN) }
         var testTop by remember { mutableFloatStateOf(0f) }
 
+        fun pasteNote(text: String) {
+            // The note comes up where the keyboard is. Only hidden: clearing the focus with a
+            // hardware keyboard hands it to the Rules search, which takes the pager along
+            keyboard?.hide()
+            dock?.show(DockMessage.Note(text, R.drawable.ic_content_copy))
+                ?: Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        }
+
         /** Pastes the clipboard into the tester and brings it into view; the verdict is the feedback. */
         fun pasteLink() {
-            val text = context.clipboardText()
-            if (text.isBlank()) {
-                dock?.show(DockMessage.Note("Clipboard is empty", R.drawable.ic_content_copy))
-                    ?: Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                return
-            }
-            sandboxInput = text.trim()
+            val text = context.clipboardText().trim()
+            if (text.isEmpty()) return pasteNote("Clipboard is empty")
+            if (text.length > MAX_LINK_INPUT) return pasteNote("That's too long to test")
+            sandboxInput = text
             scope.launch { context.performClickHapticIfEnabled() }
             scope.launch {
                 // Lands where the page's content starts at rest, clear of the fade in the header gap
@@ -220,6 +228,7 @@ fun HomeScreen(
                 onCopyClean = { copyFromRecent(context, it, isOriginal = false) },
                 onShare = { shareLink(context, it) },
                 onPaste = { pasteLink() },
+                onTooLong = { pasteNote("That's too long to test") },
                 modifier = Modifier
                     .padding(horizontal = gutter)
                     .onPlaced { testTop = it.positionInParent().y }

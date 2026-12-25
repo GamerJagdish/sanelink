@@ -438,7 +438,9 @@ fun ExpressiveSearchBar(
 
     TextField(
         value = textFieldValue,
-        onValueChange = { newValue ->
+        onValueChange = { typed ->
+            // The query is saved with the screen, which a huge paste would crash
+            val newValue = if (typed.text.length > MAX_LINK_INPUT) typed.copy(text = typed.text.take(MAX_LINK_INPUT)) else typed
             textFieldValue = newValue
             if (newValue.text != lastReportedText) {
                 lastReportedText = newValue.text

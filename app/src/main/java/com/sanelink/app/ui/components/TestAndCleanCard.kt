@@ -87,6 +87,12 @@ private sealed interface TestState {
 
 private val LinkPattern = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 
+/**
+ * The longest text a link field takes: room for any link and the message around it, and small
+ * enough to be saved with the screen (a much longer one crashes the app as it's left).
+ */
+internal const val MAX_LINK_INPUT = 10_000
+
 /** Chips shown before the rest collapse into "+N". */
 private const val MaxChips = 8
 
@@ -111,7 +117,8 @@ private fun displayStyle(size: TextUnit) = TextStyle(
  * own color. A library shape stamp morphs with the verdict (Gem while waiting, the trackers'
  * burst when trackers go, the hero's sane cookie when there's nothing to strip), the verdict
  * is set in display type, removed trackers appear as struck-through chips in the tracker
- * color, and the clean link sits in a bright well with Copy and Share.
+ * color, and the clean link sits in a bright well with Copy and Share. Text longer than
+ * [MAX_LINK_INPUT] isn't taken; [onTooLong] says so.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -122,6 +129,7 @@ fun TestAndCleanCard(
     onCopyClean: (String) -> Unit,
     onShare: (String) -> Unit,
     onPaste: () -> Unit,
+    onTooLong: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -162,7 +170,7 @@ fun TestAndCleanCard(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                LinkField(inputText = inputText, onInputChanged = onInputChanged)
+                LinkField(inputText = inputText, onInputChanged = onInputChanged, onTooLong = onTooLong)
                 Spacer(Modifier.height(10.dp))
                 PasteButton(emphasized = state == TestState.Empty, onPaste = onPaste)
 
@@ -309,7 +317,7 @@ private fun TesterStamp(state: TestState) {
 
 /** The input: a pill-shaped well while it is one line, softening as it wraps. */
 @Composable
-private fun LinkField(inputText: String, onInputChanged: (String) -> Unit) {
+private fun LinkField(inputText: String, onInputChanged: (String) -> Unit, onTooLong: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalMotionScheme.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -331,10 +339,14 @@ private fun LinkField(inputText: String, onInputChanged: (String) -> Unit) {
     OutlinedTextField(
         value = textFieldValue,
         onValueChange = { newValue ->
-            textFieldValue = newValue
-            if (newValue.text != lastReportedText) {
-                lastReportedText = newValue.text
-                onInputChanged(newValue.text)
+            if (newValue.text.length > MAX_LINK_INPUT) {
+                onTooLong()
+            } else {
+                textFieldValue = newValue
+                if (newValue.text != lastReportedText) {
+                    lastReportedText = newValue.text
+                    onInputChanged(newValue.text)
+                }
             }
         },
         placeholder = {
