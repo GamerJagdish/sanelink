@@ -47,7 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -107,6 +106,7 @@ import com.sanelink.app.ui.components.ProtectionStatus
 import com.sanelink.app.ui.components.headline
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.rememberAutoMastheadColors
+import com.sanelink.app.ui.components.rememberCopiedFlash
 import com.sanelink.app.ui.components.sheetTop
 import com.sanelink.app.ui.theme.GoogleSansCode
 import com.sanelink.app.ui.theme.LocalMotionScheme
@@ -1035,14 +1035,8 @@ private fun CommandWell(packageName: String, compact: Boolean, lite: Boolean = f
             }
         }
     }
-    var copiedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(copiedAt) {
-        if (copiedAt > 0L) {
-            delay(1600)
-            copiedAt = 0L
-        }
-    }
-    val copied = copiedAt > 0L
+    val flash = rememberCopiedFlash()
+    val copied = flash.on
 
     val text = @Composable { modifier: Modifier ->
         Text(
@@ -1056,7 +1050,7 @@ private fun CommandWell(packageName: String, compact: Boolean, lite: Boolean = f
     val key = @Composable { modifier: Modifier ->
         PressableSurface(
             onClick = {
-                if (ClipboardCleaner.writeOwnClip(context, command)) copiedAt = System.currentTimeMillis()
+                if (ClipboardCleaner.writeOwnClip(context, command)) flash.show()
                 scope.launch { context.performClickHapticIfEnabled() }
             },
             color = scheme.surfaceBright,

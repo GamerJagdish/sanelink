@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,30 @@ import com.sanelink.app.util.performClickHapticIfEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Whether a copy button says "Copied" right now. */
+@Stable
+internal class CopiedFlash {
+    internal var shownAt by mutableLongStateOf(0L)
+    val on: Boolean get() = shownAt > 0L
+
+    fun show() {
+        shownAt = System.currentTimeMillis()
+    }
+}
+
+/** A [CopiedFlash] that goes out by itself after a moment; showing it again starts the moment over. */
+@Composable
+internal fun rememberCopiedFlash(): CopiedFlash {
+    val flash = remember { CopiedFlash() }
+    LaunchedEffect(flash.shownAt) {
+        if (flash.on) {
+            delay(1600)
+            flash.shownAt = 0L
+        }
+    }
+    return flash
+}
+
 /**
  * Copy (wide, filled primary) and Share (square): a button pair of different widths, used
  * wherever a clean link is offered. Copy confirms itself ("Copied", with a tick) for a moment.
@@ -66,14 +91,8 @@ internal fun CleanLinkActions(
     val reducedMotion = rememberReducedMotion()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var copiedAt by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(copiedAt) {
-        if (copiedAt > 0L) {
-            delay(1600)
-            copiedAt = 0L
-        }
-    }
-    val copied = copiedAt > 0L
+    val flash = rememberCopiedFlash()
+    val copied = flash.on
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -83,7 +102,7 @@ internal fun CleanLinkActions(
         PressableSurface(
             onClick = {
                 onCopy()
-                copiedAt = System.currentTimeMillis()
+                flash.show()
                 scope.launch { context.performClickHapticIfEnabled() }
             },
             color = scheme.primary,
