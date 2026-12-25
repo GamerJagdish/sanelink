@@ -36,7 +36,6 @@ import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.withoutVisualEffect
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -44,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,9 +89,9 @@ import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
 import com.sanelink.app.shizuku.ShizukuManager
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.AutoCoverageLanes
-import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.AutoLaneModel
 import com.sanelink.app.ui.components.AutoSectionHead
 import com.sanelink.app.ui.components.AutoStatusShape
@@ -437,21 +435,7 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         containerColor = scheme.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    AutoFitTitleText(
-                        text = "Auto-Sanitize",
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = scheme.background,
-                    scrolledContainerColor = scheme.background
-                ),
-                // The space under the title is the page's, where it fades scrolled content
-                windowInsets = HeaderBar.windowInsets,
-                expandedHeight = HeaderBar.Height
-            )
+            PageTopBar("Auto-Sanitize")
         },
         bottomBar = {
             ExpressiveSingleActionButtonBar(

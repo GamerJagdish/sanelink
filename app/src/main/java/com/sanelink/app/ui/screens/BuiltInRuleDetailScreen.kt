@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -32,14 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -532,29 +531,20 @@ fun BuiltInRuleDetailScreen(
             .imePadding(),
         containerColor = scheme.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    AnimatedContent(
-                        targetState = title,
-                        modifier = Modifier.fillMaxWidth(),
-                        transitionSpec = { motion.titleSwapTransition(reducedMotion) },
-                        label = "builtInTitleTransition"
-                    ) { titleText ->
-                        AutoFitTitleText(
-                            text = titleText,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                            autoScroll = true
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = scheme.background,
-                    scrolledContainerColor = scheme.background
-                ),
-                // The space under the title is the page's, where it fades scrolled content
-                windowInsets = HeaderBar.windowInsets,
-                expandedHeight = HeaderBar.Height
-            )
+            PageTopBar {
+                AnimatedContent(
+                    targetState = title,
+                    modifier = Modifier.fillMaxWidth(),
+                    transitionSpec = { motion.titleSwapTransition(reducedMotion) },
+                    label = "builtInTitleTransition"
+                ) { titleText ->
+                    AutoFitTitleText(
+                        text = titleText,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        autoScroll = true
+                    )
+                }
+            }
         },
         bottomBar = {
             val barShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

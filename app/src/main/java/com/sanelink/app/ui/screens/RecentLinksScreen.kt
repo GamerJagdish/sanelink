@@ -1,14 +1,13 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.sheetTop
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.FilterPill
-import com.sanelink.app.ui.components.AutoFitTitleText
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -68,7 +67,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -266,21 +264,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
         containerColor = scheme.background,
         topBar = {
             // The same centered header as every other page
-            CenterAlignedTopAppBar(
-                title = {
-                    AutoFitTitleText(
-                        text = "Recent links",
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = scheme.background,
-                    scrolledContainerColor = scheme.background
-                ),
-                // The space under the title is the page's, where it fades scrolled content
-                windowInsets = HeaderBar.windowInsets,
-                expandedHeight = HeaderBar.Height
-            )
+            PageTopBar("Recent links")
         },
         bottomBar = {
             ExpressiveSingleActionButtonBar(

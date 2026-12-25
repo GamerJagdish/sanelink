@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.topScrollFade
 import com.sanelink.app.ui.components.bringIntoViewClearOf
 import android.content.ClipboardManager
@@ -54,7 +55,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.withoutVisualEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -65,7 +65,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -132,7 +131,6 @@ import com.sanelink.app.core.sanitizer.DomainSwapper
 import com.sanelink.app.core.sanitizer.RegexBudget
 import com.sanelink.app.core.sanitizer.RegexStoppedException
 import com.sanelink.app.core.sanitizer.UrlSanitizer
-import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.EditorField
 import com.sanelink.app.ui.components.EditorRow
 import com.sanelink.app.ui.components.EditorWell
@@ -561,21 +559,7 @@ fun AddEditCustomRuleScreen(
             .imePadding(),
         containerColor = scheme.background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    AutoFitTitleText(
-                        text = if (isEditing) "Edit Custom Rule" else "Add Custom Rule",
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = scheme.background,
-                    scrolledContainerColor = scheme.background
-                ),
-                // The space under the title is the page's, where it fades scrolled content
-                windowInsets = HeaderBar.windowInsets,
-                expandedHeight = HeaderBar.Height
-            )
+            PageTopBar(if (isEditing) "Edit Custom Rule" else "Add Custom Rule")
         },
         bottomBar = {
             ExpressiveDualActionButtonBar(

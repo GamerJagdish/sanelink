@@ -2,7 +2,10 @@ package com.sanelink.app.ui.components
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -30,6 +33,29 @@ object HeaderBar {
     @OptIn(ExperimentalMaterial3Api::class)
     val windowInsets: WindowInsets
         @Composable get() = TopAppBarDefaults.windowInsets.add(WindowInsets(top = Shift))
+}
+
+/** The centered top bar every sub-page shares, sized by [HeaderBar] and the color of the page. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageTopBar(title: @Composable () -> Unit) {
+    val background = MaterialTheme.colorScheme.background
+    CenterAlignedTopAppBar(
+        title = title,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = background,
+            scrolledContainerColor = background
+        ),
+        // The space under the title is the page's, where it fades scrolled content
+        windowInsets = HeaderBar.windowInsets,
+        expandedHeight = HeaderBar.Height
+    )
+}
+
+/** [PageTopBar] with a plain title that shrinks to stay on one line. */
+@Composable
+fun PageTopBar(title: String) {
+    PageTopBar { AutoFitTitleText(text = title, modifier = Modifier.padding(horizontal = 8.dp)) }
 }
 
 /**
