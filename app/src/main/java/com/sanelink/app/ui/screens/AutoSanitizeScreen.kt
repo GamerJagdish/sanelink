@@ -629,7 +629,6 @@ private fun PathStepRow(
                 askedBefore = canAskNotificationsAgain(activity)
                 notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
-        else -> null
     }
     val extra: (@Composable () -> Unit)? = when (step) {
         AutoStep.SHIZUKU_ALLOW -> {
@@ -897,7 +896,6 @@ private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorSchem
             !done && facts.lite && facts.shizukuLive -> line(scheme, Tone.EMPHASIS to "Shizuku can grant this", Tone.REST to "so cleaning goes on when it stops")
             !done && facts.lite && status.logAccessGranted ->
                 line(scheme, Tone.DONE to "Device logs granted", Tone.EMPHASIS to "now allow display over other apps")
-            !done && facts.lite -> line(scheme, Tone.REST to "USB debugging on, from a computer:")
             !done -> line(scheme, Tone.REST to "USB debugging on, from a computer:")
             facts.shizukuLive -> line(scheme, Tone.DONE to "Granted", Tone.REST to "backup if Shizuku stops")
             // No prompt step below Android 13, so this row says what the log reader is doing
