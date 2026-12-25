@@ -296,6 +296,8 @@ fun AddEditCustomRuleScreen(
     var testLink by rememberSaveable(ruleToEdit?.id) { mutableStateOf("") }
     var trackerInput by rememberSaveable(ruleToEdit?.id) { mutableStateOf("") }
     var showDiscard by rememberSaveable { mutableStateOf(false) }
+    // The built-in rule to patch once discarding is confirmed; null when that just closes the page
+    var patchAfterDiscard by rememberSaveable { mutableStateOf<String?>(null) }
     val draftId = rememberSaveable(ruleToEdit?.id) { ruleToEdit?.id ?: UUID.randomUUID().toString() }
 
     // Tracker chips leave before their tracker is dropped, so the row reflows after the exit
@@ -538,17 +540,33 @@ fun AddEditCustomRuleScreen(
         if (has) focus = field else if (focus == field) focus = null
     }
 
+    // Carries what was typed into the built-in rule's patch editor
+    fun patchBuiltIn(providerId: String) {
+        leaving = true
+        val carried = fields.toSimple()
+        flushTrackerInput()
+        onPatchBuiltIn(providerId, PatchPrefill(params = carried.params, swapFrom = carried.site, swapTo = carried.target))
+    }
+
     // Unsaved edits ask first (an in-page state: the page itself still closes through PageHost)
     BackHandler(enabled = dirty && !showDiscard && !leaving) { showDiscard = true }
     if (showDiscard) {
         DiscardDialog(
             isEditing = isEditing,
             onDiscard = {
-                leaving = true
                 showDiscard = false
-                onBack()
+                val providerId = patchAfterDiscard
+                if (providerId != null) {
+                    patchBuiltIn(providerId)
+                } else {
+                    leaving = true
+                    onBack()
+                }
             },
-            onKeep = { showDiscard = false }
+            onKeep = {
+                showDiscard = false
+                patchAfterDiscard = null
+            }
         )
     }
 
@@ -709,18 +727,12 @@ fun AddEditCustomRuleScreen(
                             BuiltInMatchCard(
                                 providerName = formatProviderName(matchedId),
                                 onPatch = {
-                                    // Carry what the user typed into the patch editor (so nothing to discard)
-                                    leaving = true
-                                    val prefillParams = savedParams
-                                    flushTrackerInput()
-                                    onPatchBuiltIn(
-                                        matchedId,
-                                        PatchPrefill(
-                                            params = prefillParams,
-                                            swapFrom = domain.takeIf { mode == MODE_SIMPLE },
-                                            swapTo = swapInput.to.takeIf { mode == MODE_SIMPLE && swapInput.isValid }
-                                        )
-                                    )
+                                    if (fields.hasOwnRegex) {
+                                        patchAfterDiscard = matchedId
+                                        showDiscard = true
+                                    } else {
+                                        patchBuiltIn(matchedId)
+                                    }
                                 },
                                 onKeep = { dismissedConflictProvider = matchedId },
                                 modifier = Modifier

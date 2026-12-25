@@ -272,6 +272,17 @@ class CustomRuleDraftTest {
     }
 
     @Test
+    fun `only a pattern or rewrite of your own is lost to a patch`() {
+        val filledIn = swapFields.toRegex()
+        assertEquals(false, filledIn.hasOwnRegex)
+        assertEquals(false, CustomRuleFields.of(null).toRegex().hasOwnRegex)
+        assertEquals(true, filledIn.copy(urlPattern = "^https?://(?:www\\.)?reddit\\.com").hasOwnRegex)
+        assertEquals(true, filledIn.copy(rewriteReplacement = "$1rxddit.com/new").hasOwnRegex)
+        // Typed before, but not what the simple form saves
+        assertEquals(false, filledIn.copy(urlPattern = "reddit").toSimple().hasOwnRegex)
+    }
+
+    @Test
     fun `fields of a rule match what the editor opens with`() {
         assertEquals(
             CustomRuleFields(true, "", "", "", emptyList(), true, "", "", ""),
