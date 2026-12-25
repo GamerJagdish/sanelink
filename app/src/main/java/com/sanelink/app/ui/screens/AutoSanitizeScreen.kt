@@ -139,7 +139,7 @@ private val HeaderGap = 4.dp + HeaderBar.Shift
 
 // ---- Shared state -------------------------------------------------------------------------
 
-private fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
+internal fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
     AutoSanitizeState.FULL -> ProtectionStatus.FULL
     AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
     AutoSanitizeState.NEEDS_SETUP -> ProtectionStatus.NEEDS_SETUP

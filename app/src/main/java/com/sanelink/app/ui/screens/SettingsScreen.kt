@@ -1,14 +1,13 @@
 package com.sanelink.app.ui.screens
 
+import com.sanelink.app.ui.components.autoStatusPolygon
+import com.sanelink.app.ui.components.cappedSp
 import com.sanelink.app.ui.components.rememberCompact
 import com.sanelink.app.ui.components.rememberPageGutter
 import com.sanelink.app.ui.components.rememberSharedTextSize
 import com.sanelink.app.ui.components.SharedFitText
 import com.sanelink.app.ui.components.SharedTextSize
 import com.sanelink.app.edition.Edition
-import kotlin.math.min
-import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -110,6 +109,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
+import com.sanelink.app.BuildConfig
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.RecentLinks
@@ -197,23 +197,6 @@ fun SettingsScreen(
     var showAbout by rememberSaveable { mutableStateOf(false) }
     // A lower limit that would delete saved links, waiting for a yes
     var pendingLimit by remember { mutableStateOf<Int?>(null) }
-
-    val versionName = remember(context) {
-        try {
-            val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    context.packageName,
-                    PackageManager.PackageInfoFlags.of(0)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            }
-            packageInfo.versionName ?: "1.0.0"
-        } catch (_: Exception) {
-            "1.0.0"
-        }
-    }
 
     val onHaptic: (Boolean) -> Unit = { enabled ->
         scope.launch { app.preferences.setHapticFeedback(enabled) }
@@ -351,7 +334,7 @@ fun SettingsScreen(
                     onBadge = scheme.onPrimaryContainer,
                     icon = R.drawable.ic_sentiment_calm,
                     title = "About SaneLink",
-                    subline = "v$versionName",
+                    subline = "v${BuildConfig.VERSION_NAME}",
                     compact = compact,
                     onClickLabel = "Show details",
                     onClick = { showAbout = true },
@@ -432,15 +415,6 @@ private fun capsulePalette(state: AutoSanitizeState): CapsulePalette {
     }
 }
 
-/** The dashboard hero's four status shapes, so both places read as one status. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun statusShape(state: AutoSanitizeState): RoundedPolygon = when (state) {
-    AutoSanitizeState.FULL -> MaterialShapes.Cookie12Sided
-    AutoSanitizeState.PARTIAL -> MaterialShapes.Cookie9Sided
-    AutoSanitizeState.NEEDS_SETUP -> MaterialShapes.Sunny
-    AutoSanitizeState.PAUSED -> MaterialShapes.Boom
-}
-
 /**
  * Auto-Sanitize as a status capsule: the hero's morphing status shape, the name and how copies
  * are detected. Tap opens its page, which grows out of the capsule. No switch: the dashboard
@@ -504,7 +478,7 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
             }
             .clickable(interactionSource = interaction, indication = ripple(), onClick = onOpen)
     ) {
-        val titleCap = min(fontScale, 1.3f) / fontScale
+        val titleSize = cappedSp(22f)
         // The title: one line, capped at 1.3x, stepping down rather than breaking mid-word
         val capsuleTitle: @Composable () -> Unit = {
             BasicText(
@@ -512,7 +486,7 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
                 style = TextStyle(
                     fontFamily = DisplayFont,
                     fontWeight = FontWeight(900),
-                    fontSize = (22f * titleCap).sp,
+                    fontSize = titleSize,
                     lineHeight = (26f / 22f).em,
                     letterSpacing = (-0.5).sp
                 ),
@@ -520,7 +494,7 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
                 softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = (22f * titleCap).sp)
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = titleSize)
             )
         }
         // Swaps only when the words do; each line keeps its own state's color while it fades
@@ -535,79 +509,70 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
                 Text(text = line, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        if (fontScale > 1.3f) {
-            // Large text: the shape and the way in share the top row; the words get the full width
-            Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MorphingShape(
-                        shape = statusShape(state),
-                        color = { shapeColor.value },
-                        modifier = Modifier.size(48.dp),
-                        turnDegrees = 60f
-                    ) {
-                        DrawnIcon(
-                            painter = painterResource(R.drawable.ic_shield),
-                            tint = { iconColor.value },
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .drawBehind { drawCircle(content.value.copy(alpha = 0.12f)) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DrawnIcon(
-                            painter = painterResource(R.drawable.ic_chevron_right),
-                            tint = { content.value },
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                capsuleTitle()
-                Spacer(Modifier.height(2.dp))
-                capsuleStatus()
-                AnimatedVisibility(
-                    visible = needsSetup,
-                    enter = motion.expandIn(reducedMotion),
-                    exit = motion.collapseOut(reducedMotion)
-                ) {
-                    SetUpPill(container = container, content = content, modifier = Modifier.padding(top = 12.dp))
-                }
-            }
-        } else Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)
-        ) {
+        val badge: @Composable (Dp, Dp) -> Unit = { size, iconSize ->
+            // The dashboard hero's shapes, so both places read as one status
             MorphingShape(
-                shape = statusShape(state),
+                shape = autoStatusPolygon(state.toProtection()),
                 color = { shapeColor.value },
-                modifier = Modifier.size(if (compact) 48.dp else 56.dp),
+                modifier = Modifier.size(size),
                 turnDegrees = 60f
             ) {
                 DrawnIcon(
                     painter = painterResource(R.drawable.ic_shield),
                     tint = { iconColor.value },
-                    modifier = Modifier.size(if (compact) 22.dp else 26.dp)
+                    modifier = Modifier.size(iconSize)
                 )
             }
+        }
+        val chevron: @Composable () -> Unit = {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .drawBehind { drawCircle(content.value.copy(alpha = 0.12f)) },
+                contentAlignment = Alignment.Center
+            ) {
+                DrawnIcon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    tint = { content.value },
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        // Large text: the step goes under the line, where it has the width
+        val setUpBelow: @Composable () -> Unit = {
+            AnimatedVisibility(
+                visible = needsSetup,
+                enter = motion.expandIn(reducedMotion),
+                exit = motion.collapseOut(reducedMotion)
+            ) {
+                SetUpPill(container = container, content = content, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
+        if (fontScale > 1.3f) {
+            // Large text: the shape and the way in share the top row; the words get the full width
+            Column(Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    badge(48.dp, 22.dp)
+                    Spacer(Modifier.weight(1f))
+                    chevron()
+                }
+                Spacer(Modifier.height(12.dp))
+                capsuleTitle()
+                Spacer(Modifier.height(2.dp))
+                capsuleStatus()
+                setUpBelow()
+            }
+        } else Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 16.dp, end = 14.dp, top = 16.dp, bottom = 16.dp)
+        ) {
+            badge(if (compact) 48.dp else 56.dp, if (compact) 22.dp else 26.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 capsuleTitle()
                 Spacer(Modifier.height(2.dp))
                 capsuleStatus()
-                if (compact) {
-                    // Large text: the step moves under the line, where it has the width
-                    AnimatedVisibility(
-                        visible = needsSetup,
-                        enter = motion.expandIn(reducedMotion),
-                        exit = motion.collapseOut(reducedMotion)
-                    ) {
-                        SetUpPill(container = container, content = content, modifier = Modifier.padding(top = 12.dp))
-                    }
-                }
+                if (compact) setUpBelow()
             }
             Spacer(Modifier.width(8.dp))
             AnimatedContent(
@@ -616,22 +581,7 @@ private fun AutoSanitizeCapsule(summary: AutoSanitizeSummary, compact: Boolean, 
                 contentAlignment = Alignment.Center,
                 label = "capsuleTrailing"
             ) { pill ->
-                if (pill) {
-                    SetUpPill(container = container, content = content)
-                } else {
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .drawBehind { drawCircle(content.value.copy(alpha = 0.12f)) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DrawnIcon(
-                            painter = painterResource(R.drawable.ic_chevron_right),
-                            tint = { content.value },
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
+                if (pill) SetUpPill(container = container, content = content) else chevron()
             }
         }
     }
@@ -711,8 +661,7 @@ private fun FeelPair(
     val scheme = MaterialTheme.colorScheme
     val fontScale = LocalDensity.current.fontScale
     // Both titles share one size: if "notification" has to shrink to fit, "feedback" follows
-    val titleCap = min(fontScale, 1.3f) / fontScale
-    val titleSize = rememberSharedTextSize(min = 12.sp, max = (22f * titleCap).sp)
+    val titleSize = rememberSharedTextSize(min = 12.sp, max = cappedSp(22f))
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidth = maxWidth
         val tileWidth = (fullWidth - 6.dp) / 2
@@ -906,11 +855,10 @@ private fun FeelTile(
         }
 
         // Capped at 1.3x like the other display heads, so large text grows it without crowding
-        val titleCap = min(fontScale, 1.3f) / fontScale
         val titleStyle = TextStyle(
             fontFamily = DisplayFont,
             fontWeight = FontWeight(900),
-            fontSize = (22f * titleCap).sp,
+            fontSize = cappedSp(22f),
             // In em so the lines tighten with the text when autoSize steps it down
             lineHeight = (26f / 22f).em,
             letterSpacing = (-0.5).sp
