@@ -302,9 +302,10 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                     showExport = false
                     scope.launch {
                         // Written as SaneLink's own clipboard content, so auto-clean won't touch it
-                        ClipboardCleaner.writeOwnClip(context, BackupCodec.encode(app.preferences.exportBackup()))
-                        say("Backup copied", R.drawable.ic_content_copy)
-                        succeeded()
+                        val ok = ClipboardCleaner.writeOwnClip(context, BackupCodec.encode(app.preferences.exportBackup()))
+                        // The clipboard only takes so much text; a file has no such limit
+                        if (ok) say("Backup copied", R.drawable.ic_content_copy) else say("Too big to copy, save to file", R.drawable.ic_info)
+                        if (ok) succeeded()
                     }
                 }
             )
