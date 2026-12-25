@@ -61,6 +61,8 @@ object OverlayClipboardReader {
             override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
                 super.onWindowFocusChanged(hasWindowFocus)
                 if (!hasWindowFocus || finished) return
+                // Focus came: a slow read (rules still loading) must not count as "no focus"
+                main.removeCallbacksAndMessages(view)
                 scope.launch {
                     try {
                         ClipboardCleaner.cleanPrimaryClip(ctx)
