@@ -95,11 +95,12 @@ import java.util.Locale
 /**
  * "Backup" on the Settings sheet: what a backup would hold, counted live, over a joined
  * Export | Import pair. A backup goes out as text (copied to the clipboard) or a .json file,
- * and comes back the same two ways; the badge pops on every success.
+ * and comes back the same two ways; the badge pops on every success. [savedLinks] is how many
+ * recent links this phone has, for what "Replace all" would delete.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier = Modifier, compact: Boolean = false) {
     val context = LocalContext.current
     val dock = LocalDock.current
 
@@ -408,7 +409,7 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                 onBadge = scheme.onErrorContainer,
                 icon = R.drawable.ic_refresh,
                 title = "Replace all",
-                line = "The backup becomes your whole setup, settings included",
+                line = replaceLine(linksLost(backup.settings.historyLimit, savedLinks), savedLinks),
                 titleColor = scheme.error,
                 onClick = {
                     pending = null
@@ -420,6 +421,21 @@ fun BackupSettingRow(index: Int, count: Int, modifier: Modifier = Modifier, comp
                 }
             )
         }
+    }
+}
+
+/**
+ * What "Replace all" does. The backup's "Keep" setting comes along, so with a lower one it also
+ * deletes [lost] of the phone's [saved] recent links.
+ */
+internal fun replaceLine(lost: Int, saved: Int): String {
+    val setup = "The backup becomes your whole setup, settings included"
+    return when {
+        lost <= 0 -> setup
+        saved == 1 -> "$setup. 1 recent link will be deleted."
+        lost == saved -> "$setup. All $saved recent links will be deleted."
+        lost == 1 -> "$setup. 1 older recent link will be deleted."
+        else -> "$setup. $lost older recent links will be deleted."
     }
 }
 

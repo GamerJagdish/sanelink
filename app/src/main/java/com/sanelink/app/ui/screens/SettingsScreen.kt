@@ -317,7 +317,7 @@ fun SettingsScreen(
                 )
             }
             item(key = "backup", contentType = "backup") {
-                BackupSettingRow(index = 1, count = 2, compact = compact, modifier = Modifier.padding(horizontal = gutter))
+                BackupSettingRow(index = 1, count = 2, savedLinks = saved ?: 0, compact = compact, modifier = Modifier.padding(horizontal = gutter))
             }
             item(key = "head-about", contentType = "head") {
                 SheetSectionHead("About", first = false, gutter = gutter)
@@ -381,10 +381,10 @@ fun SettingsScreen(
     }
 }
 
-/** How many saved links going to [limit] would delete, out of [saved]. */
-private fun linksLost(limit: Int, saved: Int): Int = when (limit) {
-    RecentLinks.OFF -> saved
-    RecentLinks.UNLIMITED -> 0
+/** How many saved links going to [limit] would delete, out of [saved] (see [RecentLinks.trim]). */
+internal fun linksLost(limit: Int, saved: Int): Int = when {
+    limit == RecentLinks.UNLIMITED -> 0
+    limit <= RecentLinks.OFF -> saved
     else -> (saved - limit).coerceAtLeast(0)
 }
 
