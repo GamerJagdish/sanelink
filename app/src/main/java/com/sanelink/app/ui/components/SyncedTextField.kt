@@ -3,7 +3,7 @@ package com.sanelink.app.ui.components
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +57,12 @@ internal class SyncedTextField(text: String) {
 internal fun rememberSyncedTextField(text: String): SyncedTextField {
     // Not keyed on the text: re-creating it on every keystroke moved the cursor to the end
     val field = remember { SyncedTextField(text) }
-    LaunchedEffect(text) { field.sync(text) }
+    // Not a LaunchedEffect: that starts a moment later, and a letter typed in between would be
+    // taken back as if [text] had been set from outside
+    DisposableEffect(text) {
+        field.sync(text)
+        onDispose { }
+    }
     return field
 }
 
