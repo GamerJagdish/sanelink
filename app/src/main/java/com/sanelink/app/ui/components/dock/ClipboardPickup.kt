@@ -3,11 +3,11 @@ package com.sanelink.app.ui.components.dock
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import android.view.textclassifier.TextClassifier
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.CleanSource
+import com.sanelink.app.core.sanitizer.RuleIndex
 import com.sanelink.app.core.sanitizer.UrlSanitizer
 import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
@@ -66,7 +66,7 @@ object ClipboardPickup {
             return null
         }
         return DockMessage.ClipboardLink(
-            host = hostOf(text),
+            host = UrlSanitizer.urlsIn(text).firstOrNull()?.let(RuleIndex::hostOf).orEmpty().ifEmpty { "Link" },
             trackers = result.removedParameters.size,
             original = text,
             cleaned = result.cleanText,
@@ -119,10 +119,5 @@ object ClipboardPickup {
         val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(link.original)
         ClipboardCleaner.recordCleaned(link.original, result, CleanSource.IN_APP)
         return true
-    }
-
-    private fun hostOf(text: String): String {
-        val url = Regex("""https?://\S+""").find(text)?.value ?: text
-        return (Uri.parse(url).host ?: "Link").removePrefix("www.")
     }
 }
