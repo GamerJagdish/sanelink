@@ -87,8 +87,31 @@ object ClipboardCleaner {
 
     private class Attempt(val outcome: Outcome, val original: String? = null, val result: SanitizerResult? = null)
 
-    /** Outlives the reader activity, for work after the clipboard has been written. */
+    /** Outlives the activities that clean a link, for work after the link has been handed over. */
     private val effectsScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /**
+     * The end of a clean the user asked for in another app (share, text selection, open link):
+     * counts it, then the haptic and [message], if feedback messages are on. The caller waits for
+     * it, but can't cut it short: its activity may be closed first (the browser covers it, the
+     * screen turns off), and the link must be counted all the same.
+     */
+    suspend fun finishRequestedClean(
+        context: Context,
+        original: String,
+        result: SanitizerResult,
+        source: CleanSource,
+        message: String?
+    ) {
+        val appContext = context.applicationContext
+        effectsScope.launch {
+            if (result.wasModified) recordCleaned(original, result, source)
+            appContext.performClickHapticIfEnabled()
+            if (message != null && SaneLinkApp.instance.preferences.showToastEnabled.first()) {
+                Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show()
+            }
+        }.join()
+    }
 
     /**
      * @param manual true when the user explicitly asked (Quick Settings tile): runs even if

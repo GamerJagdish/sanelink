@@ -5,11 +5,8 @@ import com.sanelink.app.util.trackersLabel
 import com.sanelink.app.service.ClipboardCleaner
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import com.sanelink.app.util.performClickHapticIfEnabled
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -41,8 +38,7 @@ class ProcessTextActivity : ComponentActivity() {
     }
 
     private suspend fun handle(selectedText: String, isReadOnly: Boolean) {
-        val app = SaneLinkApp.instance
-        val result = app.repository.awaitSanitizer().sanitize(selectedText)
+        val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(selectedText)
 
         if (!isReadOnly) {
             // Only replace the selection when something changed, so formatting isn't lost
@@ -53,19 +49,14 @@ class ProcessTextActivity : ComponentActivity() {
             ClipboardCleaner.writeOwnClip(this, result.cleanText)
         }
 
-        if (result.wasModified) ClipboardCleaner.recordCleaned(selectedText, result, CleanSource.TEXT_SELECTION)
-        performClickHapticIfEnabled()
-
-        if (app.preferences.showToastEnabled.first()) {
-            val count = result.removedParameters.size
-            val removed = if (count > 0) " (Removed ${trackersLabel(count)})" else ""
-            val msg = when {
-                result.wasModified && !isReadOnly -> "Link cleaned in place!$removed"
-                result.wasModified -> "Cleaned & copied!$removed"
-                !isReadOnly -> "Link is already clean!"
-                else -> "Link is already clean! Copied to clipboard."
-            }
-            Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+        val count = result.removedParameters.size
+        val removed = if (count > 0) " (Removed ${trackersLabel(count)})" else ""
+        val msg = when {
+            result.wasModified && !isReadOnly -> "Link cleaned in place!$removed"
+            result.wasModified -> "Cleaned & copied!$removed"
+            !isReadOnly -> "Link is already clean!"
+            else -> "Link is already clean! Copied to clipboard."
         }
+        ClipboardCleaner.finishRequestedClean(this, selectedText, result, CleanSource.TEXT_SELECTION, msg)
     }
 }

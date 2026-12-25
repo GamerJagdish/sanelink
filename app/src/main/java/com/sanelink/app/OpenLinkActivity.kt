@@ -10,9 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.sanelink.app.core.history.CleanSource
 import com.sanelink.app.service.ClipboardCleaner
-import com.sanelink.app.util.performClickHapticIfEnabled
 import com.sanelink.app.util.trackersLabel
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -43,8 +41,7 @@ class OpenLinkActivity : ComponentActivity() {
     }
 
     private suspend fun handle(link: String) {
-        val app = SaneLinkApp.instance
-        val result = app.repository.awaitSanitizer().sanitize(link)
+        val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(link)
         val target = if (result.wasModified) result.cleanText else link
 
         val opened = openInBrowser(target)
@@ -55,15 +52,13 @@ class OpenLinkActivity : ComponentActivity() {
         }
 
         // Counts either way: with no browser the clean link was still copied
-        if (result.wasModified) ClipboardCleaner.recordCleaned(link, result, CleanSource.OPENED)
-        performClickHapticIfEnabled()
-        if (!opened) return
-
-        if (result.wasModified && app.preferences.showToastEnabled.first()) {
-            val count = result.removedParameters.size
-            val msg = if (count > 0) "Opened clean link (Removed ${trackersLabel(count)})" else "Opened clean link"
-            Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+        val count = result.removedParameters.size
+        val msg = when {
+            !opened || !result.wasModified -> null
+            count > 0 -> "Opened clean link (Removed ${trackersLabel(count)})"
+            else -> "Opened clean link"
         }
+        ClipboardCleaner.finishRequestedClean(this, link, result, CleanSource.OPENED, msg)
     }
 
     /**

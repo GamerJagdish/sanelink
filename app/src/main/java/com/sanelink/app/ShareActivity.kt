@@ -5,11 +5,8 @@ import com.sanelink.app.util.trackersLabel
 import com.sanelink.app.service.ClipboardCleaner
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
-import com.sanelink.app.util.performClickHapticIfEnabled
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Share target: cleans the shared text, copies it to the clipboard and closes. */
@@ -38,24 +35,18 @@ class ShareActivity : ComponentActivity() {
     }
 
     private suspend fun handle(sharedText: String) {
-        val app = SaneLinkApp.instance
         // Wait for the user's custom rules and patches (matters right after a cold start)
-        val result = app.repository.awaitSanitizer().sanitize(sharedText)
+        val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(sharedText)
         val textToCopy = if (result.wasModified) result.cleanText else sharedText
 
         ClipboardCleaner.writeOwnClip(this, textToCopy)
 
-        if (result.wasModified) ClipboardCleaner.recordCleaned(sharedText, result, CleanSource.SHARE)
-        performClickHapticIfEnabled()
-
-        if (app.preferences.showToastEnabled.first()) {
-            val count = result.removedParameters.size
-            val msg = when {
-                !result.wasModified -> "Link is already clean! Copied."
-                count > 0 -> "Cleaned & copied! (Removed ${trackersLabel(count)})"
-                else -> "Cleaned & copied to clipboard"
-            }
-            Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+        val count = result.removedParameters.size
+        val msg = when {
+            !result.wasModified -> "Link is already clean! Copied."
+            count > 0 -> "Cleaned & copied! (Removed ${trackersLabel(count)})"
+            else -> "Cleaned & copied to clipboard"
         }
+        ClipboardCleaner.finishRequestedClean(this, sharedText, result, CleanSource.SHARE, msg)
     }
 }
