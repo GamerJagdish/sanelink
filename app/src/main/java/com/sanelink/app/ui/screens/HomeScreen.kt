@@ -13,6 +13,7 @@ import com.sanelink.app.ui.components.RecentLinkRow
 import com.sanelink.app.util.shareLink
 import androidx.compose.ui.text.style.TextOverflow
 import com.sanelink.app.ui.components.ProtectionStatus
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,6 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.RecentLink
@@ -282,6 +287,17 @@ private fun RecentSheet(
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
     val compact = rememberCompact()
     val rows = remember(links) { links.map { it.toRowModel() } }
+    // What "5 min. ago" is counted from: kept current while the app is in front, so coming back
+    // to it never shows the labels from when it was left
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), lifecycle, links) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(DateUtils.MINUTE_IN_MILLIS)
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -350,7 +366,7 @@ private fun RecentSheet(
                                 copied = copiedId == link.id,
                                 aboveExpanded = i > 0 && expandedId == rows[i - 1].link.id,
                                 belowExpanded = i < rows.lastIndex && expandedId == rows[i + 1].link.id,
-                                timeLabel = relativeTime(link.timestamp),
+                                timeLabel = relativeTime(link.timestamp, now),
                                 compact = compact,
                                 onToggle = { expandedId = if (expandedId == link.id) null else link.id },
                                 onHoldCopy = {
