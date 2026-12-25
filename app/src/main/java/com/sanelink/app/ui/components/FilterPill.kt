@@ -2,8 +2,10 @@ package com.sanelink.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -152,4 +155,17 @@ fun FilterPill(
             }
         }
     }
+}
+
+/** In a sideways row of pills: slides the one at [index] fully into view if it sits partly off an edge. */
+suspend fun LazyListState.bringChipIntoView(index: Int, spec: AnimationSpec<Float>) {
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return animateScrollToItem(index)
+    val endLimit = info.viewportEndOffset - info.afterContentPadding
+    val delta = when {
+        item.offset + item.size > endLimit -> item.offset + item.size - endLimit
+        item.offset < 0 -> item.offset
+        else -> 0
+    }
+    if (delta != 0) animateScrollBy(delta.toFloat(), spec)
 }

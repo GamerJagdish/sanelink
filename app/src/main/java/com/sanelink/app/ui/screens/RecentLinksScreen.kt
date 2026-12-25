@@ -12,9 +12,9 @@ import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.ListSheetLead
 import com.sanelink.app.ui.components.ListSheetCorner
 import com.sanelink.app.ui.components.FilterPill
+import com.sanelink.app.ui.components.bringChipIntoView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import androidx.compose.foundation.gestures.animateScrollBy
 import com.sanelink.app.ui.components.recentLinkDomain
 import com.sanelink.app.ui.components.PressableSurface
 import androidx.compose.ui.graphics.graphicsLayer
@@ -525,17 +525,7 @@ private fun JournalTop(
     // A picked chip that sits partly off an edge slides fully into view
     LaunchedEffect(selected) {
         val index = if (selected == null) 0 else sites.indexOfFirst { it.domain == selected } + 1
-        if (index < 0) return@LaunchedEffect
-        val info = chips.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-            ?: return@LaunchedEffect chips.animateScrollToItem(index)
-        val endLimit = info.viewportEndOffset - info.afterContentPadding
-        val delta = when {
-            item.offset + item.size > endLimit -> item.offset + item.size - endLimit
-            item.offset < 0 -> item.offset
-            else -> 0
-        }
-        if (delta != 0) chips.animateScrollBy(delta.toFloat(), motion.defaultPageSpec())
+        if (index >= 0) chips.bringChipIntoView(index, motion.defaultPageSpec())
     }
     Column(Modifier.padding(top = HeaderBar.Shift, bottom = 20.dp)) {
         AnimatedVisibility(

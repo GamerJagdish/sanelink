@@ -29,7 +29,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -110,6 +109,7 @@ import com.sanelink.app.ui.components.PatchState
 import com.sanelink.app.ui.components.ProviderRow
 import com.sanelink.app.ui.components.RuleLetterHead
 import com.sanelink.app.ui.components.RulesNoMatches
+import com.sanelink.app.ui.components.bringChipIntoView
 import com.sanelink.app.ui.components.buildEntries
 import com.sanelink.app.ui.components.listSheet
 import com.sanelink.app.ui.components.sheetTop
@@ -869,17 +869,7 @@ private fun FilterRow(
     val row = rememberLazyListState()
     LaunchedEffect(selected) {
         val index = pills.indexOf(selected)
-        if (index < 0) return@LaunchedEffect
-        val info = row.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-            ?: return@LaunchedEffect row.animateScrollToItem(index)
-        val endLimit = info.viewportEndOffset - info.afterContentPadding
-        val delta = when {
-            item.offset + item.size > endLimit -> item.offset + item.size - endLimit
-            item.offset < 0 -> item.offset
-            else -> 0
-        }
-        if (delta != 0) row.animateScrollBy(delta.toFloat(), motion.defaultPageSpec())
+        if (index >= 0) row.bringChipIntoView(index, motion.defaultPageSpec())
     }
     LazyRow(
         state = row,
