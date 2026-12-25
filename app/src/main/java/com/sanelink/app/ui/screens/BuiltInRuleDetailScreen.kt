@@ -1,6 +1,8 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.MAX_LINK_INPUT
+import com.sanelink.app.ui.components.rememberSyncedTextField
 import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.rememberCompact
 import com.sanelink.app.ui.components.rememberPageGutter
@@ -60,14 +62,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.RecentLink
+import com.sanelink.app.core.history.trackerCount
 import com.sanelink.app.core.model.ClearUrlsData
 import com.sanelink.app.core.model.DomainSwap
 import com.sanelink.app.core.model.ProviderRule
@@ -334,15 +335,7 @@ fun BuiltInRuleDetailScreen(
     val sample = userSample ?: coveredLinks?.firstOrNull()?.url ?: (if (coveredLinks == null) null else example)
 
     // The field mirrors the sample. Only values it didn't send (a pill, Paste) move the cursor.
-    var fieldValue by remember { mutableStateOf(TextFieldValue(sample.orEmpty(), TextRange(sample.orEmpty().length))) }
-    var lastReportedText by remember { mutableStateOf(sample.orEmpty()) }
-    LaunchedEffect(sample) {
-        val s = sample.orEmpty()
-        if (s != lastReportedText) {
-            lastReportedText = s
-            fieldValue = TextFieldValue(text = s, selection = TextRange(s.length))
-        }
-    }
+    val sampleField = rememberSyncedTextField(sample.orEmpty())
 
     // ---- Preview engines: built off the main thread, never per keystroke ----
     val viewEngine by app.repository.sanitizer.collectAsState()
@@ -387,7 +380,7 @@ fun BuiltInRuleDetailScreen(
     val current = result?.second
     val hasSample = !sample.isNullOrBlank()
     val modified = hasSample && current?.wasModified == true
-    val removedCount = if (hasSample) current?.removedParameters?.count { !it.startsWith("redirect:") } ?: 0 else 0
+    val removedCount = if (hasSample) trackerCount(current?.removedParameters.orEmpty()) else 0
     val draftDiffers = addedRules.isNotEmpty() || removedRules.isNotEmpty() || draftSwap != null
     val afterLabel = when {
         !modified -> "Already sane"
@@ -489,6 +482,8 @@ fun BuiltInRuleDetailScreen(
         scope.launch { context.performClickHapticIfEnabled() }
     }
 
+    fun tooLongToTest() = Toast.makeText(context, "That's too long to test", Toast.LENGTH_SHORT).show()
+
     fun paste() {
         val text = context.clipboardText()
         if (text.isBlank()) {
@@ -498,10 +493,15 @@ fun BuiltInRuleDetailScreen(
         val pastedRule = rule
         scope.launch {
             // The link in the text, preferring one this rule covers, as the covered-link pills pick
-            userSample = withContext(Dispatchers.Default) {
+            val pasted = withContext(Dispatchers.Default) {
                 val matcher = ProviderMatcher.from(providerId, pastedRule)
                 pastedSample(text) { url -> matcher?.appliesTo(url) == true }
             }
+            if (pasted.length > MAX_LINK_INPUT) {
+                tooLongToTest()
+                return@launch
+            }
+            userSample = pasted
             context.performClickHapticIfEnabled()
         }
     }
@@ -650,13 +650,10 @@ fun BuiltInRuleDetailScreen(
                         if (coveredLinks != null || userSample != null) {
                             Column(Modifier.padding(horizontal = gutter)) {
                                 EditableBeforeWell(
-                                    value = fieldValue,
+                                    value = sampleField.value,
                                     onValueChange = { v ->
-                                        fieldValue = v
-                                        if (v.text != lastReportedText) {
-                                            lastReportedText = v.text
-                                            userSample = v.text
-                                        }
+                                        if (v.text.length > MAX_LINK_INPUT) tooLongToTest()
+                                        else sampleField.onValueChange(v) { userSample = it }
                                     },
                                     result = current,
                                     resultFor = result?.first,

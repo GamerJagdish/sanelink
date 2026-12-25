@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.ui.components.HeaderBar
+import com.sanelink.app.ui.components.MAX_LINK_INPUT
 import com.sanelink.app.ui.components.PageTopBar
 import com.sanelink.app.ui.components.cappedSp
 import com.sanelink.app.ui.components.rememberCompact
@@ -816,7 +817,7 @@ fun AddEditCustomRuleScreen(
             SectionHead("Try it", first = false, gutter = gutter)
             TryItGroup(
                 link = testLink,
-                onLinkChange = { testLink = it },
+                onLinkChange = { testLink = it.take(MAX_LINK_INPUT) },
                 placeholder = if (mode == MODE_SIMPLE && domain != null) "Paste a $domain link" else "Paste a link",
                 preview = preview,
                 onPaste = {
@@ -824,7 +825,7 @@ fun AddEditCustomRuleScreen(
                     if (text.isBlank()) {
                         Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                     } else {
-                        testLink = text.trim()
+                        testLink = text.trim().take(MAX_LINK_INPUT)
                         click()
                     }
                 },
