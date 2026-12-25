@@ -2,7 +2,6 @@ package com.sanelink.app.ui.components
 
 import android.content.Context
 import android.text.format.DateUtils
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -38,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -532,7 +530,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                CopyOriginalPill(compact = compact, onClick = onCopyOriginal)
+                LinkPill(label = "Copy", description = "Copy original link", compact = compact, onClick = onCopyOriginal)
             }
             Box(
                 Modifier.clearAndSetSemantics {
@@ -552,43 +550,6 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
             RemovedChips(chips, max = maxChips)
         }
     }
-}
-
-/** "Copy" for the original link: a small pill in the Before well (icon only when compact). */
-@Composable
-internal fun CopyOriginalPill(compact: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    PressableSurface(
-        onClick = onClick,
-        color = scheme.surfaceContainerHighest,
-        contentColor = scheme.onSurfaceVariant,
-        restingCorner = 16,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .semantics {
-                role = Role.Button
-                contentDescription = "Copy original link"
-            }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = 32.dp)
-                .padding(horizontal = if (compact) 8.dp else 12.dp)
-                .clearAndSetSemantics { }
-        ) {
-            PillIcon(R.drawable.ic_content_copy)
-            if (!compact) {
-                Spacer(Modifier.width(6.dp))
-                Text("Copy", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PillIcon(@DrawableRes res: Int) {
-    Icon(painter = painterResource(res), contentDescription = null, modifier = Modifier.size(16.dp))
 }
 
 /** Time of day for a recent link ("12:41 PM"), used for days before today on the page. */

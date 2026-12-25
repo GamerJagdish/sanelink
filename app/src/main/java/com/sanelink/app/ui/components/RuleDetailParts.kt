@@ -638,7 +638,7 @@ internal fun EditableBeforeWell(
                     .weight(1f)
                     .clearAndSetSemantics { }
             )
-            PastePill(compact = compact, onClick = onPaste)
+            LinkPill(label = "Paste", description = "Paste a link", compact = compact, onClick = onPaste)
         }
         BasicTextField(
             value = value,
@@ -681,38 +681,6 @@ internal fun EditableBeforeWell(
             }
         )
         RemovedChips(chips)
-    }
-}
-
-/** "Paste" for the link to try: the Before well's pill, icon only when compact. */
-@Composable
-private fun PastePill(compact: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    PressableSurface(
-        onClick = onClick,
-        color = scheme.surfaceContainerHighest,
-        contentColor = scheme.onSurfaceVariant,
-        restingCorner = 16,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .semantics {
-                role = Role.Button
-                contentDescription = "Paste a link"
-            }
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = 32.dp)
-                .padding(horizontal = if (compact) 8.dp else 12.dp)
-                .clearAndSetSemantics { }
-        ) {
-            Icon(painter = painterResource(R.drawable.ic_content_copy), contentDescription = null, modifier = Modifier.size(16.dp))
-            if (!compact) {
-                Spacer(Modifier.width(6.dp))
-                Text("Paste", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            }
-        }
     }
 }
 
