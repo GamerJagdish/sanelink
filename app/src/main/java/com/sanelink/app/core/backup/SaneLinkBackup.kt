@@ -60,7 +60,7 @@ object BackupCodec {
         val backup = try {
             json.decodeFromString(SaneLinkBackup.serializer(), trimmed)
         } catch (_: Exception) {
-            return BackupParseResult.Error("This isn't a SaneLink backup, or it was cut off while copying.")
+            return BackupParseResult.Error("Not a complete SaneLink backup")
         }
         if (backup.format != SaneLinkBackup.FORMAT) {
             return BackupParseResult.Error("This isn't a SaneLink backup.")
