@@ -42,7 +42,6 @@ sealed interface DockMessage {
         @DrawableRes val icon: Int,
         /** One per action, newest last. */
         val undos: List<() -> Unit>,
-        val actionLabel: String = "Undo",
         override val key: Long = nextKey()
     ) : DockMessage {
         val text: String get() = describe(undos.size)

@@ -73,7 +73,6 @@ private val ButtonHeight = 40.dp
  * Arrival order, starting as the card rises (the content rides up inside it, so the card never
  * shows empty): the circle pops, the words rise, then the buttons pop one after another.
  */
-private const val LeadingDelay = 0
 private const val TextDelay = 30
 private const val ActionDelay = 60
 private const val ActionStagger = 30
@@ -82,11 +81,6 @@ private const val ActionStagger = 30
 private const val SwapTextDelay = 75
 private const val SwapActionDelay = 105
 
-/** Leaving, everything goes at once, with the card. */
-private const val ExitLeadingDelay = 0
-private const val ExitTextDelay = 0
-private const val ExitActionDelay = 0
-
 /**
  * What the docked card shows for [message]: a round icon (with a ring counting down the time
  * left, for messages that leave by themselves), the words, and the message's buttons.
@@ -94,7 +88,7 @@ private const val ExitActionDelay = 0
  * Everything arrives in a stagger once the card has popped up: the circle pops, the words rise,
  * the buttons pop. A new message replacing this one fades through in place while the circle
  * stays and swaps its icon (with a pulse for good news), and the card's height follows on a
- * spatial spring. Leaving, the content goes first, buttons to circle.
+ * spatial spring. Leaving, everything goes at once, with the card.
  */
 @Composable
 fun DockMessageContent(
@@ -123,7 +117,7 @@ fun DockMessageContent(
             swapped = message.key != firstKey,
             onTimeout = onTimeout,
             reducedMotion = reducedMotion,
-            modifier = Modifier.dockSlot(LeadingDelay, ExitLeadingDelay, SlotMove.Pop(0.5f), reducedMotion)
+            modifier = Modifier.dockSlot(0, SlotMove.Pop(0.5f), reducedMotion)
         )
         Spacer(Modifier.width(12.dp))
         AnimatedContent(
@@ -183,7 +177,7 @@ private fun MessageBody(
         Column(
             Modifier
                 .weight(1f)
-                .dockSlot(textDelay, ExitTextDelay, SlotMove.Rise, reducedMotion),
+                .dockSlot(textDelay, SlotMove.Rise, reducedMotion),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -208,26 +202,26 @@ private fun MessageBody(
             is DockMessage.Note -> Unit
             is DockMessage.Undoable -> {
                 Spacer(Modifier.width(8.dp))
-                val slot = Modifier.dockSlot(actionDelay, ExitActionDelay, SlotMove.Pop(0.6f), reducedMotion)
+                val slot = Modifier.dockSlot(actionDelay, SlotMove.Pop(0.6f), reducedMotion)
                 if (compact) {
-                    DockCircleButton(R.drawable.ic_undo, message.actionLabel, filled = true, onClick = { onUndo(message) }, reducedMotion, slot)
+                    DockCircleButton(R.drawable.ic_undo, "Undo", filled = true, onClick = { onUndo(message) }, reducedMotion, slot)
                 } else {
-                    DockPillButton(message.actionLabel, null, onClick = { onUndo(message) }, reducedMotion, slot)
+                    DockPillButton("Undo", onClick = { onUndo(message) }, reducedMotion, slot)
                 }
             }
             is DockMessage.ClipboardLink -> {
                 Spacer(Modifier.width(8.dp))
                 DockCircleButton(
                     R.drawable.ic_close, "Dismiss", filled = false, onClick = { onDismiss(message) }, reducedMotion,
-                    Modifier.dockSlot(actionDelay, ExitActionDelay, SlotMove.Pop(0.6f), reducedMotion)
+                    Modifier.dockSlot(actionDelay, SlotMove.Pop(0.6f), reducedMotion)
                 )
                 Spacer(Modifier.width(8.dp))
-                val slot = Modifier.dockSlot(actionDelay + ActionStagger, ExitActionDelay, SlotMove.Pop(0.6f), reducedMotion)
+                val slot = Modifier.dockSlot(actionDelay + ActionStagger, SlotMove.Pop(0.6f), reducedMotion)
                 if (compact) {
                     DockCircleButton(R.drawable.ic_auto_fix_high, "Clean", filled = true, onClick = { onClean(message) }, reducedMotion, slot)
                 } else {
                     // Text only, to leave the words beside it as much room as possible
-                    DockPillButton("Clean", null, onClick = { onClean(message) }, reducedMotion, slot)
+                    DockPillButton("Clean", onClick = { onClean(message) }, reducedMotion, slot)
                 }
             }
         }
@@ -354,11 +348,10 @@ private fun recommendedTimeout(context: android.content.Context, millis: Int, fl
     } else millis
 }
 
-/** A filled pill button, 40dp tall: "Undo", or an icon and "Clean". */
+/** A filled pill button, 40dp tall: "Undo" or "Clean". */
 @Composable
 private fun DockPillButton(
     text: String,
-    @DrawableRes icon: Int?,
     onClick: () -> Unit,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
@@ -376,13 +369,9 @@ private fun DockPillButton(
         Row(
             Modifier
                 .heightIn(min = ButtonHeight)
-                .padding(start = if (icon != null) 12.dp else 16.dp, end = 16.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
-                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-            }
             Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
@@ -441,11 +430,11 @@ private sealed interface SlotMove {
 /**
  * One element of the card's stagger. Arriving it waits [enterDelay], then moves on a fast spatial
  * spring (so it overshoots) while fading in on an effects spring; leaving (the dock's
- * [LocalDockLeaving]) it waits [exitDelay] and fades out with a short drift, no bounce. Shown
+ * [LocalDockLeaving]) it fades out at once with a short drift, no bounce. Shown
  * again mid-exit, anything still mostly visible comes straight back.
  */
 @Composable
-private fun Modifier.dockSlot(enterDelay: Int, exitDelay: Int, move: SlotMove, reducedMotion: Boolean): Modifier {
+private fun Modifier.dockSlot(enterDelay: Int, move: SlotMove, reducedMotion: Boolean): Modifier {
     val motion = LocalMotionScheme.current
     val leaving = LocalDockLeaving.current
     val pos = remember { Animatable(0f) }
@@ -461,7 +450,7 @@ private fun Modifier.dockSlot(enterDelay: Int, exitDelay: Int, move: SlotMove, r
                 launch { fade.animateTo(1f, motion.defaultEffects.delayed(wait)) }
             }
         } else {
-            exit(motion, pos, fade, exitDelay, reducedMotion)
+            exit(motion, pos, fade, reducedMotion)
         }
     }
     val density = LocalDensity.current
@@ -486,13 +475,12 @@ private suspend fun exit(
     motion: SaneLinkMotionScheme,
     pos: Animatable<Float, AnimationVector1D>,
     fade: Animatable<Float, AnimationVector1D>,
-    exitDelay: Int,
     reducedMotion: Boolean
 ) = coroutineScope {
     if (reducedMotion) {
         fade.animateTo(0f, motion.fastEffects)
     } else {
-        launch { fade.animateTo(0f, motion.fastEffects.delayed(exitDelay)) }
-        launch { pos.animateTo(0f, motion.fastPage.delayed(exitDelay)) }
+        launch { fade.animateTo(0f, motion.fastEffects) }
+        launch { pos.animateTo(0f, motion.fastPage) }
     }
 }
