@@ -109,6 +109,7 @@ import com.sanelink.app.ui.components.RulesNoMatches
 import com.sanelink.app.ui.components.SamplePills
 import com.sanelink.app.ui.components.StringStateListSaver
 import com.sanelink.app.ui.components.TrackerBlock
+import com.sanelink.app.ui.components.applied
 import com.sanelink.app.ui.components.buildEntries
 import com.sanelink.app.ui.components.chipsWithLeaving
 import com.sanelink.app.ui.components.decideAdd
@@ -420,37 +421,6 @@ fun BuiltInRuleDetailScreen(
     }
     val spoken = if (isPatchMode) "Editing ${entry.title}, ${diff.second}" else entry.title + provenance?.second?.let { ", $it" }.orEmpty()
 
-    // ---- Save ----
-    val changed = addedRules.toSet() != userPatch?.addedRules.orEmpty().toSet() ||
-        removedRules.toSet() != userPatch?.removedRules.orEmpty().toSet() ||
-        draftSwap != userPatch?.frontendSwaps?.firstOrNull()
-    val canSave = (swapInput.isEmpty || swapInput.isValid) && (changed || fromCustom)
-    fun save() {
-        val patch = UserPatch(
-            providerId = providerId,
-            isEnabled = true,
-            addedRules = addedRules.toList(),
-            removedRules = removedRules.toList(),
-            frontendSwaps = listOfNotNull(draftSwap)
-        )
-        val empty = patch.addedRules.isEmpty() && patch.removedRules.isEmpty() && patch.frontendSwaps.isEmpty()
-        // An "Edited" tag never sits on a rule identical to the built-in one
-        if (empty) {
-            if (isUser) onResetPatch()
-        } else {
-            onSavePatch(patch)
-        }
-        // The preview ran with this rule on, so saving edits (or a custom rule's hand-off, whose
-        // trackers this rule may already strip) turns it on too
-        if (!on && (!empty || prefillPending)) toggle(true, haptic = false)
-        prefillPending = false
-        scope.launch { context.performConfirmHapticIfEnabled() }
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        isPatchMode = false
-        savedPulse++
-    }
-
     // ---- Adding trackers ----
     val decision = remember(newParamInput, baseRules, removedRules.toList(), addedRules.toList()) {
         decideAdd(newParamInput, baseRules, removedRules, addedRules)
@@ -481,6 +451,46 @@ fun BuiltInRuleDetailScreen(
             is AddDecision.AlreadyStripped -> pop(d.name)
             else -> Unit
         }
+    }
+
+    // ---- Save ----
+    // A tracker still in the field (not added with +) counts too; one that isn't valid blocks saving
+    val (savedAdded, savedRemoved) = decision.applied(addedRules.toList(), removedRules.toList())
+    val changed = savedAdded.toSet() != userPatch?.addedRules.orEmpty().toSet() ||
+        savedRemoved.toSet() != userPatch?.removedRules.orEmpty().toSet() ||
+        draftSwap != userPatch?.frontendSwaps?.firstOrNull()
+    val canSave = (swapInput.isEmpty || swapInput.isValid) && decision != AddDecision.Invalid && (changed || fromCustom)
+    fun save() {
+        val patch = UserPatch(
+            providerId = providerId,
+            isEnabled = true,
+            addedRules = savedAdded,
+            removedRules = savedRemoved,
+            frontendSwaps = listOfNotNull(draftSwap)
+        )
+        // The lists hold what was saved until the saved patch lands
+        when (decision) {
+            is AddDecision.Add -> addedRules.add(decision.name)
+            is AddDecision.Unkeep -> removedRules.remove(decision.name)
+            else -> Unit
+        }
+        newParamInput = ""
+        val empty = patch.addedRules.isEmpty() && patch.removedRules.isEmpty() && patch.frontendSwaps.isEmpty()
+        // An "Edited" tag never sits on a rule identical to the built-in one
+        if (empty) {
+            if (isUser) onResetPatch()
+        } else {
+            onSavePatch(patch)
+        }
+        // The preview ran with this rule on, so saving edits (or a custom rule's hand-off, whose
+        // trackers this rule may already strip) turns it on too
+        if (!on && (!empty || prefillPending)) toggle(true, haptic = false)
+        prefillPending = false
+        scope.launch { context.performConfirmHapticIfEnabled() }
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        isPatchMode = false
+        savedPulse++
     }
 
     fun pickSample(url: String) {
@@ -800,6 +810,7 @@ fun BuiltInRuleDetailScreen(
                         addedRules.clear()
                         swapFromText = defaultSwapFrom
                         swapToText = ""
+                        newParamInput = ""
                         prefillPending = false
                         onResetPatch()
                         isPatchMode = false

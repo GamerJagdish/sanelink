@@ -82,6 +82,16 @@ internal fun decideAdd(input: String, base: List<String>, removed: List<String>,
 }
 
 /**
+ * The trackers you added and the ones you keep ([added] to [removed]) once this decision is
+ * carried out: what + does, and what Save does for a name still in the field.
+ */
+internal fun AddDecision.applied(added: List<String>, removed: List<String>): Pair<List<String>, List<String>> = when (this) {
+    is AddDecision.Add -> (added + name) to removed
+    is AddDecision.Unkeep -> added to (removed - name)
+    else -> added to removed
+}
+
+/**
  * The link Paste puts in Try it, from the clipboard's [text]: the first URL in it the rule
  * [covers], else its first URL, else the trimmed text. Share text such as "Look at this
  * https://…" then tries the link, not the whole sentence.
