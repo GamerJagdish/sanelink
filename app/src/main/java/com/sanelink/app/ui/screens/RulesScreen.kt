@@ -354,7 +354,8 @@ fun RulesScreen(
         }
         listAlpha.animateTo(1f, motion.defaultEffects)
     }
-    LaunchedEffect(entries, qLower, matchCounts) { members = snapshot(shownFilter) }
+    // New match counts (a link cleaned meanwhile) only matter to the filter that shows them
+    LaunchedEffect(entries, qLower, matchCounts.takeIf { shownFilter == RuleFilter.YourSites }) { members = snapshot(shownFilter) }
     fun pickFilter(f: RuleFilter) {
         if (f == filter) pickNonce++ else filter = f
         scope.launch { context.performClickHapticIfEnabled() }
