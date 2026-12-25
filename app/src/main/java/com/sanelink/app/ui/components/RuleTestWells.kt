@@ -100,7 +100,7 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // Trackers past the visible (ellipsized) end move to the chips
-    val hiddenNames by remember(ranges) {
+    val hiddenNames by remember(original, ranges) {
         derivedStateOf {
             val l = layout ?: return@derivedStateOf emptyList<String>()
             val visibleEnd = l.getLineEnd(l.lineCount - 1, visibleEnd = true)
