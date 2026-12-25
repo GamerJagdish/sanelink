@@ -344,6 +344,9 @@ class MainActivity : ComponentActivity() {
                 val onMain = activeScreen == ActiveScreen.MAIN
                 LaunchedEffect(windowInfo, onMain) {
                     if (!onMain) return@LaunchedEffect
+                    // A message showing goes first; the link is offered once it has gone
+                    suspend fun dockIsFree() =
+                        withTimeoutOrNull(10_000) { snapshotFlow { dock.current }.first { it == null }; true } ?: false
                     snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
                         if (!focused) return@collect
                         // Let a background clean of a fresh copy finish first
@@ -352,8 +355,7 @@ class MainActivity : ComponentActivity() {
                         if (showing is DockMessage.ClipboardLink && !ClipboardPickup.stillHolds(this@MainActivity)) {
                             dock.dismiss(showing)
                         }
-                        // A message showing goes first; the link is offered once it has gone
-                        withTimeoutOrNull(10_000) { snapshotFlow { dock.current }.first { it == null } } ?: return@collect
+                        if (!dockIsFree()) return@collect
                         ClipboardPickup.check(this@MainActivity)?.let { if (dock.current == null) dock.show(it) }
                     }
                 }
