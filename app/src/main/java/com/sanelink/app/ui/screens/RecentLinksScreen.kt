@@ -108,6 +108,7 @@ import com.sanelink.app.ui.components.RecentRowVariant
 import com.sanelink.app.ui.components.copyFromRecent
 import com.sanelink.app.ui.components.recentTimeOfDay
 import com.sanelink.app.ui.components.relativeTime
+import com.sanelink.app.ui.components.rememberLabelTime
 import com.sanelink.app.ui.components.toRowModel
 import com.sanelink.app.ui.theme.DisplayFont
 import com.sanelink.app.ui.theme.DisplayNumberFont
@@ -171,6 +172,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
     // Null until loaded, so opening the page never flashes the empty state first
     val loadedLinks by app.preferences.recentLinks.collectAsState(initial = null)
     val links = loadedLinks.orEmpty()
+    val now = rememberLabelTime(loadedLinks)
     val limit by app.preferences.historyLimit.collectAsState(initial = RecentLinks.DEFAULT_LIMIT)
 
     var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -419,7 +421,7 @@ fun RecentLinksScreen(onBack: () -> Unit) {
                                         copied = copiedId == link.id,
                                         aboveExpanded = i > 0 && expandedId == group.rows[i - 1].link.id,
                                         belowExpanded = i < group.rows.lastIndex && expandedId == group.rows[i + 1].link.id,
-                                        timeLabel = if (group.isToday) relativeTime(link.timestamp) else recentTimeOfDay(context, link.timestamp),
+                                        timeLabel = if (group.isToday) relativeTime(link.timestamp, now) else recentTimeOfDay(context, link.timestamp),
                                         compact = compact,
                                         onToggle = { expandedId = if (expandedId == link.id) null else link.id },
                                         onHoldCopy = {

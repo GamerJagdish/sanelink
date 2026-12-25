@@ -22,14 +22,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.sanelink.app.core.history.RecentLink
 import com.sanelink.app.service.ClipboardCleaner
+import kotlinx.coroutines.delay
 
 /**
  * Copies a link from the recent log as SaneLink's own clipboard write, so background
@@ -54,8 +59,26 @@ fun recentLinkDomain(link: RecentLink): String =
         ?.groupValues?.get(1)?.lowercase()
         ?: "Link"
 
+/**
+ * What [relativeTime] labels are counted from: read again whenever [links] change, on coming back
+ * to the app and every minute while it's in front, so they never show the time it was left at.
+ */
+@Composable
+internal fun rememberLabelTime(links: Any?): Long {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by produceState(System.currentTimeMillis(), lifecycle, links) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(DateUtils.MINUTE_IN_MILLIS)
+            }
+        }
+    }
+    return now
+}
+
 /** "Just now", "5 min. ago", "Yesterday"… */
-fun relativeTime(timestamp: Long, now: Long = System.currentTimeMillis()): String =
+fun relativeTime(timestamp: Long, now: Long): String =
     if (now - timestamp < DateUtils.MINUTE_IN_MILLIS) {
         "Just now"
     } else {

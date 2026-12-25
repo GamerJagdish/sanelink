@@ -520,6 +520,7 @@ internal fun SamplePills(
     onPick: (String) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val now = rememberLabelTime(links)
     LazyRow(
         contentPadding = PaddingValues(horizontal = gutter),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -529,7 +530,7 @@ internal fun SamplePills(
     ) {
         items(links, key = { it.url }) { covered ->
             val domain = recentLinkDomain(covered.link)
-            val time = relativeTime(covered.link.timestamp)
+            val time = relativeTime(covered.link.timestamp, now)
             val where = (linkHost(covered.url) ?: domain) +
                 (cleanPath(covered.url)?.substringBefore('?')?.substringBefore('#')?.trimEnd('/').orEmpty())
             FilterPill(
