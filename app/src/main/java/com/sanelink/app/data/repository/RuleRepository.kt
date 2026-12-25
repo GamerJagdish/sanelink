@@ -140,32 +140,10 @@ class RuleRepository(
                 bundledPatched.add(id)
                 continue
             }
-            val existing = merged[id]
-            if (existing == null) {
-                if (!patch.urlPattern.isNullOrBlank()) {
-                    merged[id] = ProviderRule(
-                        urlPattern = patch.urlPattern,
-                        rules = patch.addRules,
-                        rawRules = patch.addRawRules,
-                        referralMarketing = patch.addReferralMarketing,
-                        exceptions = patch.addExceptions,
-                        redirections = patch.addRedirections
-                    )
-                    bundledPatched.add(id)
-                }
-            } else {
-                merged[id] = existing.copy(
-                    urlPattern = patch.urlPattern ?: existing.urlPattern,
-                    rules = (existing.rules + patch.addRules).filterNot { it in patch.removeRules }.distinct(),
-                    rawRules = (existing.rawRules + patch.addRawRules).filterNot { it in patch.removeRawRules }.distinct(),
-                    referralMarketing = (existing.referralMarketing + patch.addReferralMarketing)
-                        .filterNot { it in patch.removeReferralMarketing }.distinct(),
-                    exceptions = (existing.exceptions + patch.addExceptions).filterNot { it in patch.removeExceptions }.distinct(),
-                    redirections = (existing.redirections + patch.addRedirections)
-                        .filterNot { it in patch.removeRedirections }.distinct()
-                )
-                bundledPatched.add(id)
-            }
+            // A site ClearURLs doesn't have is only added when the patch says which links are its
+            if (id !in merged && patch.urlPattern.isNullOrBlank()) continue
+            merged[id] = patch.applyTo(merged[id] ?: ProviderRule())
+            bundledPatched.add(id)
         }
 
         val builtIn = merged.toMap()

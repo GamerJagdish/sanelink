@@ -52,9 +52,7 @@ class BundledPatchesTest {
     fun `tiktok patch strips its trackers`() {
         val f = File("../rules/rules.json").let { if (it.exists()) it else File("rules/rules.json") }
         val base = Json { ignoreUnknownKeys = true }.decodeFromString<ClearUrlsData>(f.readText())
-        val patch = patches.providers.getValue("tiktok.com")
-        val tiktok = base.providers.getValue("tiktok.com")
-        val patched = tiktok.copy(rules = (tiktok.rules + patch.addRules).distinct())
+        val patched = patches.providers.getValue("tiktok.com").applyTo(base.providers.getValue("tiktok.com"))
         val result = UrlSanitizer(ClearUrlsData(base.providers + ("tiktok.com" to patched)))
             .sanitizeSingleUrl("https://www.tiktok.com/@u/video/123?checksum=abc&sec_user_id=MS4w&lang=en")
         assertEquals("https://www.tiktok.com/@u/video/123?lang=en", result.cleanText)

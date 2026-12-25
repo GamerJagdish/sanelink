@@ -28,11 +28,7 @@ class InstagramPatchTest {
         val base = json.decodeFromString<ClearUrlsData>(rulesFile("rules.json").readText())
         val patches = json.decodeFromString<SaneLinkPatchesData>(rulesFile("patches.json").readText())
 
-        val instagram = base.providers.getValue("instagram")
-        val patch = patches.providers.getValue("instagram")
-        val patched = instagram.copy(
-            rules = (instagram.rules + patch.addRules).filterNot { it in patch.removeRules }.distinct()
-        )
+        val patched = patches.providers.getValue("instagram").applyTo(base.providers.getValue("instagram"))
         sanitizer = UrlSanitizer(ClearUrlsData(base.providers + ("instagram" to patched)), emptyList())
     }
 

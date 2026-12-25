@@ -26,10 +26,7 @@ class RuleIndexTest {
         base = json.decodeFromString<ClearUrlsData>(rulesFile("rules.json").readText())
         val patches = json.decodeFromString<SaneLinkPatchesData>(rulesFile("patches.json").readText())
         // Bundled Instagram patch adds plain "fbclid", which the partial-token test relies on.
-        val instagram = base.providers.getValue("instagram")
-        val patched = instagram.copy(
-            rules = (instagram.rules + patches.providers.getValue("instagram").addRules).distinct()
-        )
+        val patched = patches.providers.getValue("instagram").applyTo(base.providers.getValue("instagram"))
         index = RuleIndex(ClearUrlsData(base.providers + ("instagram" to patched)))
     }
 

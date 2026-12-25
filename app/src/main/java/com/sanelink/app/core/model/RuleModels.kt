@@ -51,7 +51,17 @@ data class ProviderPatch(
     val addRedirections: List<String> = emptyList(),
     val removeRedirections: List<String> = emptyList(),
     val removeProvider: Boolean = false
-)
+) {
+    /** [rule] with this patch on top. A site ClearURLs doesn't have starts from an empty rule. */
+    fun applyTo(rule: ProviderRule): ProviderRule = rule.copy(
+        urlPattern = urlPattern ?: rule.urlPattern,
+        rules = (rule.rules + addRules).filterNot { it in removeRules }.distinct(),
+        rawRules = (rule.rawRules + addRawRules).filterNot { it in removeRawRules }.distinct(),
+        referralMarketing = (rule.referralMarketing + addReferralMarketing).filterNot { it in removeReferralMarketing }.distinct(),
+        exceptions = (rule.exceptions + addExceptions).filterNot { it in removeExceptions }.distinct(),
+        redirections = (rule.redirections + addRedirections).filterNot { it in removeRedirections }.distinct()
+    )
+}
 
 /**
  * Bundled official SaneLink patches file format (patches.json).
