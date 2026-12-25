@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -88,10 +89,19 @@ class AppPreferences(
     private suspend fun editRecentLinks(change: (List<RecentLink>, Int) -> List<RecentLink>) {
         context.dataStore.edit { prefs ->
             val limit = prefs[KEY_HISTORY_LIMIT] ?: RecentLinks.DEFAULT_LIMIT
-            val updated = change(decodeRecentLinks(prefs[KEY_RECENT_LINKS]), limit)
-            if (updated.isEmpty()) prefs.remove(KEY_RECENT_LINKS)
-            else prefs[KEY_RECENT_LINKS] = json.encodeToString(updated)
+            prefs.putRecentLinks(change(decodeRecentLinks(prefs[KEY_RECENT_LINKS]), limit))
         }
+    }
+
+    private fun MutablePreferences.putRecentLinks(links: List<RecentLink>) {
+        if (links.isEmpty()) remove(KEY_RECENT_LINKS)
+        else this[KEY_RECENT_LINKS] = json.encodeToString(links)
+    }
+
+    /** Stores how many recent links to keep, and trims the log to it right away. */
+    private fun MutablePreferences.putHistoryLimit(limit: Int) {
+        this[KEY_HISTORY_LIMIT] = limit
+        putRecentLinks(RecentLinks.trim(decodeRecentLinks(this[KEY_RECENT_LINKS]), limit))
     }
 
     private suspend fun editUserPatches(change: (MutableMap<String, UserPatch>) -> Unit) {
@@ -269,12 +279,7 @@ class AppPreferences(
 
     /** Changes how many links are kept; lowering it (or turning it off) trims the log right away. */
     suspend fun setHistoryLimit(limit: Int) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_HISTORY_LIMIT] = limit
-            val trimmed = RecentLinks.trim(decodeRecentLinks(prefs[KEY_RECENT_LINKS]), limit)
-            if (trimmed.isEmpty()) prefs.remove(KEY_RECENT_LINKS)
-            else prefs[KEY_RECENT_LINKS] = json.encodeToString(trimmed)
-        }
+        context.dataStore.edit { it.putHistoryLimit(limit) }
     }
 
     /** Snapshot of the user's setup for export (the recent links log is not included). */
@@ -307,10 +312,7 @@ class AppPreferences(
             prefs[KEY_AUTO_SANITIZE] = result.settings.autoSanitize
             prefs[KEY_HAPTIC_FEEDBACK] = result.settings.hapticFeedback
             prefs[KEY_SHOW_TOAST] = result.settings.showToast
-            prefs[KEY_HISTORY_LIMIT] = result.settings.historyLimit
-            val trimmed = RecentLinks.trim(decodeRecentLinks(prefs[KEY_RECENT_LINKS]), result.settings.historyLimit)
-            if (trimmed.isEmpty()) prefs.remove(KEY_RECENT_LINKS)
-            else prefs[KEY_RECENT_LINKS] = json.encodeToString(trimmed)
+            prefs.putHistoryLimit(result.settings.historyLimit)
         }
     }
 }
