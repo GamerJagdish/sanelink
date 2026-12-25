@@ -9,23 +9,7 @@ import com.sanelink.app.SaneLinkApp
 import kotlinx.coroutines.flow.first
 
 /** Short, subtle "click" vibration used across SaneLink. Silently does nothing if unavailable. */
-fun Context.performClickHaptic() {
-    try {
-        val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-        } else {
-            vibrator?.vibrate(VibrationEffect.createOneShot(30, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    } catch (_: Exception) {
-        // Vibration is non-critical
-    }
-}
+fun Context.performClickHaptic() = vibrate(firm = false)
 
 /** [performClickHaptic], but only when the user has haptic feedback enabled. */
 suspend fun Context.performClickHapticIfEnabled() {
@@ -36,7 +20,14 @@ suspend fun Context.performClickHapticIfEnabled() {
  * A firmer "done" vibration, for actions finished by holding (copying a recent link with a long
  * press). Silently does nothing if unavailable.
  */
-fun Context.performConfirmHaptic() {
+fun Context.performConfirmHaptic() = vibrate(firm = true)
+
+/** [performConfirmHaptic], but only when the user has haptic feedback enabled. */
+suspend fun Context.performConfirmHapticIfEnabled() {
+    if (SaneLinkApp.instance.preferences.hapticFeedbackEnabled.first()) performConfirmHaptic()
+}
+
+private fun Context.vibrate(firm: Boolean) {
     try {
         val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
@@ -44,17 +35,13 @@ fun Context.performConfirmHaptic() {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(if (firm) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK)
         } else {
-            vibrator?.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
+            VibrationEffect.createOneShot(if (firm) 40 else 30, VibrationEffect.DEFAULT_AMPLITUDE)
         }
+        vibrator?.vibrate(effect)
     } catch (_: Exception) {
         // Vibration is non-critical
     }
-}
-
-/** [performConfirmHaptic], but only when the user has haptic feedback enabled. */
-suspend fun Context.performConfirmHapticIfEnabled() {
-    if (SaneLinkApp.instance.preferences.hapticFeedbackEnabled.first()) performConfirmHaptic()
 }

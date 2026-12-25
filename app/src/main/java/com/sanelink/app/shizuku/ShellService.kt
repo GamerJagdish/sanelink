@@ -44,11 +44,7 @@ class ShellService : IShellService.Stub() {
     }
 
     override fun grantPermission(packageName: String, permission: String): Int = try {
-        ProcessBuilder("pm", "grant", packageName, permission)
-            .redirectErrorStream(true)
-            .start()
-            .also { it.inputStream.readBytes() }
-            .waitFor()
+        exec("pm", "grant", packageName, permission)
     } catch (_: Exception) {
         -1
     }

@@ -33,7 +33,8 @@ object ClipboardCleaner {
 
     enum class Outcome { CLEANED, ALREADY_CLEAN, SKIPPED, NO_ACCESS }
 
-    private const val CLIP_LABEL = "SaneLink"
+    /** Marks what SaneLink wrote itself, here and in the Shizuku shell process. */
+    const val CLIP_LABEL = "SaneLink"
 
     /**
      * Puts [text] on the clipboard as SaneLink's own write, so background auto-clean

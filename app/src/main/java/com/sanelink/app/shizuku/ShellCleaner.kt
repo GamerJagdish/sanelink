@@ -7,6 +7,7 @@ import com.sanelink.app.core.clipboard.ClipboardLoopGuard
 import com.sanelink.app.core.model.ClearUrlsData
 import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.sanitizer.UrlSanitizer
+import com.sanelink.app.service.ClipboardCleaner.CLIP_LABEL
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -118,9 +119,7 @@ internal class ShellCleaner {
         }
     }
 
-    companion object {
-        /** The same label SaneLink's own clipboard writes use. */
-        const val CLIP_LABEL = "SaneLink"
-        private const val MAX_QUEUED = 100
+    private companion object {
+        const val MAX_QUEUED = 100
     }
 }
