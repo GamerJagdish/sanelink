@@ -591,26 +591,29 @@ class MainActivity : ComponentActivity() {
                         }
                         ActiveScreen.BUILT_IN_DETAIL -> {
                             val currentProviderId = held.providerId
-                            BuiltInRuleDetailScreen(
-                                providerId = currentProviderId,
-                                initialPatchMode = held.startPatchMode,
-                                prefill = held.patchPrefill,
-                                onClose = {
-                                    viewingBuiltInProviderId = null
-                                    builtInStartPatchMode = false
-                                    builtInPatchPrefill = null
-                                },
-                                onSavePatch = { patch ->
-                                    scope.launch {
-                                        SaneLinkApp.instance.repository.saveUserPatch(patch)
+                            // Another rule tapped while this page is still closing starts fresh
+                            key(currentProviderId) {
+                                BuiltInRuleDetailScreen(
+                                    providerId = currentProviderId,
+                                    initialPatchMode = held.startPatchMode,
+                                    prefill = held.patchPrefill,
+                                    onClose = {
+                                        viewingBuiltInProviderId = null
+                                        builtInStartPatchMode = false
+                                        builtInPatchPrefill = null
+                                    },
+                                    onSavePatch = { patch ->
+                                        scope.launch {
+                                            SaneLinkApp.instance.repository.saveUserPatch(patch)
+                                        }
+                                    },
+                                    onResetPatch = {
+                                        scope.launch {
+                                            SaneLinkApp.instance.repository.resetUserPatch(currentProviderId)
+                                        }
                                     }
-                                },
-                                onResetPatch = {
-                                    scope.launch {
-                                        SaneLinkApp.instance.repository.resetUserPatch(currentProviderId)
-                                    }
-                                }
-                            )
+                                )
+                            }
                         }
                         ActiveScreen.ONBOARDING -> {
                             OnboardingScreen(
