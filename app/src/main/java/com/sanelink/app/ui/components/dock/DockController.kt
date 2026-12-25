@@ -55,6 +55,8 @@ sealed interface DockMessage {
         val trackers: Int,
         val original: String,
         val cleaned: String,
+        /** When it was copied, which tells this copy from a later one of the same link. */
+        val stamp: Long,
         override val key: Long = nextKey()
     ) : DockMessage {
         override val durationMillis: Long? get() = null

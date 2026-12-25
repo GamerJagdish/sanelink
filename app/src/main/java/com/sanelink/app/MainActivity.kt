@@ -13,7 +13,7 @@ import com.sanelink.app.ui.components.dock.LocalDock
 import com.sanelink.app.ui.components.navbar.FloatingNavBar
 import androidx.compose.ui.platform.LocalWindowInfo
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.LaunchedEffect
 import com.sanelink.app.ui.screens.OnboardingScreen
@@ -344,19 +344,20 @@ class MainActivity : ComponentActivity() {
                 val onMain = activeScreen == ActiveScreen.MAIN
                 LaunchedEffect(windowInfo, onMain) {
                     if (!onMain) return@LaunchedEffect
-                    // A message showing goes first; the link is offered once it has gone
-                    suspend fun dockIsFree() =
-                        withTimeoutOrNull(10_000) { snapshotFlow { dock.current }.first { it == null }; true } ?: false
-                    snapshotFlow { windowInfo.isWindowFocused }.collect { focused ->
-                        if (!focused) return@collect
+                    // Starts over whenever SaneLink comes back or the dock's message changes, so any
+                    // other message goes first and the link is offered (again) once it has gone
+                    snapshotFlow { windowInfo.isWindowFocused to dock.current }.collectLatest { (focused, showing) ->
+                        if (!focused || (showing != null && showing !is DockMessage.ClipboardLink)) return@collectLatest
                         // Let a background clean of a fresh copy finish first
                         delay(350)
-                        val showing = dock.current
-                        if (showing is DockMessage.ClipboardLink && !ClipboardPickup.stillHolds(this@MainActivity)) {
-                            dock.dismiss(showing)
+                        if (showing is DockMessage.ClipboardLink) {
+                            // Something else was copied since: its card goes, and the new copy gets its turn
+                            if (!ClipboardPickup.stillHolds(this@MainActivity, showing)) dock.dismiss(showing)
+                            return@collectLatest
                         }
-                        if (!dockIsFree()) return@collect
-                        ClipboardPickup.check(this@MainActivity)?.let { if (dock.current == null) dock.show(it) }
+                        val link = ClipboardPickup.check(this@MainActivity) ?: return@collectLatest
+                        // The check takes a moment
+                        if (ClipboardPickup.stillHolds(this@MainActivity, link)) dock.show(link)
                     }
                 }
 
@@ -520,7 +521,10 @@ class MainActivity : ComponentActivity() {
                                             DockMessageContent(
                                                 message = message,
                                                 onTimeout = dock::dismiss,
-                                                onDismiss = dock::dismiss,
+                                                onDismiss = { dismissed ->
+                                                    if (dismissed is DockMessage.ClipboardLink) ClipboardPickup.dismissed(dismissed)
+                                                    dock.dismiss(dismissed)
+                                                },
                                                 onUndo = { undoable ->
                                                     if (hapticEnabled) performClickHaptic()
                                                     dock.undo(undoable)
@@ -547,6 +551,7 @@ class MainActivity : ComponentActivity() {
                                     onBarHeight = { bottomBarHeightPx = it },
                                     onDockSwipedAway = {
                                         if (hapticEnabled) performClickHaptic()
+                                        (dock.current as? DockMessage.ClipboardLink)?.let(ClipboardPickup::dismissed)
                                         dock.dismissAll()
                                     },
                                     modifier = Modifier.align(Alignment.BottomCenter)

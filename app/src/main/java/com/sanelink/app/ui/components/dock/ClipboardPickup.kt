@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.textclassifier.TextClassifier
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.CleanSource
+import com.sanelink.app.core.sanitizer.UrlSanitizer
 import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
 
@@ -19,11 +20,14 @@ import com.sanelink.app.service.ClipboardMonitor
  * has classified it as a link, so copying a password or a note never makes SaneLink read it, nor
  * shows Android's "pasted from your clipboard" notice. (Older versions have no classifier and
  * no notice; the text is checked on the device and dropped unless it has a link to clean.)
- * A clip is offered once: dismissing it, or cleaning it, doesn't bring it back.
+ * Once a clip is cleaned or dismissed it isn't offered again.
  */
 object ClipboardPickup {
-    /** The clip (by its timestamp) last offered, so the same copy isn't offered twice. */
-    private var lastOffered = 0L
+    /** The clip (by its timestamp) last cleaned or dismissed. */
+    private var settled = -1L
+
+    /** The clip last read and found clean, and the rules that said so: new rules get another look. */
+    private var foundClean: Pair<Long, UrlSanitizer>? = null
 
     /**
      * Checks the clipboard (call with the window focused, or Android 10+ refuses the read) and
@@ -42,7 +46,9 @@ object ClipboardPickup {
             description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
         ) return null
         val stamp = description.timestamp
-        if (stamp != 0L && stamp == lastOffered) return null
+        if (stamp == settled) return null
+        val sanitizer = SaneLinkApp.instance.repository.awaitSanitizer()
+        if (foundClean == stamp to sanitizer) return null
         // Android 12+ notices every read, so only a clip the system has classified as a link is
         // read; a fresh copy may still be being classified, so it gets one more look
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !looksLikeLink(cm)) return null
@@ -54,15 +60,23 @@ object ClipboardPickup {
         }?.trim()
         if (text.isNullOrEmpty() || text.length > 4_000) return null
 
-        val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(text)
-        if (!result.wasModified || result.cleanText == text) return null
-        lastOffered = stamp
+        val result = sanitizer.sanitize(text)
+        if (!result.wasModified || result.cleanText == text) {
+            foundClean = stamp to sanitizer
+            return null
+        }
         return DockMessage.ClipboardLink(
             host = hostOf(text),
             trackers = result.removedParameters.size,
             original = text,
-            cleaned = result.cleanText
+            cleaned = result.cleanText,
+            stamp = stamp
         )
+    }
+
+    /** The user sent [link]'s card away: that copy isn't offered again. */
+    fun dismissed(link: DockMessage.ClipboardLink) {
+        settled = link.stamp
     }
 
     @androidx.annotation.RequiresApi(Build.VERSION_CODES.S)
@@ -83,19 +97,20 @@ object ClipboardPickup {
         return false
     }
 
-    /** Whether the clipboard still holds [original] (by its description's timestamp). */
-    fun stillHolds(context: Context): Boolean {
+    /** Whether the clipboard still holds the copy [link] was made from (by its description's timestamp). */
+    fun stillHolds(context: Context, link: DockMessage.ClipboardLink): Boolean {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
         val stamp = try {
             cm.primaryClipDescription?.timestamp
         } catch (_: SecurityException) {
             null
         } ?: return false
-        return stamp == lastOffered && !ClipboardCleaner.holdsOwnClip(cm)
+        return stamp == link.stamp && !ClipboardCleaner.holdsOwnClip(cm)
     }
 
     /** Cleans [link]: writes the clean link to the clipboard and logs it like any other clean. */
     suspend fun clean(context: Context, link: DockMessage.ClipboardLink): Boolean {
+        settled = link.stamp
         if (!ClipboardCleaner.writeOwnClip(context, link.cleaned)) return false
         val result = SaneLinkApp.instance.repository.awaitSanitizer().sanitize(link.original)
         ClipboardCleaner.recordCleaned(link.original, result, CleanSource.IN_APP)
