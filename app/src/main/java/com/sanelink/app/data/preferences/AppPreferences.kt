@@ -23,6 +23,7 @@ import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.SanitizationStats
 import com.sanelink.app.core.model.UserPatch
 import com.sanelink.app.core.model.withDistinctIds
+import com.sanelink.app.core.sanitizer.BuiltInSwitches
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -190,36 +191,39 @@ class AppPreferences(
         context.dataStore.edit { it[KEY_SHOW_TOAST] = enabled }
     }
 
-    suspend fun setProviderEnabled(providerId: String, enabled: Boolean) {
+    private suspend fun editBuiltInSwitches(change: (BuiltInSwitches) -> BuiltInSwitches) {
         context.dataStore.edit { prefs ->
-            val current = prefs[KEY_DISABLED_PROVIDERS]?.toMutableSet() ?: mutableSetOf()
-            if (enabled) {
-                current.remove(providerId)
-            } else {
-                current.add(providerId)
-            }
-            prefs[KEY_DISABLED_PROVIDERS] = current
+            val switches = change(
+                BuiltInSwitches(prefs[KEY_DISABLED_PROVIDERS] ?: emptySet(), prefs[KEY_DISABLED_BEFORE_ALL_OFF])
+            )
+            prefs[KEY_DISABLED_PROVIDERS] = switches.disabled
+            if (switches.beforeAllOff == null) prefs.remove(KEY_DISABLED_BEFORE_ALL_OFF)
+            else prefs[KEY_DISABLED_BEFORE_ALL_OFF] = switches.beforeAllOff
         }
     }
+
+    suspend fun setProviderEnabled(providerId: String, enabled: Boolean) =
+        editBuiltInSwitches { it.withRule(providerId, enabled) }
 
     /**
      * Turns every built-in rule off, remembering which ones were already off, so turning them
-     * back on with [turnAllProvidersOn] restores exactly that (even after a restart).
+     * back on with [turnAllProvidersOn] restores exactly that (even after a restart). Returns
+     * what it replaced, for [restoreProviders], or null when they were all off already.
      */
-    suspend fun turnAllProvidersOff(allProviderIds: Set<String>) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_DISABLED_BEFORE_ALL_OFF] = prefs[KEY_DISABLED_PROVIDERS] ?: emptySet()
-            prefs[KEY_DISABLED_PROVIDERS] = allProviderIds
+    suspend fun turnAllProvidersOff(allProviderIds: Set<String>): BuiltInSwitches? {
+        var replaced: BuiltInSwitches? = null
+        editBuiltInSwitches { before ->
+            before.allOff(allProviderIds).also { after -> replaced = before.takeIf { it != after } }
         }
+        return replaced
     }
 
     /** Undoes [turnAllProvidersOff]: the rules that were off before stay off; with no memory, all go on. */
-    suspend fun turnAllProvidersOn(validProviderIds: Set<String>) {
-        context.dataStore.edit { prefs ->
-            prefs[KEY_DISABLED_PROVIDERS] = prefs[KEY_DISABLED_BEFORE_ALL_OFF]?.intersect(validProviderIds) ?: emptySet()
-            prefs.remove(KEY_DISABLED_BEFORE_ALL_OFF)
-        }
-    }
+    suspend fun turnAllProvidersOn(validProviderIds: Set<String>) =
+        editBuiltInSwitches { it.allOn(validProviderIds) }
+
+    /** Undo for one [turnAllProvidersOff]: puts back exactly what that call replaced. */
+    suspend fun restoreProviders(switches: BuiltInSwitches) = editBuiltInSwitches { switches }
 
     suspend fun saveCustomRule(rule: CustomRule) = editCustomRules { rules ->
         val index = rules.indexOfFirst { it.id == rule.id }

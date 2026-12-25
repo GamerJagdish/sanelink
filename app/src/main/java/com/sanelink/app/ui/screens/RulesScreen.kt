@@ -634,14 +634,15 @@ fun RulesScreen(
                                         scope.launch { context.performConfirmHapticIfEnabled() }
                                         scope.launch {
                                             if (anyOn) {
-                                                app.repository.turnAllProvidersOff()
+                                                // Null: a second tap got here before the first one showed
+                                                val replaced = app.repository.turnAllProvidersOff() ?: return@launch
                                                 dock?.offerUndo(
                                                     kind = BUILT_INS_OFF_UNDO,
                                                     icon = R.drawable.ic_shield,
                                                     describe = { "Built-in rules off" },
                                                     // A switch: one state to go back to, however often it's flipped
                                                     collect = false
-                                                ) { app.repository.launchDetached { turnAllProvidersOn() } }
+                                                ) { app.repository.launchDetached { restoreProviders(replaced) } }
                                             } else {
                                                 app.repository.turnAllProvidersOn()
                                             }

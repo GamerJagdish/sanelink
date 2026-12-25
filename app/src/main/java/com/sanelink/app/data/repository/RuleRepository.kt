@@ -6,6 +6,7 @@ import com.sanelink.app.core.model.CustomRule
 import com.sanelink.app.core.model.ProviderRule
 import com.sanelink.app.core.model.SaneLinkPatchesData
 import com.sanelink.app.core.model.UserPatch
+import com.sanelink.app.core.sanitizer.BuiltInSwitches
 import com.sanelink.app.core.sanitizer.UrlSanitizer
 import com.sanelink.app.data.preferences.AppPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -182,12 +183,16 @@ class RuleRepository(
         preferences.setProviderEnabled(providerId, enable)
     }
 
-    suspend fun turnAllProvidersOff() {
+    /** Returns what it replaced, for [restoreProviders], or null when they were all off already. */
+    suspend fun turnAllProvidersOff(): BuiltInSwitches? =
         preferences.turnAllProvidersOff(_clearUrlsData.value.providers.keys)
-    }
 
     suspend fun turnAllProvidersOn() {
         preferences.turnAllProvidersOn(_clearUrlsData.value.providers.keys)
+    }
+
+    suspend fun restoreProviders(switches: BuiltInSwitches) {
+        preferences.restoreProviders(switches)
     }
 
     suspend fun saveCustomRule(rule: CustomRule) {
