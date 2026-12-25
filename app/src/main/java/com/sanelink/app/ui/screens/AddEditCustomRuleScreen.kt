@@ -351,11 +351,7 @@ fun AddEditCustomRuleScreen(
         findMatchingProvider(
             providers = providerPatterns.orEmpty(),
             name = name,
-            probeUrls = if (mode == MODE_SIMPLE) {
-                domain?.let { listOf("https://$it/", "https://www.$it/") }.orEmpty()
-            } else {
-                emptyList()
-            },
+            sites = if (mode == MODE_SIMPLE) listOfNotNull(domain) else sitesInPattern(urlPattern),
             regexText = if (mode == MODE_ADVANCED) urlPattern else ""
         )?.takeIf { it != dismissedConflictProvider }
     }
@@ -1834,10 +1830,10 @@ private fun DiscardDialog(isEditing: Boolean, onDiscard: () -> Unit, onKeep: () 
 }
 
 /** A built-in provider the editor may suggest patching, with its pattern compiled once. */
-private class ProviderPattern(val id: String, val lowerId: String, val regex: Regex?)
+internal class ProviderPattern(val id: String, val lowerId: String, val regex: Regex?)
 
 /** The providers [findMatchingProvider] looks at, in order. Catch-all providers are never suggested. */
-private fun compileProviderPatterns(clearUrlsData: ClearUrlsData): List<ProviderPattern> =
+internal fun compileProviderPatterns(clearUrlsData: ClearUrlsData): List<ProviderPattern> =
     clearUrlsData.providers.entries
         .filterNot { (id, rule) -> id.equals("globalRules", ignoreCase = true) || rule.urlPattern == ".*" }
         .map { (id, rule) ->
@@ -1849,30 +1845,55 @@ private fun compileProviderPatterns(clearUrlsData: ClearUrlsData): List<Provider
             )
         }
 
+private val EscapedLetter = Regex("\\\\[a-z]")
+private val NameChoice = Regex("\\((?:\\?:)?([a-z0-9-]+(?:\\|[a-z0-9-]+)+)\\)((?:\\.[a-z]{2,})+)")
+private val SiteInPattern = Regex("(?<![a-z0-9-])(?:[a-z0-9-]+\\.)+[a-z]{2,}(?![a-z0-9-])")
+
+/** A link pattern as plain words: `\.` is a dot, other escapes (`\Q`, `\b`) are spaces. */
+private fun plainPattern(pattern: String): String =
+    pattern.lowercase().replace("\\.", ".").replace("\\/", "/").replace("\\-", "-").replace(EscapedLetter, " ")
+
+/** The sites a link pattern names: `^https?://(?:www\.)?(?:twitter|x)\.com` → twitter.com, x.com. */
+internal fun sitesInPattern(pattern: String): List<String> {
+    val spelledOut = plainPattern(pattern).replace(NameChoice) { choice ->
+        choice.groupValues[1].split('|').joinToString(" ") { it + choice.groupValues[2] }
+    }
+    return SiteInPattern.findAll(spelledOut).mapNotNull { DomainSwapper.normalizeDomain(it.value) }.distinct().toList()
+}
+
+/** Whether [word] stands in this text on its own, not inside a longer name ("bing" in "climbing"). */
+private fun String.hasWord(word: String): Boolean {
+    fun partOfName(c: Char?) = c != null && (c.isLetterOrDigit() || c == '-')
+    var at = indexOf(word)
+    while (at >= 0) {
+        if (!partOfName(getOrNull(at - 1)) && !partOfName(getOrNull(at + word.length))) return true
+        at = indexOf(word, at + 1)
+    }
+    return false
+}
+
 /**
- * Finds a built-in provider that already covers what the user is creating: by name, by
- * testing the provider's pattern against probe URLs (simple mode), or by text overlap with the
- * user's regex (advanced mode).
+ * Finds a built-in provider that already covers what the user is creating: by name, by testing
+ * the provider's pattern against the rule's [sites], or by its id standing in the user's regex
+ * (advanced mode). An id as short as "x" says nothing on its own: only its site counts.
  */
-private fun findMatchingProvider(
+internal fun findMatchingProvider(
     providers: List<ProviderPattern>,
     name: String,
-    probeUrls: List<String>,
+    sites: List<String>,
     regexText: String
 ): String? {
     val cleanName = name.trim().lowercase()
-    val cleanRegex = regexText.trim().lowercase()
-    if (cleanName.isBlank() && probeUrls.isEmpty() && cleanRegex.isBlank()) return null
+    val cleanRegex = plainPattern(regexText.trim())
+    if (cleanName.isBlank() && sites.isEmpty() && cleanRegex.isBlank()) return null
+    val probeUrls = sites.flatMap { listOf("https://$it/", "https://www.$it/") }
 
     return providers.firstOrNull { provider ->
         val pId = provider.lowerId
         val providerRegex = provider.regex
         (cleanName.isNotBlank() && (cleanName == pId || (pId.length >= 3 && cleanName.contains(pId)))) ||
-            (providerRegex != null && probeUrls.any { providerRegex.containsMatchIn(it) }) ||
-            (cleanRegex.isNotBlank() && (
-                cleanRegex.contains(pId) ||
-                    (providerRegex != null && providerRegex.containsMatchIn(regexText))
-                ))
+            (providerRegex != null && (probeUrls.any { providerRegex.containsMatchIn(it) } || providerRegex.containsMatchIn(regexText))) ||
+            (pId.length >= 3 && cleanRegex.hasWord(pId))
     }?.id
 }
 
