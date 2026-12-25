@@ -7,10 +7,7 @@ import com.sanelink.app.ui.components.SharedFitText
 import com.sanelink.app.ui.components.SharedTextSize
 import com.sanelink.app.edition.Edition
 import kotlin.math.min
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.core.net.toUri
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.DrawableRes
@@ -149,6 +146,7 @@ import com.sanelink.app.ui.theme.collapseOut
 import com.sanelink.app.ui.theme.expandIn
 import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
+import com.sanelink.app.util.openWeb
 import com.sanelink.app.util.performClickHaptic
 import com.sanelink.app.util.performClickHapticIfEnabled
 import com.sanelink.app.util.performConfirmHapticIfEnabled
@@ -1291,19 +1289,11 @@ private fun AboutSaneLinkDialog(onDismiss: () -> Unit) {
 
     val openSource: () -> Unit = {
         scope.launch { context.performClickHapticIfEnabled() }
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_URL.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // No browser: nothing to open it with
-        }
+        context.openWeb(SOURCE_URL)
     }
     val openDonate: () -> Unit = {
         scope.launch { context.performClickHapticIfEnabled() }
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, DONATE_URL.toUri()))
-        } catch (_: ActivityNotFoundException) {
-            // No browser: nothing to open it with
-        }
+        context.openWeb(DONATE_URL)
     }
 
     BasicAlertDialog(onDismissRequest = onDismiss) {

@@ -116,6 +116,7 @@ import com.sanelink.app.ui.theme.LocalMotionScheme
 import com.sanelink.app.ui.theme.fadeThrough
 import com.sanelink.app.ui.theme.rememberReducedMotion
 import com.sanelink.app.util.openFirst
+import com.sanelink.app.util.openWeb
 import com.sanelink.app.util.performClickHapticIfEnabled
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1170,13 +1171,7 @@ private fun BrandLink() {
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button) {
                 scope.launch { context.performClickHapticIfEnabled() }
-                try {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://dontkillmyapp.com/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                } catch (_: Exception) {
-                    // No browser
-                }
+                context.openWeb("https://dontkillmyapp.com/")
             }
             .heightIn(min = 48.dp)
             .padding(horizontal = 4.dp)
@@ -1249,36 +1244,23 @@ private fun grantOverlayWithShizuku(context: Context) {
 
 /** Lite: the system's "Display over other apps" switch for SaneLink. */
 private fun openOverlaySettings(context: Context) {
-    val own = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-    for (intent in listOf(own, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: Exception) {
-            // Some OEM builds lack the per-app screen; try the list
-        }
-    }
+    context.openFirst(
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, ownPackage(context)),
+        // Some OEM builds lack the per-app screen; try the list
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+    )
 }
 
 /** Where notifications can be turned on after the permission dialog was declined for good. */
 private fun openNotificationSettings(context: Context) {
-    try {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    } catch (_: Exception) {
-        openAppInfo(context)
-    }
+    context.openFirst(
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        appInfo(context)
+    )
 }
 
 private fun openAccessibilitySettings(context: Context) {
-    try {
-        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Exception) {
-        // Some OEM builds lack the screen
-    }
+    context.openFirst(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
 }
 
 /**
@@ -1287,16 +1269,9 @@ private fun openAccessibilitySettings(context: Context) {
  */
 @SuppressLint("BatteryLife") // Deliberate, user-initiated, and only offered as an option
 private fun openBatteryOptimizationSettings(context: Context, exempt: Boolean) {
-    val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+    val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, ownPackage(context))
     val list = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-    for (intent in if (exempt) listOf(list) else listOf(request, list)) {
-        try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: Exception) {
-            // Some OEM builds lack one of these screens; try the next
-        }
-    }
+    if (exempt) context.openFirst(list) else context.openFirst(request, list)
 }
 
 /** Shizuku in the app store, or its download page on a phone without one. */
@@ -1309,15 +1284,12 @@ private fun openShizukuDownload(context: Context) {
 
 /** Where "Allow restricted settings" lives on Android 13+. */
 private fun openAppInfo(context: Context) {
-    try {
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    } catch (_: Exception) {
-        // No App info screen
-    }
+    context.openFirst(appInfo(context))
 }
+
+private fun appInfo(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ownPackage(context))
+
+private fun ownPackage(context: Context): Uri = Uri.parse("package:${context.packageName}")
 
 /**
  * Android 13+ restricts accessibility for apps installed from a file (not a store). adb and
