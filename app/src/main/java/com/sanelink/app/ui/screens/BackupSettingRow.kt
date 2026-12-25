@@ -44,6 +44,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,10 +117,11 @@ fun BackupSettingRow(index: Int, count: Int, savedLinks: Int, modifier: Modifier
     val reducedMotion = rememberReducedMotion()
     val fontScale = LocalDensity.current.fontScale
 
-    var showExport by remember { mutableStateOf(false) }
-    var showImport by remember { mutableStateOf(false) }
-    var showPaste by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<SaneLinkBackup?>(null) }
+    // Saved, so a theme change or rotation keeps the open dialog
+    var showExport by rememberSaveable { mutableStateOf(false) }
+    var showImport by rememberSaveable { mutableStateOf(false) }
+    var showPaste by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable(stateSaver = PendingBackupSaver) { mutableStateOf(null) }
 
     // Null until all three have loaded, so the line never flashes "Settings only"
     val inventoryFlow = remember(app) {
@@ -505,7 +508,7 @@ private fun JoinedAction(
 private fun PasteBackupDialog(onImport: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable(stateSaver = BackupTextSaver) { mutableStateOf("") }
     SheetDialog(
         title = "Paste backup",
         onDismiss = onDismiss,
@@ -548,6 +551,24 @@ private fun PasteBackupDialog(onImport: (String) -> Unit, onDismiss: () -> Unit)
         }
     }
 }
+
+/**
+ * The longest text kept while Android recreates the screen. Everything an app saves goes through
+ * one 1 MB transaction, at two bytes a letter, and more than that crashes it.
+ */
+internal const val MAX_SAVED_BACKUP_TEXT = 100_000
+
+/** Keeps pasted backup text through a theme change or rotation; a very long one has to be pasted again. */
+internal val BackupTextSaver: Saver<String, String> = Saver(
+    save = { text -> text.takeIf { it.length <= MAX_SAVED_BACKUP_TEXT } },
+    restore = { it }
+)
+
+/** Keeps the backup waiting for "Import this backup?" as its text; a very big one closes the question. */
+internal val PendingBackupSaver: Saver<SaneLinkBackup?, String> = Saver(
+    save = { backup -> backup?.let(BackupCodec::encode)?.takeIf { it.length <= MAX_SAVED_BACKUP_TEXT } },
+    restore = { text -> (BackupCodec.decode(text) as? BackupParseResult.Success)?.backup }
+)
 
 private suspend fun writeBackupTo(context: Context, uri: Uri, text: String): Boolean = withContext(Dispatchers.IO) {
     runCatching {
