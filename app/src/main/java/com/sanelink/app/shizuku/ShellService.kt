@@ -4,6 +4,7 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
 import com.sanelink.app.core.clipboard.ClipboardLogParser
+import com.sanelink.app.edition.Edition
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import kotlin.system.exitProcess
@@ -44,9 +45,18 @@ class ShellService : IShellService.Stub() {
     }
 
     override fun grantPermission(packageName: String, permission: String): Int = try {
-        exec("pm", "grant", packageName, permission)
+        exec("pm", "grant", packageName, permission).also { if (it == 0 && Edition.lite) wake(packageName) }
     } catch (_: Exception) {
         -1
+    }
+
+    /**
+     * Granting `READ_LOGS` closes SaneLink. Lite has nothing that makes Android start it again,
+     * so ask its Shizuku provider for nothing, which does: it can then start its log watcher.
+     */
+    private fun wake(packageName: String) {
+        Thread.sleep(WAKE_DELAY_MS) // Closed a moment after the grant
+        exec("content", "query", "--uri", "content://$packageName.shizuku")
     }
 
     override fun setAppOp(packageName: String, op: String, mode: String): Int = try {
@@ -155,6 +165,7 @@ class ShellService : IShellService.Stub() {
 
     private companion object {
         const val TAG = "SaneLinkShell"
+        const val WAKE_DELAY_MS = 1_500L
     }
 
     // ---- Clean mode -------------------------------------------------------------------------
