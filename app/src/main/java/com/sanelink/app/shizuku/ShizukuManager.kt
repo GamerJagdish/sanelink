@@ -1,6 +1,7 @@
 package com.sanelink.app.shizuku
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,8 +11,10 @@ import android.content.pm.PermissionInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import com.sanelink.app.BuildConfig
+import com.sanelink.app.edition.LogModeAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +29,8 @@ import java.util.concurrent.Executors
  * privileges). In clean mode ([startCleaning]) the shell process cleans every copied link
  * itself, so automatic cleaning needs no accessibility service; it stays up as a Shizuku
  * daemon while SaneLink's own process comes and goes. Otherwise it streams clipboard-change
- * signals back to the clipboard monitor. As a bonus the shell service also
- * grants `READ_LOGS` so the ADB path keeps working if Shizuku stops later.
+ * signals back to the clipboard monitor. As a bonus the shell service also grants `READ_LOGS`
+ * so the ADB path keeps working if Shizuku stops later (see [grantLogsWhenAway]).
  */
 object ShizukuManager {
 
@@ -37,6 +40,12 @@ object ShizukuManager {
     private const val PERMISSION_REQUEST_CODE = 4127
     private const val MIN_SHIZUKU_VERSION = 11
     private const val WATCH_RESTART_DELAY_MS = 3_000L
+    /**
+     * How long SaneLink must have been off screen before it may be closed for `READ_LOGS`: long
+     * enough for a rotation or a cold start, short enough to run before Android 14 freezes a
+     * background app (10 seconds).
+     */
+    private const val LOGS_GRANT_DELAY_MS = 5_000L
 
     enum class State {
         /** Shizuku app isn't installed. */
@@ -137,21 +146,9 @@ object ShizukuManager {
                 return
             }
             shellService = service
-            val ctx = appContext ?: return
-            ipcExecutor.execute {
-                try {
-                    // Keep the ADB fallback alive in case Shizuku stops later.
-                    if (ctx.checkSelfPermission(Manifest.permission.READ_LOGS) != PackageManager.PERMISSION_GRANTED) {
-                        service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS)
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "Unable to grant READ_LOGS through Shizuku", e)
-                }
-                mainHandler.post {
-                    if (wantCleaning) startCleaningInBackground()
-                    if (wantWatching) startWatchInBackground()
-                }
-            }
+            if (wantCleaning) startCleaningInBackground()
+            if (wantWatching) startWatchInBackground()
+            grantLogsWhenAway()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
@@ -340,12 +337,54 @@ object ShizukuManager {
     val connected: Boolean get() = shellService != null
 
     /**
-     * Grants what device-log cleaning needs, so it goes on after Shizuku stops: "Display over
-     * other apps" (to open the invisible reader from the background) and READ_LOGS. Granting
-     * READ_LOGS makes Android restart SaneLink, so it goes last, after [onDone] (main thread)
-     * has been told whether the overlay op was set.
+     * Grants `READ_LOGS`, the fallback for when Shizuku stops later, once SaneLink has been off
+     * screen for a moment: Android closes an app that gets it, and nobody should see that happen.
+     * Cleaning goes on meanwhile, since the shell process isn't part of SaneLink's. Called when
+     * the shell service connects and whenever one of SaneLink's screens goes away.
      */
-    fun grantLogMode(onDone: (Boolean) -> Unit) {
+    fun grantLogsWhenAway() {
+        val ctx = appContext ?: return
+        mainHandler.removeCallbacks(logsGrant)
+        if (shellService != null && !LogModeAccess.logsGranted(ctx)) mainHandler.postDelayed(logsGrant, LOGS_GRANT_DELAY_MS)
+    }
+
+    private val logsGrant = Runnable {
+        val service = shellService ?: return@Runnable // Shizuku stopped: again on the next connection
+        val ctx = appContext ?: return@Runnable
+        ipcExecutor.execute {
+            // Open again, still open, or waiting behind a dark screen: the next time it goes away
+            val awake = ctx.getSystemService(PowerManager::class.java)?.isInteractive != false
+            if (awake && !isOnScreen()) grantLogs(service, ctx)
+        }
+    }
+
+    /**
+     * Whether SaneLink is what the user is looking at, or will be when the screen turns back on.
+     * Android's own word for it, as that's already right while a screen is still being opened.
+     */
+    private fun isOnScreen(): Boolean {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+            info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_TOP_SLEEPING
+    }
+
+    /** `READ_LOGS`, unless SaneLink has it already. Android closes SaneLink when this grants it. */
+    private fun grantLogs(service: IShellService, ctx: Context) {
+        if (LogModeAccess.logsGranted(ctx)) return
+        try {
+            service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to grant READ_LOGS through Shizuku", e)
+        }
+    }
+
+    /**
+     * Allows "Display over other apps", which device-log cleaning needs to open the invisible
+     * reader from the background, and tells [onDone] (main thread) whether that worked. The
+     * other half, READ_LOGS, follows by itself once SaneLink is off screen ([grantLogsWhenAway]).
+     */
+    fun grantOverlay(onDone: (Boolean) -> Unit) {
         val service = shellService
         val ctx = appContext
         if (service == null || ctx == null) {
@@ -360,15 +399,7 @@ object ShizukuManager {
                 Log.w(TAG, "Unable to allow display over other apps through Shizuku", e)
                 false
             }
-            val logs = ctx.checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED
             mainHandler.post { onDone(overlay) }
-            if (!logs) {
-                try {
-                    service.grantPermission(ctx.packageName, Manifest.permission.READ_LOGS)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Unable to grant READ_LOGS through Shizuku", e)
-                }
-            }
         }
     }
 

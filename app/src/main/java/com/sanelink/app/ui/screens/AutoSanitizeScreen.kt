@@ -669,7 +669,9 @@ private fun PathStepRow(
         AutoStep.ADB_COMMAND -> when {
             !facts.lite || state == AutoStepState.DONE -> null
             // Shizuku sets both, so device logs keep cleaning once it stops
-            facts.shizukuLive -> AutoStepAction("Grant with Shizuku", R.drawable.ic_check) { grantLogModeWithShizuku(context) }
+            facts.shizukuLive ->
+                if (facts.overlayGranted) null // Log access follows once SaneLink is off screen
+                else AutoStepAction("Grant with Shizuku", R.drawable.ic_check) { grantOverlayWithShizuku(context) }
             facts.status.logAccessGranted -> AutoStepAction("Open settings", R.drawable.ic_open_in_new) { openOverlaySettings(context) }
             else -> null
         }
@@ -947,6 +949,8 @@ private fun sublineFor(step: AutoStep, facts: AutoSetupFacts, scheme: ColorSchem
         }
         AutoStep.ADB_COMMAND -> when {
             // Lite: Shizuku can grant both, or the last one is a switch in Settings
+            !done && facts.lite && facts.shizukuLive && facts.overlayGranted ->
+                line(scheme, Tone.EMPHASIS to "Almost done", Tone.REST to "finishes when you leave SaneLink")
             !done && facts.lite && facts.shizukuLive -> line(scheme, Tone.EMPHASIS to "Shizuku can grant this", Tone.REST to "so cleaning goes on when it stops")
             !done && facts.lite && status.logAccessGranted ->
                 line(scheme, Tone.DONE to "Device logs granted", Tone.EMPHASIS to "now allow display over other apps")
@@ -1227,11 +1231,11 @@ private fun DeviceOnlyFooter(gutter: Dp, lite: Boolean) {
 // ---- Intents ------------------------------------------------------------------------------
 
 /**
- * Lite: Shizuku allows "Display over other apps" (and device logs, if still needed), then the
- * watcher starts. If Shizuku can't, the system switch is the way.
+ * Lite: Shizuku allows "Display over other apps", then the watcher starts if it may read device
+ * logs already. If Shizuku can't, the system switch is the way.
  */
-private fun grantLogModeWithShizuku(context: Context) {
-    ShizukuManager.grantLogMode { overlay ->
+private fun grantOverlayWithShizuku(context: Context) {
+    ShizukuManager.grantOverlay { overlay ->
         LiteGrantsState.refresh(context)
         if (overlay && LogModeAccess.overlayGranted(context)) {
             EditionHost.sync(context)

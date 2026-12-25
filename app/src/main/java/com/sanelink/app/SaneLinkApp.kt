@@ -4,6 +4,7 @@ import com.sanelink.app.shizuku.ShizukuAutoClean
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.PowerManager
 import com.sanelink.app.data.preferences.AppPreferences
 import com.sanelink.app.data.repository.RuleRepository
 import com.sanelink.app.edition.EditionHost
@@ -54,7 +55,12 @@ class SaneLinkApp : Application() {
             if (activity is MainActivity && savedInstanceState == null) ClipboardMonitor.onAppLaunched()
         }
         override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityStopped(activity: Activity) = Unit
+
+        override fun onActivityStopped(activity: Activity) {
+            // The screen turning off stops it too, but then it's still there when it turns on
+            if (activity.getSystemService(PowerManager::class.java)?.isInteractive != false) ShizukuManager.grantLogsWhenAway()
+        }
+
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit
     }
