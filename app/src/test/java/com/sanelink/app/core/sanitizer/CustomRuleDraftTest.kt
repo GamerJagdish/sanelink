@@ -272,14 +272,15 @@ class CustomRuleDraftTest {
     }
 
     @Test
-    fun `only a pattern or rewrite of your own is lost to a patch`() {
+    fun `only a pattern or rewrite of your own is lost to a simple rule or a patch`() {
         val filledIn = swapFields.toRegex()
         assertEquals(false, filledIn.hasOwnRegex)
         assertEquals(false, CustomRuleFields.of(null).toRegex().hasOwnRegex)
         assertEquals(true, filledIn.copy(urlPattern = "^https?://(?:www\\.)?reddit\\.com").hasOwnRegex)
         assertEquals(true, filledIn.copy(rewriteReplacement = "$1rxddit.com/new").hasOwnRegex)
-        // In the simple form only its own fields count
-        assertEquals(false, filledIn.copy(urlPattern = "reddit").toSimple().hasOwnRegex)
+        // It's still there, unseen, behind the simple form
+        assertEquals(true, filledIn.copy(urlPattern = "reddit").toSimple().hasOwnRegex)
+        assertEquals(false, swapFields.hasOwnRegex)
     }
 
     @Test

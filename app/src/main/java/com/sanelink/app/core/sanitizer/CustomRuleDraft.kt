@@ -86,9 +86,9 @@ data class CustomRuleFields(
         return if (automatic) next.copy(name = "") else next
     }
 
-    /** The regex form shows a pattern or rewrite of your own, which a patch on a built-in rule can't hold. */
+    /** There is a pattern or rewrite of your own, which a simple rule or a patch on a built-in one can't hold. */
     val hasOwnRegex: Boolean
-        get() = !simple && toSimple().run { urlPattern.isNotBlank() || rewritePattern.isNotBlank() || rewriteReplacement.isNotBlank() }
+        get() = toSimple().run { urlPattern.isNotBlank() || rewritePattern.isNotBlank() || rewriteReplacement.isNotBlank() }
 
     companion object {
         /** The site [pattern] was written out for by [DomainSwapper.urlPatternFor], or null for a pattern of your own. */

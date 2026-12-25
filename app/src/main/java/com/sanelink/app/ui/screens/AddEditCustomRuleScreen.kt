@@ -429,14 +429,19 @@ fun AddEditCustomRuleScreen(
             trackerInput = ""
         }
     }
-    val onSaveAction: () -> Unit = save@{
-        if (!canSave) return@save
+    fun save() {
         draft(forPreview = false, isEnabled = ruleToEdit?.isEnabled ?: true, trackers = savedParams)?.let { rule ->
             flushTrackerInput()
             leaving = true
             scope.launch { context.performConfirmHapticIfEnabled() }
             onSave(rule)
         }
+    }
+    // A simple rule has no place for a pattern or rewrite of your own: ask before dropping it
+    var showDropRegex by rememberSaveable { mutableStateOf(false) }
+    val onSaveAction: () -> Unit = save@{
+        if (!canSave) return@save
+        if (mode == MODE_SIMPLE && fields.hasOwnRegex) showDropRegex = true else save()
     }
     val onCancel: () -> Unit = { if (dirty && !leaving) showDiscard = true else onBack() }
 
@@ -540,6 +545,16 @@ fun AddEditCustomRuleScreen(
         val carried = fields.toSimple()
         flushTrackerInput()
         onPatchBuiltIn(providerId, PatchPrefill(params = carried.params, swapFrom = carried.site, swapTo = carried.target))
+    }
+
+    if (showDropRegex) {
+        DropRegexDialog(
+            onSave = {
+                showDropRegex = false
+                save()
+            },
+            onKeep = { showDropRegex = false }
+        )
     }
 
     // Unsaved edits ask first (an in-page state: the page itself still closes through PageHost)
@@ -1738,6 +1753,20 @@ private fun DiscardDialog(isEditing: Boolean, onDiscard: () -> Unit, onKeep: () 
         dismissButton = { TextButton(onClick = onKeep) { Text("Keep editing") } },
         shape = RoundedCornerShape(32.dp),
         containerColor = scheme.surfaceContainer
+    )
+}
+
+/** Saving in Simple while the Regex form still holds a pattern or rewrite of your own. */
+@Composable
+private fun DropRegexDialog(onSave: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Save as a Simple rule?", fontWeight = FontWeight.Bold) },
+        text = { Text("The pattern or rewrite you wrote under Regex won't be kept.") },
+        confirmButton = { TextButton(onClick = onSave) { Text("Save", fontWeight = FontWeight.Bold) } },
+        dismissButton = { TextButton(onClick = onKeep) { Text("Keep editing") } },
+        shape = RoundedCornerShape(32.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer
     )
 }
 
