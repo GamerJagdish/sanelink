@@ -1,13 +1,12 @@
 package com.sanelink.app
 
 import com.sanelink.app.core.history.CleanSource
-import com.sanelink.app.util.trackersLabel
 import com.sanelink.app.service.ClipboardCleaner
+import com.sanelink.app.service.cleanAndClose
+import com.sanelink.app.util.removedNote
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 
 /**
  * "Clean Link" in the text-selection menu. Replaces the selection in editable fields, or
@@ -22,18 +21,8 @@ class ProcessTextActivity : ComponentActivity() {
             ?.takeIf { it.action == Intent.ACTION_PROCESS_TEXT }
             ?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
             ?.toString()
-        if (selectedText.isNullOrBlank()) {
-            finish()
-            return
-        }
-        val isReadOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
-
-        lifecycleScope.launch {
-            try {
-                handle(selectedText, isReadOnly)
-            } finally {
-                finish()
-            }
+        cleanAndClose(selectedText) {
+            handle(it, isReadOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false))
         }
     }
 
@@ -49,8 +38,7 @@ class ProcessTextActivity : ComponentActivity() {
             ClipboardCleaner.writeOwnClip(this, result.cleanText)
         }
 
-        val count = result.removedParameters.size
-        val removed = if (count > 0) " (Removed ${trackersLabel(count)})" else ""
+        val removed = removedNote(result.removedParameters.size)
         val msg = when {
             result.wasModified && !isReadOnly -> "Link cleaned in place!$removed"
             result.wasModified -> "Cleaned & copied!$removed"

@@ -1,13 +1,12 @@
 package com.sanelink.app
 
 import com.sanelink.app.core.history.CleanSource
-import com.sanelink.app.util.trackersLabel
 import com.sanelink.app.service.ClipboardCleaner
+import com.sanelink.app.service.cleanAndClose
+import com.sanelink.app.util.removedNote
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 
 /** Share target: cleans the shared text, copies it to the clipboard and closes. */
 class ShareActivity : ComponentActivity() {
@@ -20,18 +19,7 @@ class ShareActivity : ComponentActivity() {
             ?.takeIf { it.action == Intent.ACTION_SEND && it.type?.startsWith("text/") == true }
             ?.getCharSequenceExtra(Intent.EXTRA_TEXT)
             ?.toString()
-        if (sharedText.isNullOrBlank()) {
-            finish()
-            return
-        }
-
-        lifecycleScope.launch {
-            try {
-                handle(sharedText)
-            } finally {
-                finish()
-            }
-        }
+        cleanAndClose(sharedText) { handle(it) }
     }
 
     private suspend fun handle(sharedText: String) {
@@ -44,7 +32,7 @@ class ShareActivity : ComponentActivity() {
         val count = result.removedParameters.size
         val msg = when {
             !result.wasModified -> "Link is already clean! Copied."
-            count > 0 -> "Cleaned & copied! (Removed ${trackersLabel(count)})"
+            count > 0 -> "Cleaned & copied!${removedNote(count)}"
             else -> "Cleaned & copied to clipboard"
         }
         ClipboardCleaner.finishRequestedClean(this, sharedText, result, CleanSource.SHARE, msg)

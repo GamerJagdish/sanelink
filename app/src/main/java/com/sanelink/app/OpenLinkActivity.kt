@@ -7,11 +7,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
 import com.sanelink.app.core.history.CleanSource
 import com.sanelink.app.service.ClipboardCleaner
-import com.sanelink.app.util.trackersLabel
-import kotlinx.coroutines.launch
+import com.sanelink.app.service.cleanAndClose
+import com.sanelink.app.util.removedNote
 
 /**
  * "Open with SaneLink": cleans a web link, then opens the clean link in the user's browser.
@@ -25,19 +24,7 @@ class OpenLinkActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
-        if (link.isNullOrBlank()) {
-            finish()
-            return
-        }
-
-        lifecycleScope.launch {
-            try {
-                handle(link)
-            } finally {
-                finish()
-            }
-        }
+        cleanAndClose(intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString) { handle(it) }
     }
 
     private suspend fun handle(link: String) {
@@ -52,12 +39,7 @@ class OpenLinkActivity : ComponentActivity() {
         }
 
         // Counts either way: with no browser the clean link was still copied
-        val count = result.removedParameters.size
-        val msg = when {
-            !opened || !result.wasModified -> null
-            count > 0 -> "Opened clean link (Removed ${trackersLabel(count)})"
-            else -> "Opened clean link"
-        }
+        val msg = if (opened && result.wasModified) "Opened clean link${removedNote(result.removedParameters.size)}" else null
         ClipboardCleaner.finishRequestedClean(this, link, result, CleanSource.OPENED, msg)
     }
 

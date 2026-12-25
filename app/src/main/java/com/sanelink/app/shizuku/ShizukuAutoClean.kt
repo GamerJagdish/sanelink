@@ -7,8 +7,8 @@ import com.sanelink.app.core.history.CleanSource
 import com.sanelink.app.core.model.SanitizerResult
 import com.sanelink.app.service.ClipboardCleaner
 import com.sanelink.app.service.ClipboardMonitor
+import com.sanelink.app.util.autoCleanedMessage
 import com.sanelink.app.util.performClickHapticIfEnabled
-import com.sanelink.app.util.trackersLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,9 +72,7 @@ object ShizukuAutoClean {
             if (System.currentTimeMillis() - event.at > FRESH_MS) return@launch
             context.performClickHapticIfEnabled()
             if (SaneLinkApp.instance.preferences.showToastEnabled.first()) {
-                val n = event.removed.size
-                val msg = if (n > 0) "SaneLink: removed ${trackersLabel(n)}" else "SaneLink: clean link copied"
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, autoCleanedMessage(event.removed.size), Toast.LENGTH_SHORT).show()
             }
         }
     }
