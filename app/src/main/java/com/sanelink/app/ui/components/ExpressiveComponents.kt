@@ -25,7 +25,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -707,6 +706,171 @@ fun ExpressiveDualActionButtonBar(
     shape: Shape = RectangleShape,
     tonalElevation: Dp = 2.dp
 ) {
+    BottomBarSurface(modifier, containerColor, shape, tonalElevation) {
+        val primaryInteractionSource = remember { MutableInteractionSource() }
+        val isPrimaryPressed by primaryInteractionSource.collectIsPressedAsState()
+
+        val secondaryInteractionSource = remember { MutableInteractionSource() }
+        val isSecondaryPressed by secondaryInteractionSource.collectIsPressedAsState()
+        val motionScheme = LocalMotionScheme.current
+
+        val primaryTargetWeight = when {
+            isPrimaryPressed && primaryEnabled -> 0.82f
+            isSecondaryPressed -> 0.58f
+            else -> 0.70f
+        }
+        val secondaryTargetWeight = when {
+            isSecondaryPressed -> 0.42f
+            isPrimaryPressed && primaryEnabled -> 0.18f
+            else -> 0.30f
+        }
+        val animatedPrimaryWeight by animateFloatAsState(
+            targetValue = primaryTargetWeight,
+            animationSpec = motionScheme.fastSpatial,
+            label = "dualBarPrimaryWeight"
+        )
+        val animatedSecondaryWeight by animateFloatAsState(
+            targetValue = secondaryTargetWeight,
+            animationSpec = motionScheme.fastSpatial,
+            label = "dualBarSecondaryWeight"
+        )
+
+        val primaryPressScale by animateFloatAsState(
+            targetValue = if (isPrimaryPressed && primaryEnabled) 0.96f else 1f,
+            animationSpec = motionScheme.fastSpatial,
+            label = "dualBarPrimaryScale"
+        )
+        val secondaryPressScale by animateFloatAsState(
+            targetValue = if (isSecondaryPressed && secondaryEnabled) 0.96f else 1f,
+            animationSpec = motionScheme.fastSpatial,
+            label = "dualBarSecondaryScale"
+        )
+
+        val primaryBgColor by animateColorAsState(
+            targetValue = if (primaryEnabled) {
+                primaryContainerColor
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+            },
+            animationSpec = motionScheme.defaultColorEffects,
+            label = "dualBarPrimaryBg"
+        )
+        val primaryTextColor by animateColorAsState(
+            targetValue = if (primaryEnabled) {
+                primaryContentColor
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            },
+            animationSpec = motionScheme.fastColorEffects,
+            label = "dualBarPrimaryText"
+        )
+
+        val fullRadius = 24.dp
+        val innerRadius = 6.dp
+
+        val primaryEndRadius by animateDpAsState(
+            targetValue = if (isPrimaryPressed && primaryEnabled) fullRadius else innerRadius,
+            animationSpec = motionScheme.fastSpatialSpec(),
+            label = "dualBarPrimaryEndRadius"
+        )
+        val secondaryStartRadius by animateDpAsState(
+            targetValue = if (isSecondaryPressed && secondaryEnabled) fullRadius else innerRadius,
+            animationSpec = motionScheme.fastSpatialSpec(),
+            label = "dualBarSecondaryStartRadius"
+        )
+
+        val primaryShape = RoundedCornerShape(
+            topStart = fullRadius,
+            bottomStart = fullRadius,
+            topEnd = primaryEndRadius,
+            bottomEnd = primaryEndRadius
+        )
+        val secondaryShape = RoundedCornerShape(
+            topStart = secondaryStartRadius,
+            bottomStart = secondaryStartRadius,
+            topEnd = fullRadius,
+            bottomEnd = fullRadius
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Primary Action Button (70% weight)
+            Box(
+                modifier = Modifier
+                    .weight(animatedPrimaryWeight)
+                    .height(48.dp)
+                    .graphicsLayer {
+                        scaleX = primaryPressScale
+                        scaleY = primaryPressScale
+                    }
+                    .clip(primaryShape)
+                    .background(primaryBgColor)
+                    .clickable(
+                        enabled = primaryEnabled,
+                        interactionSource = primaryInteractionSource,
+                        indication = ripple()
+                    ) {
+                        onPrimaryClick()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = primaryText,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryTextColor,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
+                )
+            }
+
+            // Secondary Action Button (30% weight)
+            Box(
+                modifier = Modifier
+                    .weight(animatedSecondaryWeight)
+                    .height(48.dp)
+                    .graphicsLayer {
+                        scaleX = secondaryPressScale
+                        scaleY = secondaryPressScale
+                    }
+                    .clip(secondaryShape)
+                    .background(secondaryContainerColor)
+                    .clickable(
+                        enabled = secondaryEnabled,
+                        interactionSource = secondaryInteractionSource,
+                        indication = ripple()
+                    ) {
+                        onSecondaryClick()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = secondaryText,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = secondaryContentColor,
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
+                )
+            }
+        }
+    }
+}
+
+/** A page's bottom bar: its surface, kept clear of the system navigation bar (unless the keyboard covers it). */
+@Composable
+private fun BottomBarSurface(
+    modifier: Modifier,
+    containerColor: Color,
+    shape: Shape,
+    tonalElevation: Dp,
+    content: @Composable () -> Unit
+) {
     val navBarBottom = WindowInsets.navigationBars
         .exclude(WindowInsets.ime)
         .asPaddingValues()
@@ -718,168 +882,16 @@ fun ExpressiveDualActionButtonBar(
         tonalElevation = tonalElevation,
         modifier = modifier
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = navBarBottom)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            val primaryInteractionSource = remember { MutableInteractionSource() }
-            val isPrimaryPressed by primaryInteractionSource.collectIsPressedAsState()
-
-            val secondaryInteractionSource = remember { MutableInteractionSource() }
-            val isSecondaryPressed by secondaryInteractionSource.collectIsPressedAsState()
-            val motionScheme = LocalMotionScheme.current
-
-            val primaryTargetWeight = when {
-                isPrimaryPressed && primaryEnabled -> 0.82f
-                isSecondaryPressed -> 0.58f
-                else -> 0.70f
-            }
-            val secondaryTargetWeight = when {
-                isSecondaryPressed -> 0.42f
-                isPrimaryPressed && primaryEnabled -> 0.18f
-                else -> 0.30f
-            }
-            val animatedPrimaryWeight by animateFloatAsState(
-                targetValue = primaryTargetWeight,
-                animationSpec = motionScheme.fastSpatial,
-                label = "dualBarPrimaryWeight"
-            )
-            val animatedSecondaryWeight by animateFloatAsState(
-                targetValue = secondaryTargetWeight,
-                animationSpec = motionScheme.fastSpatial,
-                label = "dualBarSecondaryWeight"
-            )
-
-            val primaryPressScale by animateFloatAsState(
-                targetValue = if (isPrimaryPressed && primaryEnabled) 0.96f else 1f,
-                animationSpec = motionScheme.fastSpatial,
-                label = "dualBarPrimaryScale"
-            )
-            val secondaryPressScale by animateFloatAsState(
-                targetValue = if (isSecondaryPressed && secondaryEnabled) 0.96f else 1f,
-                animationSpec = motionScheme.fastSpatial,
-                label = "dualBarSecondaryScale"
-            )
-
-            val primaryBgColor by animateColorAsState(
-                targetValue = if (primaryEnabled) {
-                    primaryContainerColor
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                },
-                animationSpec = motionScheme.defaultColorEffects,
-                label = "dualBarPrimaryBg"
-            )
-            val primaryTextColor by animateColorAsState(
-                targetValue = if (primaryEnabled) {
-                    primaryContentColor
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                },
-                animationSpec = motionScheme.fastColorEffects,
-                label = "dualBarPrimaryText"
-            )
-
-            val fullRadius = 24.dp
-            val innerRadius = 6.dp
-
-            val primaryEndRadius by animateDpAsState(
-                targetValue = if (isPrimaryPressed && primaryEnabled) fullRadius else innerRadius,
-                animationSpec = motionScheme.fastSpatialSpec(),
-                label = "dualBarPrimaryEndRadius"
-            )
-            val secondaryStartRadius by animateDpAsState(
-                targetValue = if (isSecondaryPressed && secondaryEnabled) fullRadius else innerRadius,
-                animationSpec = motionScheme.fastSpatialSpec(),
-                label = "dualBarSecondaryStartRadius"
-            )
-
-            val primaryShape = RoundedCornerShape(
-                topStart = fullRadius,
-                bottomStart = fullRadius,
-                topEnd = primaryEndRadius,
-                bottomEnd = primaryEndRadius
-            )
-            val secondaryShape = RoundedCornerShape(
-                topStart = secondaryStartRadius,
-                bottomStart = secondaryStartRadius,
-                topEnd = fullRadius,
-                bottomEnd = fullRadius
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Primary Action Button (70% weight)
-                Box(
-                    modifier = Modifier
-                        .weight(animatedPrimaryWeight)
-                        .height(48.dp)
-                        .graphicsLayer {
-                            scaleX = primaryPressScale
-                            scaleY = primaryPressScale
-                        }
-                        .clip(primaryShape)
-                        .background(primaryBgColor)
-                        .clickable(
-                            enabled = primaryEnabled,
-                            interactionSource = primaryInteractionSource,
-                            indication = ripple()
-                        ) {
-                            onPrimaryClick()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = primaryText,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = primaryTextColor,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
-                    )
-                }
-
-                // Secondary Action Button (30% weight)
-                Box(
-                    modifier = Modifier
-                        .weight(animatedSecondaryWeight)
-                        .height(48.dp)
-                        .graphicsLayer {
-                            scaleX = secondaryPressScale
-                            scaleY = secondaryPressScale
-                        }
-                        .clip(secondaryShape)
-                        .background(secondaryContainerColor)
-                        .clickable(
-                            enabled = secondaryEnabled,
-                            interactionSource = secondaryInteractionSource,
-                            indication = ripple()
-                        ) {
-                            onSecondaryClick()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = secondaryText,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = secondaryContentColor,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp)
-                    )
-                }
-            }
+            content()
         }
     }
 }
-
 
 /**
  * Tactile drag-follow wobble shared by SaneLink's buttons: while pressed, the element follows
@@ -1002,25 +1014,9 @@ fun ExpressiveSingleActionButtonBar(
     // A secondary action before the main one (e.g. Clear all), in the same reach
     leading: (@Composable RowScope.() -> Unit)? = null
 ) {
-    val navBarBottom = WindowInsets.navigationBars
-        .exclude(WindowInsets.ime)
-        .asPaddingValues()
-        .calculateBottomPadding()
-
-    Surface(
-        color = containerColor,
-        shape = shape,
-        tonalElevation = tonalElevation,
-        modifier = modifier
-    ) {
+    BottomBarSurface(modifier, containerColor, shape, tonalElevation) {
         // [leading] brings its own gap, so it can animate in and out without a step
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = navBarBottom)
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             leading?.invoke(this)
             ExpressiveTactileButton(
                 onClick = onClick,
