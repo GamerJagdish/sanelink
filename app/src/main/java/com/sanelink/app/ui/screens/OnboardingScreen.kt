@@ -77,6 +77,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -222,6 +223,8 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
     val heroHeights = remember { mutableStateListOf(*Array(PAGE_COUNT) { 0f }) }
     // Measured apart from the heights: a stage squeezed to 0 (big text) is still measured
     val stageMeasured = remember { mutableStateListOf(*Array(PAGE_COUNT) { false }) }
+    // Every page stays composed, so the lazy page's loop must know when it can be seen
+    val lazyOnScreen by remember { derivedStateOf { abs(pagerState.position() - 2) < 1f } }
     // The bar draws over the sheet, so each page reserves its measured height (without the
     // navigation bar, which the sheet pads for itself)
     var barHeightPx by remember { mutableIntStateOf(0) }
@@ -393,7 +396,7 @@ fun OnboardingScreen(onFinish: (setUpAutoClean: Boolean) -> Unit) {
                                         active = pagerState.settledPage == 1,
                                         side = side
                                     )
-                                    2 -> LazyFace(on = restOn2, side = side)
+                                    2 -> LazyFace(on = restOn2, onScreen = lazyOnScreen, side = side)
                                     else -> SealShield(active = pagerState.settledPage == 3, side = side)
                                 }
                             },
@@ -1547,9 +1550,12 @@ private fun requestAddTile(context: Context, onAdded: () -> Unit) {
 // Page 3: Or just be lazy.
 // ---------------------------------------------------------------------------------------------
 
-/** A very relaxed face on the stage, with z's drifting up; it brightens once auto-clean is on. */
+/**
+ * A very relaxed face on the stage, with z's drifting up while the page is [onScreen]; it
+ * brightens once auto-clean is on.
+ */
 @Composable
-private fun LazyFace(on: Boolean, side: Dp) {
+private fun LazyFace(on: Boolean, onScreen: Boolean, side: Dp) {
     val motion = LocalMotionScheme.current
     val reducedMotion = rememberReducedMotion()
     val scheme = MaterialTheme.colorScheme
@@ -1566,7 +1572,7 @@ private fun LazyFace(on: Boolean, side: Dp) {
             tint = tint,
             modifier = Modifier.size(side * 0.4f)
         )
-        if (!reducedMotion) {
+        if (onScreen && !reducedMotion) {
             // The one ambient loop, kept because "lazy" is the joke
             val transition = rememberInfiniteTransition(label = "zzz")
             for (i in 0..2) {
