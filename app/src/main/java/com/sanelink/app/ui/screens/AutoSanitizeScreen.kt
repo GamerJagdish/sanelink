@@ -44,7 +44,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -80,7 +79,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
@@ -140,60 +139,6 @@ private val HeaderGap = 4.dp + HeaderBar.Shift
 
 // ---- Shared state -------------------------------------------------------------------------
 
-/** Overall state of background cleaning, derived from the live monitor status. */
-internal enum class AutoSanitizeState { PAUSED, NEEDS_SETUP, PARTIAL, FULL }
-
-/** How copies are currently detected, for display. */
-private enum class DetectionMethod { DIRECT, SHIZUKU, ADB, COPY_BUTTONS, NONE }
-
-private val needsSystemSignal = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-
-private fun deriveState(
-    autoEnabled: Boolean,
-    serviceEnabled: Boolean,
-    status: ClipboardMonitor.Status,
-    shizuku: ShizukuManager.State,
-    // Shizuku's shell process cleans every copy itself: full protection, no accessibility needed
-    shizukuCleaning: Boolean = false,
-    grants: LiteGrants = LiteGrants()
-): AutoSanitizeState = when {
-    !autoEnabled -> AutoSanitizeState.PAUSED
-    shizukuCleaning -> AutoSanitizeState.FULL
-    // Lite: Shizuku or device logs catch every copy, so there is no partial state
-    Edition.lite -> when {
-        !needsSystemSignal -> AutoSanitizeState.FULL
-        status.logAccessGranted && !status.logAccessDenied && grants.overlay &&
-            !status.logsSilent && !status.readerBlocked -> AutoSanitizeState.FULL
-        else -> AutoSanitizeState.NEEDS_SETUP
-    }
-    !serviceEnabled -> AutoSanitizeState.NEEDS_SETUP
-    !needsSystemSignal -> AutoSanitizeState.FULL
-    status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> AutoSanitizeState.FULL
-    status.logAccessGranted && !status.logAccessDenied -> AutoSanitizeState.FULL
-    else -> AutoSanitizeState.PARTIAL
-}
-
-private fun deriveMethod(
-    serviceEnabled: Boolean,
-    status: ClipboardMonitor.Status,
-    shizuku: ShizukuManager.State,
-    shizukuCleaning: Boolean = false,
-    grants: LiteGrants = LiteGrants()
-): DetectionMethod = when {
-    shizukuCleaning -> DetectionMethod.SHIZUKU
-    Edition.lite -> when {
-        !needsSystemSignal -> DetectionMethod.DIRECT
-        status.logAccessGranted && !status.logAccessDenied && grants.overlay &&
-            !status.logsSilent && !status.readerBlocked -> DetectionMethod.ADB
-        else -> DetectionMethod.NONE
-    }
-    !serviceEnabled -> DetectionMethod.NONE
-    !needsSystemSignal -> DetectionMethod.DIRECT
-    status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> DetectionMethod.SHIZUKU
-    status.logAccessGranted && !status.logAccessDenied -> DetectionMethod.ADB
-    else -> DetectionMethod.COPY_BUTTONS
-}
-
 private fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
     AutoSanitizeState.FULL -> ProtectionStatus.FULL
     AutoSanitizeState.PARTIAL -> ProtectionStatus.PARTIAL
@@ -205,18 +150,11 @@ private fun AutoSanitizeState.toProtection(): ProtectionStatus = when (this) {
 @Composable
 private fun rememberIgnoringBatteryOptimizations(): Boolean {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     fun check(): Boolean =
         (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
             ?.isIgnoringBatteryOptimizations(context.packageName) == true
     var exempt by remember { mutableStateOf(check()) }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) exempt = check()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { exempt = check() }
     return exempt
 }
 
@@ -239,24 +177,17 @@ internal object LiteGrantsState {
  * resume, along with the other grants auto-clean depends on.
  */
 @Composable
-internal fun rememberAccessibilityServiceEnabled(): Boolean {
+private fun rememberAccessibilityServiceEnabled(): Boolean {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     var enabled by remember {
         LiteGrantsState.refresh(context)
         mutableStateOf(isAccessibilityServiceEnabled(context))
     }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                enabled = isAccessibilityServiceEnabled(context)
-                ClipboardMonitor.refreshPermissionState(context)
-                LiteGrantsState.refresh(context)
-                ShizukuManager.refresh()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        enabled = isAccessibilityServiceEnabled(context)
+        ClipboardMonitor.refreshPermissionState(context)
+        LiteGrantsState.refresh(context)
+        ShizukuManager.refresh()
     }
     return enabled
 }
@@ -264,7 +195,7 @@ internal fun rememberAccessibilityServiceEnabled(): Boolean {
 /** The full build's accessibility service, by name: lite doesn't have the class. */
 private const val ACCESSIBILITY_SERVICE_CLASS = "com.sanelink.app.service.ClipboardAccessibilityService"
 
-internal fun isAccessibilityServiceEnabled(context: Context): Boolean {
+private fun isAccessibilityServiceEnabled(context: Context): Boolean {
     if (Edition.lite) return false
     val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     val enabledByManager = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
@@ -296,18 +227,38 @@ private val autoSanitizeToggle: StateFlow<Boolean?> by lazy {
 }
 
 /**
- * The live auto-sanitize state: the dashboard toggle, the accessibility service and detection.
- * Null until the toggle's stored value has loaded.
+ * What SaneLink knows about its setup right now: the one source for the dashboard, Settings and
+ * the setup page. [exempt] only matters to the page's steps, so the others leave it out.
  */
 @Composable
-internal fun rememberAutoSanitizeState(): AutoSanitizeState? {
+internal fun rememberAutoSetupFacts(exempt: Boolean = false): AutoSetupFacts {
     val serviceEnabled = rememberAccessibilityServiceEnabled()
     val status by ClipboardMonitor.status.collectAsState()
     val shizuku by ShizukuManager.state.collectAsState()
     val cleaning by ShizukuManager.cleaning.collectAsState()
     val grants by LiteGrantsState.grants.collectAsState()
+    return AutoSetupFacts(
+        serviceEnabled = serviceEnabled,
+        catchesSelectedText = LogModeAccess.needsSignal,
+        asksForLogs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+        shizuku = shizuku,
+        status = status,
+        exempt = exempt,
+        shizukuCleaning = cleaning,
+        lite = Edition.lite,
+        overlayGranted = grants.overlay,
+        notificationsGranted = grants.notifications
+    )
+}
+
+/**
+ * The live auto-sanitize state: the dashboard toggle, the accessibility service and detection.
+ * Null until the toggle's stored value has loaded.
+ */
+@Composable
+internal fun rememberAutoSanitizeState(facts: AutoSetupFacts = rememberAutoSetupFacts()): AutoSanitizeState? {
     val autoEnabled by autoSanitizeToggle.collectAsState()
-    return autoEnabled?.let { deriveState(it, serviceEnabled, status, shizuku, cleaning, grants) }
+    return autoEnabled?.let { facts.state(it) }
 }
 
 /** [rememberAutoSanitizeState] as the dashboard hero shows it; null until it is known. */
@@ -343,31 +294,14 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val app = SaneLinkApp.instance
     val scope = rememberCoroutineScope()
-    val serviceEnabled = rememberAccessibilityServiceEnabled()
-    val status by ClipboardMonitor.status.collectAsState()
-    val shizuku by ShizukuManager.state.collectAsState()
     // Null only if the page opens before the dashboard ever read the toggle: the content then
     // waits for it rather than showing the wrong masthead and morphing away from it
     val storedAutoEnabled by autoSanitizeToggle.collectAsState()
     val autoEnabled = storedAutoEnabled ?: true
     val exempt = rememberIgnoringBatteryOptimizations()
-    val cleaning by ShizukuManager.cleaning.collectAsState()
-    val grants by LiteGrantsState.grants.collectAsState()
-    val lite = Edition.lite
-    val state = deriveState(autoEnabled, serviceEnabled, status, shizuku, cleaning, grants)
-    val method = deriveMethod(serviceEnabled, status, shizuku, cleaning, grants)
-    val facts = AutoSetupFacts(
-        serviceEnabled = serviceEnabled,
-        catchesSelectedText = needsSystemSignal,
-        asksForLogs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-        shizuku = shizuku,
-        status = status,
-        exempt = exempt,
-        shizukuCleaning = cleaning,
-        lite = lite,
-        overlayGranted = grants.overlay,
-        notificationsGranted = grants.notifications
-    )
+    val facts = rememberAutoSetupFacts(exempt)
+    val lite = facts.lite
+    val state = facts.state(autoEnabled)
     // Follows the live state until a pill is tapped, so a late Shizuku refresh can't leave
     // the wrong path picked
     var picked by rememberSaveable { mutableStateOf<AutoCopyPath?>(null) }
@@ -380,8 +314,8 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
     fun logGrantsComplete() = ClipboardMonitor.status.value.logAccessGranted &&
         (!lite || LiteGrantsState.grants.value.overlay)
     val pageLifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(status.logAccessGranted, grants.overlay) {
-        while (needsSystemSignal && !logGrantsComplete()) {
+    LaunchedEffect(facts.status.logAccessGranted, facts.overlayGranted) {
+        while (LogModeAccess.needsSignal && !logGrantsComplete()) {
             delay(2_000)
             ClipboardMonitor.refreshPermissionState(context)
             LiteGrantsState.refresh(context)
@@ -404,7 +338,7 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
         buildList {
             add("masthead"); add(SHEET_TOP_KEY)
             if (!lite) add(KEY_A11Y)
-            if (needsSystemSignal) {
+            if (LogModeAccess.needsSignal) {
                 add(KEY_HEAD_COPY); add("paths"); add("path")
             }
             add("head-run"); add("battery"); add("footer")
@@ -469,11 +403,11 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
             item(key = "masthead") {
                 val (firstLane, secondLane) = when {
                     // Lite: two ways to catch every copy, Shizuku and device logs
-                    lite && needsSystemSignal -> liteShizukuLane(shizuku, cleaning) to liteLogsLane(facts)
+                    lite && LogModeAccess.needsSignal -> liteShizukuLane(facts) to liteLogsLane(facts)
                     // Lite below Android 10: the clipboard listener catches every copy
-                    lite -> copyButtonsLane(true) to selectedTextLane(method)
+                    lite -> copyButtonsLane(true) to selectedTextLane(facts)
                     // With Shizuku cleaning, copy buttons are caught without the service too
-                    else -> copyButtonsLane(serviceEnabled || cleaning) to selectedTextLane(method)
+                    else -> copyButtonsLane(facts.serviceEnabled || facts.shizukuCleaning) to selectedTextLane(facts)
                 }
                 SetupMasthead(
                     status = state.toProtection(),
@@ -488,13 +422,13 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                     },
                     onLane = { lane ->
                         when {
-                            lite && needsSystemSignal -> {
+                            lite && LogModeAccess.needsSignal -> {
                                 // Each lane opens its own path
                                 picked = if (lane == 0) AutoCopyPath.SHIZUKU else AutoCopyPath.ADB
                                 showStep(KEY_HEAD_COPY)
                             }
                             lite -> showStep("head-run")
-                            else -> showStep(if (lane == 1 && needsSystemSignal) KEY_HEAD_COPY else KEY_A11Y)
+                            else -> showStep(if (lane == 1 && LogModeAccess.needsSignal) KEY_HEAD_COPY else KEY_A11Y)
                         }
                     },
                     modifier = Modifier
@@ -519,19 +453,19 @@ fun AutoSanitizeScreen(onBack: () -> Unit) {
                         sublinePlain = plain,
                         compact = compact,
                         action = AutoStepAction(
-                            label = if (serviceEnabled) "Manage" else "Open settings",
+                            label = if (facts.serviceEnabled) "Manage" else "Open settings",
                             icon = R.drawable.ic_open_in_new,
                             onClick = { openAccessibilitySettings(context) }
                         ),
                         extra = {
                             AutoStepExtra(
-                                visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !serviceEnabled && fromFile
+                                visible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !facts.serviceEnabled && fromFile
                             ) { GreyedOutWell() }
                         }
                     )
                 }
             }
-            if (needsSystemSignal) {
+            if (LogModeAccess.needsSignal) {
                 item(key = KEY_HEAD_COPY) {
                     AutoSectionHead(
                         title = "Catch every copy",
@@ -848,14 +782,14 @@ private fun copyButtonsLane(serviceEnabled: Boolean) = AutoLaneModel(
     spoken = if (serviceEnabled) "Copy buttons, caught" else "Copy buttons, not caught yet"
 )
 
-private fun selectedTextLane(method: DetectionMethod): AutoLaneModel {
-    val caption = when (method) {
+private fun selectedTextLane(facts: AutoSetupFacts): AutoLaneModel {
+    val caption = when (facts.method) {
         DetectionMethod.DIRECT -> "Caught"
         DetectionMethod.SHIZUKU -> "Through Shizuku"
         DetectionMethod.ADB -> "Through device logs"
         DetectionMethod.COPY_BUTTONS, DetectionMethod.NONE -> "Not yet"
     }
-    val caught = method == DetectionMethod.DIRECT || method == DetectionMethod.SHIZUKU || method == DetectionMethod.ADB
+    val caught = facts.method != DetectionMethod.COPY_BUTTONS && facts.method != DetectionMethod.NONE
     return AutoLaneModel(
         label = "Selected text",
         caption = caption,
@@ -865,8 +799,9 @@ private fun selectedTextLane(method: DetectionMethod): AutoLaneModel {
 }
 
 /** Lite: whether Shizuku is cleaning every copy, or what it's waiting for. */
-private fun liteShizukuLane(shizuku: ShizukuManager.State, cleaning: Boolean): AutoLaneModel {
-    val caption = if (cleaning) "Cleaning" else when (shizuku) {
+private fun liteShizukuLane(facts: AutoSetupFacts): AutoLaneModel {
+    val cleaning = facts.shizukuCleaning
+    val caption = if (cleaning) "Cleaning" else when (facts.shizuku) {
         ShizukuManager.State.NOT_INSTALLED -> "Not set up"
         ShizukuManager.State.NOT_RUNNING -> "Not running"
         ShizukuManager.State.PERMISSION_REQUIRED -> "Waiting for your OK"

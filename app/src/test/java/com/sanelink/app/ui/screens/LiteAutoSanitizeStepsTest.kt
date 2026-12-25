@@ -125,6 +125,27 @@ class LiteAutoSanitizeStepsTest {
     }
 
     @Test
+    fun `lite is on or needs setup, never partly on`() {
+        val logs = lite(status = granted, overlay = true)
+        assertEquals(DetectionMethod.ADB, logs.method)
+        assertEquals(AutoSanitizeState.FULL, logs.state(autoEnabled = true))
+        val waiting = listOf(
+            lite(),
+            lite(status = granted),
+            // Connected but not cleaning yet
+            lite(shizuku = ShizukuManager.State.ACTIVE),
+            logs.copy(status = logs.status.copy(logsSilent = true)),
+            logs.copy(status = logs.status.copy(readerBlocked = true))
+        )
+        for (f in waiting) {
+            assertEquals(DetectionMethod.NONE, f.method)
+            assertEquals(AutoSanitizeState.NEEDS_SETUP, f.state(autoEnabled = true))
+        }
+        assertEquals(DetectionMethod.SHIZUKU, lite(cleaning = true).method)
+        assertEquals(DetectionMethod.DIRECT, lite().copy(catchesSelectedText = false).method)
+    }
+
+    @Test
     fun `full keeps its own rules`() {
         val full = lite().copy(lite = false)
         assertEquals(AutoStep.ACCESSIBILITY, full.nextStep(AutoCopyPath.SHIZUKU))

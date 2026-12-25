@@ -116,6 +116,29 @@ class AutoSanitizeStepsTest {
     }
 
     @Test
+    fun `state and method follow what catches copies`() {
+        val adb = ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamRunning = true)
+        val off = facts(serviceEnabled = false, status = adb)
+        assertEquals(DetectionMethod.NONE, off.method)
+        assertEquals(AutoSanitizeState.NEEDS_SETUP, off.state(autoEnabled = true))
+        assertEquals(AutoSanitizeState.PAUSED, off.state(autoEnabled = false))
+
+        assertEquals(DetectionMethod.COPY_BUTTONS, facts().method)
+        assertEquals(AutoSanitizeState.PARTIAL, facts().state(autoEnabled = true))
+        // A declined log prompt leaves the copy buttons
+        assertEquals(DetectionMethod.COPY_BUTTONS, facts(status = adb.copy(logAccessDenied = true)).method)
+
+        assertEquals(DetectionMethod.ADB, facts(status = adb).method)
+        assertEquals(DetectionMethod.SHIZUKU, facts(status = adb, shizuku = ShizukuManager.State.ACTIVE).method)
+        // Shizuku cleans by itself, without the service
+        assertEquals(DetectionMethod.SHIZUKU, off.copy(shizukuCleaning = true).method)
+        assertEquals(DetectionMethod.DIRECT, facts(catchesSelectedText = false).method)
+        for (f in listOf(facts(status = adb), off.copy(shizukuCleaning = true), facts(catchesSelectedText = false))) {
+            assertEquals(AutoSanitizeState.FULL, f.state(autoEnabled = true))
+        }
+    }
+
+    @Test
     fun `log prompt waits for the command`() {
         val f = facts()
         val p = AutoCopyPath.ADB

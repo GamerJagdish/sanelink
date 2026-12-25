@@ -10,6 +10,12 @@ import com.sanelink.app.ui.components.AutoStepState
  * filled button all read from here, so they can't disagree.
  */
 
+/** Overall state of background cleaning, derived from the live monitor status. */
+internal enum class AutoSanitizeState { PAUSED, NEEDS_SETUP, PARTIAL, FULL }
+
+/** How copies are currently detected, for display. */
+internal enum class DetectionMethod { DIRECT, SHIZUKU, ADB, COPY_BUTTONS, NONE }
+
 /** The two ways to catch copied selected text on Android 10+. */
 internal enum class AutoCopyPath { SHIZUKU, ADB }
 
@@ -67,6 +73,27 @@ internal val AutoSetupFacts.adbConfirmed: Boolean
             (status.logStreamVerified && (!lite || status.logStreamRunning)) ||
             (!lite && !status.serviceConnected)
         )
+
+/** How copies are caught right now. */
+internal val AutoSetupFacts.method: DetectionMethod
+    get() = when {
+        // Shizuku's shell process cleans every copy itself: no accessibility needed
+        shizukuCleaning -> DetectionMethod.SHIZUKU
+        !lite && !serviceEnabled -> DetectionMethod.NONE
+        !catchesSelectedText -> DetectionMethod.DIRECT
+        !lite && shizukuLive -> DetectionMethod.SHIZUKU
+        adbLive && !liteLogsBroken -> DetectionMethod.ADB
+        // Lite has no other way to notice copies, so it is never partly set up
+        lite -> DetectionMethod.NONE
+        else -> DetectionMethod.COPY_BUTTONS
+    }
+
+internal fun AutoSetupFacts.state(autoEnabled: Boolean): AutoSanitizeState = when {
+    !autoEnabled -> AutoSanitizeState.PAUSED
+    method == DetectionMethod.NONE -> AutoSanitizeState.NEEDS_SETUP
+    method == DetectionMethod.COPY_BUTTONS -> AutoSanitizeState.PARTIAL
+    else -> AutoSanitizeState.FULL
+}
 
 /**
  * What SaneLink's own log reader is doing once READ_LOGS is granted, or null when there is

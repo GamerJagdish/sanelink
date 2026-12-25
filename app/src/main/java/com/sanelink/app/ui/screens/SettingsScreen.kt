@@ -113,8 +113,6 @@ import androidx.graphics.shapes.RoundedPolygon
 import com.sanelink.app.R
 import com.sanelink.app.SaneLinkApp
 import com.sanelink.app.core.history.RecentLinks
-import com.sanelink.app.service.ClipboardMonitor
-import com.sanelink.app.shizuku.ShizukuManager
 import com.sanelink.app.ui.components.AutoFitTitleText
 import com.sanelink.app.ui.components.HeaderBar
 import com.sanelink.app.ui.components.topScrollFade
@@ -274,7 +272,7 @@ fun SettingsScreen(
                 // Appears in its real state once known, instead of morphing out of a guess
                 key(summary != null) {
                     AutoSanitizeCapsule(
-                        summary = summary ?: AutoSanitizeSummary(AutoSanitizeState.FULL, Detection.DIRECT, false),
+                        summary = summary ?: AutoSanitizeSummary(AutoSanitizeState.FULL, DetectionMethod.DIRECT, false),
                         compact = compact,
                         onOpen = onOpenAutoSanitize,
                         modifier = Modifier
@@ -392,29 +390,14 @@ private fun linksLost(limit: Int, saved: Int): Int = when (limit) {
 
 // ---- Auto-Sanitize capsule ----------------------------------------------------------------
 
-/** How copies are detected right now, as far as the Settings line tells it. */
-private enum class Detection { DIRECT, SHIZUKU, ADB, COPY_BUTTONS }
+private data class AutoSanitizeSummary(val state: AutoSanitizeState, val method: DetectionMethod, val verified: Boolean)
 
-private data class AutoSanitizeSummary(val state: AutoSanitizeState, val method: Detection, val verified: Boolean)
-
-/**
- * The live auto-sanitize state with how copies are detected; null until the toggle has loaded.
- * The method only shows while cleaning works, so it follows the Auto-Sanitize page's order:
- * direct below Android 10, then Shizuku, then the log access grant.
- */
+/** The live auto-sanitize state with how copies are detected; null until the toggle has loaded. */
 @Composable
 private fun rememberAutoSanitizeSummary(): AutoSanitizeSummary? {
-    val state = rememberAutoSanitizeState()
-    val status by ClipboardMonitor.status.collectAsState()
-    val shizuku by ShizukuManager.state.collectAsState()
-    if (state == null) return null
-    val method = when {
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> Detection.DIRECT
-        status.shizukuActive || shizuku == ShizukuManager.State.ACTIVE -> Detection.SHIZUKU
-        status.logAccessGranted && !status.logAccessDenied -> Detection.ADB
-        else -> Detection.COPY_BUTTONS
-    }
-    return AutoSanitizeSummary(state, method, status.logStreamVerified)
+    val facts = rememberAutoSetupFacts()
+    val state = rememberAutoSanitizeState(facts) ?: return null
+    return AutoSanitizeSummary(state, facts.method, facts.status.logStreamVerified)
 }
 
 /** The words of the capsule's line: what only Settings tells, never the dashboard's sentences. */
@@ -422,11 +405,11 @@ private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (sum
     AutoSanitizeState.FULL -> buildList {
         add("Every copy")
         when (summary.method) {
-            Detection.SHIZUKU -> add("Shizuku")
-            Detection.ADB -> add("log access")
-            Detection.DIRECT, Detection.COPY_BUTTONS -> Unit
+            DetectionMethod.SHIZUKU -> add("Shizuku")
+            DetectionMethod.ADB -> add("log access")
+            else -> Unit
         }
-        if (summary.verified && (summary.method == Detection.SHIZUKU || summary.method == Detection.ADB)) add("verified")
+        if (summary.verified && (summary.method == DetectionMethod.SHIZUKU || summary.method == DetectionMethod.ADB)) add("verified")
     }
     AutoSanitizeState.PARTIAL -> listOf("Copy buttons only")
     AutoSanitizeState.NEEDS_SETUP -> listOf(if (Edition.lite) "Needs Shizuku or device logs" else "Accessibility service off")
