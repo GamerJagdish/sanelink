@@ -14,7 +14,7 @@ private const val REDIRECT_PREFIX = "redirect:"
 
 private val QUERY_PAIR = Regex("[?&]([^&#=]+)(=[^&#]*)?")
 private val HOST = Regex("^\\s*https?://(?:www\\.)?([^/?#\\s:]+)", RegexOption.IGNORE_CASE)
-private val SCHEME_AND_HOST = Regex("^https?://(?:www\\.)?[^/?#\\s]*", RegexOption.IGNORE_CASE)
+private val SCHEME_AND_HOST = Regex("^\\s*https?://(?:www\\.)?[^/?#\\s]*", RegexOption.IGNORE_CASE)
 
 /** Whether a removed [entry] is an unwrapped redirect ("redirect:google") rather than a tracker. */
 fun isRedirect(entry: String): Boolean = entry.startsWith(REDIRECT_PREFIX)
