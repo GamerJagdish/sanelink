@@ -1,6 +1,7 @@
 package com.sanelink.app.core.history
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,6 +97,21 @@ class RecentLinkTextTest {
         assertEquals("example.com", linkHost("https://WWW.Example.com:8080/path"))
         assertEquals("m.youtube.com", linkHost("http://m.youtube.com?v=1"))
         assertNull(linkHost("ftp://example.com"))
+    }
+
+    @Test
+    fun `link host reads past leading spaces`() {
+        assertEquals("example.com", linkHost(" \nhttps://example.com/a"))
+        assertNull(linkHost("see https://example.com/a"))
+    }
+
+    @Test
+    fun `host changed only when the link goes to another site`() {
+        assertTrue(hostChanged("https://www.google.com/url?q=x", "https://example.com/"))
+        assertTrue(hostChanged("  https://x.com/a", "https://fixupx.com/a"))
+        assertFalse(hostChanged("https://www.Example.com/a?si=1", "http://example.com/a"))
+        assertFalse(hostChanged("  https://example.com/a?si=1", "https://example.com/a"))
+        assertFalse(hostChanged("not a link", "https://example.com/"))
     }
 
     @Test

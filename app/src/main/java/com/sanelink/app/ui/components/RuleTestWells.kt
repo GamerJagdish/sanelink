@@ -22,14 +22,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sanelink.app.core.history.linkHost
+import com.sanelink.app.core.history.hostChanged
 import com.sanelink.app.core.history.redirectChipLabel
 import com.sanelink.app.core.history.trackerRanges
 import com.sanelink.app.core.history.unplacedTrackers
@@ -44,7 +41,6 @@ import com.sanelink.app.ui.theme.GoogleSansCode
 
 private const val TEST_MAX_LINES = 8
 private const val TEST_MAX_CHIPS = 12
-private val HOST_IN_LINK = Regex("""^https?://(?:www\.)?([^/?#\s]+)""", RegexOption.IGNORE_CASE)
 
 private fun isRedirect(entry: String) = entry.startsWith("redirect:")
 
@@ -58,36 +54,13 @@ private fun isRedirect(entry: String) = entry.startsWith("redirect:")
 internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<String>, yours: Set<String>) {
     val scheme = MaterialTheme.colorScheme
 
-    val hostChanged = remember(original, clean) {
-        val before = linkHost(original)
-        before != null && before != linkHost(clean)
-    }
-    val ranges = remember(original, removed, hostChanged) { if (hostChanged) emptyList() else trackerRanges(original, removed) }
+    val movedHost = remember(original, clean) { hostChanged(original, clean) }
+    val ranges = remember(original, removed, movedHost) { if (movedHost) emptyList() else trackerRanges(original, removed) }
     // Each range's owner, decided once: this rule's or another's
     val mine = remember(original, ranges, yours) { ranges.map { original.substring(it).substringBefore('=').lowercase() in yours } }
-    val text = remember(original, ranges, mine, hostChanged, scheme) {
-        buildAnnotatedString {
-            append(original)
-            if (hostChanged) {
-                // Unwrapped or swapped: the whole original is what went away
-                addStyle(SpanStyle(color = scheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough), 0, original.length)
-            } else {
-                addStyle(SpanStyle(color = scheme.onSurfaceVariant), 0, original.length)
-                HOST_IN_LINK.find(original)?.groups?.get(1)?.range?.let {
-                    addStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Bold), it.first, it.last + 1)
-                }
-                ranges.forEachIndexed { i, r ->
-                    addStyle(
-                        SpanStyle(
-                            color = if (mine[i]) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold,
-                            textDecoration = TextDecoration.LineThrough
-                        ),
-                        r.first,
-                        r.last + 1
-                    )
-                }
-            }
+    val text = remember(original, ranges, mine, movedHost, scheme) {
+        beforeLinkAnnotated(original, ranges, movedHost, scheme) { i ->
+            if (mine[i]) scheme.onTertiaryContainer else scheme.onSurfaceVariant
         }
     }
 
@@ -100,8 +73,8 @@ internal fun RuleTestBeforeWell(original: String, clean: String, removed: List<S
             ranges.filter { it.first >= visibleEnd }.map { original.substring(it).substringBefore('=') }
         }
     }
-    val chips = remember(original, removed, ranges, hostChanged, hiddenNames) {
-        val unplaced = if (hostChanged) {
+    val chips = remember(original, removed, ranges, movedHost, hiddenNames) {
+        val unplaced = if (movedHost) {
             removed.filterNot(::isRedirect) + removed.filter(::isRedirect)
         } else {
             unplacedTrackers(removed, ranges, original)

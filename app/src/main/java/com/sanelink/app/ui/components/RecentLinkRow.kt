@@ -75,12 +75,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -90,7 +87,7 @@ import com.sanelink.app.R
 import com.sanelink.app.core.history.CleanSource
 import com.sanelink.app.core.history.RecentLink
 import com.sanelink.app.core.history.cleanPath
-import com.sanelink.app.core.history.linkHost
+import com.sanelink.app.core.history.hostChanged
 import com.sanelink.app.core.history.redirectChipLabel
 import com.sanelink.app.core.history.trackerRanges
 import com.sanelink.app.core.history.unplacedTrackers
@@ -514,36 +511,9 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
     val maxChips = if (variant == RecentRowVariant.Dashboard) 6 else 12
     val original = link.original
 
-    val hostChanged = remember(link.id) {
-        val before = linkHost(original)
-        before != null && before != linkHost(link.clean)
-    }
-    val ranges = remember(link.id) { if (hostChanged) emptyList() else trackerRanges(original, link.removed) }
-    val text = remember(link.id, scheme) {
-        buildAnnotatedString {
-            append(original)
-            if (hostChanged) {
-                // Unwrapped or swapped: the whole original is what went away
-                addStyle(SpanStyle(color = scheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough), 0, original.length)
-            } else {
-                addStyle(SpanStyle(color = scheme.onSurfaceVariant), 0, original.length)
-                Regex("""^https?://(?:www\.)?([^/?#\s]+)""", RegexOption.IGNORE_CASE).find(original)?.groups?.get(1)?.range?.let {
-                    addStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Bold), it.first, it.last + 1)
-                }
-                ranges.forEach { r ->
-                    addStyle(
-                        SpanStyle(
-                            color = scheme.onTertiaryContainer,
-                            fontWeight = FontWeight.SemiBold,
-                            textDecoration = TextDecoration.LineThrough
-                        ),
-                        r.first,
-                        r.last + 1
-                    )
-                }
-            }
-        }
-    }
+    val movedHost = remember(link.id) { hostChanged(original, link.clean) }
+    val ranges = remember(link.id) { if (movedHost) emptyList() else trackerRanges(original, link.removed) }
+    val text = remember(link.id, scheme) { beforeLinkAnnotated(original, ranges, movedHost, scheme) }
 
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     // Trackers past the visible (ellipsized) end move to the chips
@@ -556,7 +526,7 @@ internal fun BeforeWell(link: RecentLink, variant: RecentRowVariant, compact: Bo
     }
     val chips = remember(link.id, hiddenNames) {
         val names = link.removed.filterNot { it.startsWith("redirect:") }
-        val unplaced = if (hostChanged) {
+        val unplaced = if (movedHost) {
             names + link.removed.filter { it.startsWith("redirect:") }
         } else {
             unplacedTrackers(link.removed, ranges, original)

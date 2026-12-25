@@ -2,6 +2,7 @@ package com.sanelink.app.ui.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +44,40 @@ internal fun cleanLinkAnnotated(link: String, muted: Color, strong: Color): Anno
             withStyle(SpanStyle(color = strong, fontWeight = FontWeight.Bold)) { append(host) }
             withStyle(SpanStyle(color = strong, fontWeight = FontWeight.Medium)) { append(rest) }
         }
+    }
+}
+
+/** Leading spaces are allowed: a link being typed, or shared with some around it, isn't trimmed. */
+private val HostInText = Regex("""^\s*https?://(?:www\.)?([^/?#\s]+)""", RegexOption.IGNORE_CASE)
+
+/**
+ * A link before cleaning: its host set apart and each removed tracker in [ranges] struck through,
+ * in the [rangeColor] for its index. With [hostChanged] the whole link is struck instead.
+ */
+internal fun beforeLinkAnnotated(
+    original: String,
+    ranges: List<IntRange>,
+    hostChanged: Boolean,
+    scheme: ColorScheme,
+    rangeColor: (Int) -> Color = { scheme.onTertiaryContainer }
+): AnnotatedString = buildAnnotatedString {
+    append(original)
+    if (hostChanged) {
+        // Unwrapped or swapped: the whole original is what went away
+        addStyle(SpanStyle(color = scheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough), 0, original.length)
+        return@buildAnnotatedString
+    }
+    addStyle(SpanStyle(color = scheme.onSurfaceVariant), 0, original.length)
+    HostInText.find(original)?.groups?.get(1)?.range?.let {
+        addStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Bold), it.first, it.last + 1)
+    }
+    ranges.forEachIndexed { i, r ->
+        if (r.first < 0 || r.last >= original.length) return@forEachIndexed
+        addStyle(
+            SpanStyle(color = rangeColor(i), fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.LineThrough),
+            r.first,
+            r.last + 1
+        )
     }
 }
 

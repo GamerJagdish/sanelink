@@ -114,6 +114,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.sanelink.app.R
 import com.sanelink.app.core.history.cleanPath
+import com.sanelink.app.core.history.hostChanged
 import com.sanelink.app.core.history.linkHost
 import com.sanelink.app.core.history.redirectChipLabel
 import com.sanelink.app.core.history.trackerRanges
@@ -556,32 +557,6 @@ internal fun SamplePills(
     }
 }
 
-/** The host of the Before field's text, which is untrimmed: compiled once, not per keystroke. */
-private val BEFORE_HOST = Regex("""^\s*https?://(?:www\.)?([^/?#\s]+)""", RegexOption.IGNORE_CASE)
-
-/** The link with its host set apart and each removed tracker struck in the tracker color. */
-private fun beforeLinkAnnotated(original: String, ranges: List<IntRange>, hostChanged: Boolean, scheme: androidx.compose.material3.ColorScheme): AnnotatedString =
-    buildAnnotatedString {
-        append(original)
-        if (hostChanged) {
-            // Unwrapped or swapped: the whole original is what went away
-            addStyle(SpanStyle(color = scheme.onSurfaceVariant, textDecoration = TextDecoration.LineThrough), 0, original.length)
-        } else {
-            addStyle(SpanStyle(color = scheme.onSurfaceVariant), 0, original.length)
-            BEFORE_HOST.find(original)?.groups?.get(1)?.range?.let {
-                addStyle(SpanStyle(color = scheme.onSurface, fontWeight = FontWeight.Bold), it.first, it.last + 1)
-            }
-            ranges.forEach { r ->
-                if (r.first < 0 || r.last >= original.length) return@forEach
-                addStyle(
-                    SpanStyle(color = scheme.onTertiaryContainer, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.LineThrough),
-                    r.first,
-                    r.last + 1
-                )
-            }
-        }
-    }
-
 /**
  * Styles a field's text without changing it (OffsetMapping.Identity), and only while [styled]
  * is still for the text being shown, so styles never land on stale offsets.
@@ -621,20 +596,19 @@ internal fun EditableBeforeWell(
     val text = value.text
     val current = result?.takeIf { resultFor == text && text.isNotBlank() }
     val removed = current?.removedParameters.orEmpty()
-    val hostChanged = current != null && current.wasModified &&
-        linkHost(text.trim()).let { before -> before != null && before != linkHost(current.cleanText.trim()) }
-    val ranges = remember(text, removed, hostChanged) {
-        if (removed.isEmpty() || hostChanged) emptyList() else trackerRanges(text, removed)
+    val movedHost = current != null && current.wasModified && hostChanged(text, current.cleanText)
+    val ranges = remember(text, removed, movedHost) {
+        if (removed.isEmpty() || movedHost) emptyList() else trackerRanges(text, removed)
     }
-    val chips = remember(text, removed, ranges, hostChanged) {
-        if (hostChanged) {
+    val chips = remember(text, removed, ranges, movedHost) {
+        if (movedHost) {
             (removed.filterNot { it.startsWith("redirect:") } + removed.filter { it.startsWith("redirect:") }).distinct()
         } else {
             unplacedTrackers(removed, ranges, text).distinct()
         }
     }
-    val transformation = remember(text, ranges, hostChanged, scheme) {
-        TrackerStyleTransformation(beforeLinkAnnotated(text, ranges, hostChanged, scheme))
+    val transformation = remember(text, ranges, movedHost, scheme) {
+        TrackerStyleTransformation(beforeLinkAnnotated(text, ranges, movedHost, scheme))
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val bottom = animateDpAsState(if (joined) 6.dp else 28.dp, motion.fastSpatialSpec(), label = "beforeBottom")

@@ -13,7 +13,7 @@ package com.sanelink.app.core.history
 private const val REDIRECT_PREFIX = "redirect:"
 
 private val QUERY_PAIR = Regex("[?&]([^&#=]+)(=[^&#]*)?")
-private val HOST = Regex("^https?://(?:www\\.)?([^/?#\\s:]+)", RegexOption.IGNORE_CASE)
+private val HOST = Regex("^\\s*https?://(?:www\\.)?([^/?#\\s:]+)", RegexOption.IGNORE_CASE)
 private val SCHEME_AND_HOST = Regex("^https?://(?:www\\.)?[^/?#\\s]*", RegexOption.IGNORE_CASE)
 
 private fun isRedirect(entry: String) = entry.startsWith(REDIRECT_PREFIX)
@@ -77,9 +77,15 @@ fun queryNames(url: String): List<String> {
         .distinct()
 }
 
-/** Lowercased host of an http(s) [url] without "www." or port, or null if it isn't one. */
+/** Lowercased host of an http(s) [url] without "www." or port, or null if it isn't one. Leading spaces are fine. */
 fun linkHost(url: String): String? =
     HOST.find(url)?.groupValues?.get(1)?.lowercase()
+
+/** Whether cleaning sent [original] to another site (unwrapped or swapped): then all of it went away. */
+fun hostChanged(original: String, clean: String): Boolean {
+    val before = linkHost(original)
+    return before != null && before != linkHost(clean)
+}
 
 /**
  * [url] without scheme, "www." and host (port included), keeping path, query and fragment.
