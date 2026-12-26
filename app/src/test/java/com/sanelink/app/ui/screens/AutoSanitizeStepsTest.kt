@@ -17,8 +17,14 @@ class AutoSanitizeStepsTest {
         asksForLogs: Boolean = true,
         shizuku: ShizukuManager.State = ShizukuManager.State.NOT_INSTALLED,
         status: ClipboardMonitor.Status = ClipboardMonitor.Status(),
-        exempt: Boolean = false
-    ) = AutoSetupFacts(serviceEnabled, catchesSelectedText, asksForLogs, shizuku, status, exempt)
+        exempt: Boolean = false,
+        overlay: Boolean = false,
+        notifications: Boolean = false,
+        lite: Boolean = false
+    ) = AutoSetupFacts(
+        serviceEnabled, catchesSelectedText, asksForLogs, shizuku, status, exempt,
+        lite = lite, overlayGranted = overlay, notificationsGranted = notifications
+    )
 
     private fun AutoSetupFacts.nexts(path: AutoCopyPath) =
         AutoStep.entries.filter { stateOf(it, path) == AutoStepState.NEXT }
@@ -101,6 +107,10 @@ class AutoSanitizeStepsTest {
     @Test
     fun `log stream detail says what the reader is doing`() {
         assertEquals("starts once Accessibility is on", logStreamDetail(ClipboardMonitor.Status(logAccessGranted = true)))
+        assertEquals(
+            "starts once Auto-Sanitize is on",
+            logStreamDetail(ClipboardMonitor.Status(logAccessGranted = true), serviceEnabled = false)
+        )
         assertEquals(
             "verified",
             logStreamDetail(ClipboardMonitor.Status(serviceConnected = true, logAccessGranted = true, logStreamVerified = true, logStreamRunning = true))
@@ -212,12 +222,58 @@ class AutoSanitizeStepsTest {
     }
 
     @Test
-    fun `grant with the service off still asks for accessibility`() {
+    fun `log access with the service off goes on with the overlay`() {
         val f = facts(serviceEnabled = false, status = ClipboardMonitor.Status(logAccessGranted = true))
         val p = AutoCopyPath.ADB
-        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.ACCESSIBILITY, p))
-        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_COMMAND, p))
-        assertEquals(AutoStepState.DONE, f.stateOf(AutoStep.ADB_PROMPT, p))
+        assertEquals(DetectionMethod.NONE, f.method)
+        assertEquals(AutoStepState.TODO, f.stateOf(AutoStep.ACCESSIBILITY, p))
+        assertEquals(AutoStepState.NEXT, f.stateOf(AutoStep.ADB_COMMAND, p))
+        assertEquals(AutoStepState.LATER, f.stateOf(AutoStep.ADB_PROMPT, p))
+        // Turning the service on is enough too
+        assertEquals(AutoStepState.DONE, f.copy(serviceEnabled = true).stateOf(AutoStep.ADB_COMMAND, p))
+    }
+
+    @Test
+    fun `device logs clean with the service off, like in lite`() {
+        val running = ClipboardMonitor.Status(
+            serviceConnected = true, logAccessGranted = true, logStreamRunning = true, logStreamVerified = true
+        )
+        val f = facts(serviceEnabled = false, status = running, overlay = true)
+        val p = AutoCopyPath.ADB
+        assertEquals(DetectionMethod.ADB, f.method)
+        assertEquals(AutoSanitizeState.FULL, f.state(autoEnabled = true))
+        assertTrue(f.adbConfirmed)
+        assertEquals(p, f.livePath())
+        assertEquals(listOf(AutoStep.ADB_COMMAND, AutoStep.ADB_PROMPT, AutoStep.NOTIFY), f.pathSteps(p))
+        assertEquals(AutoStep.NOTIFY, f.nextStep(p))
+        // Nothing asks for the service, on either path
+        assertEquals(AutoStep.BATTERY, f.copy(notificationsGranted = true).nextStep(AutoCopyPath.SHIZUKU))
+        // Declined: nothing cleans, and the prompt is the step to look at
+        val declined = f.copy(status = running.copy(logAccessDenied = true, logStreamVerified = false, logStreamRunning = false))
+        assertEquals(AutoSanitizeState.NEEDS_SETUP, declined.state(autoEnabled = true))
+        assertEquals(AutoStep.ADB_PROMPT, declined.nextStep(p))
+    }
+
+    @Test
+    fun `with the service off, shizuku that was installed leads instead of accessibility`() {
+        val stopped = facts(serviceEnabled = false, shizuku = ShizukuManager.State.NOT_RUNNING)
+        assertEquals(AutoSanitizeState.NEEDS_SETUP, stopped.state(autoEnabled = true))
+        assertEquals(AutoStep.SHIZUKU_START, stopped.nextStep(AutoCopyPath.SHIZUKU))
+        // Cleaning by itself: accessibility isn't asked for
+        val cleaning = stopped.copy(shizuku = ShizukuManager.State.ACTIVE, shizukuCleaning = true)
+        assertEquals(AutoStep.BATTERY, cleaning.nextStep(AutoCopyPath.SHIZUKU))
+        assertEquals(AutoStep.ADB_COMMAND, cleaning.nextStep(AutoCopyPath.ADB))
+        assertTrue(cleaning.shizukuGrantsLogs)
+    }
+
+    @Test
+    fun `android 9 needs the service in full, whatever else is granted`() {
+        val f = facts(
+            serviceEnabled = false, catchesSelectedText = false, overlay = true,
+            shizuku = ShizukuManager.State.NOT_RUNNING, status = ClipboardMonitor.Status(logAccessGranted = true)
+        )
+        assertEquals(DetectionMethod.NONE, f.method)
+        for (path in AutoCopyPath.entries) assertEquals(AutoStep.ACCESSIBILITY, f.nextStep(path))
     }
 
     @Test
@@ -264,7 +320,8 @@ class AutoSanitizeStepsTest {
         for (service in bools) for (selected in bools) for (asks in bools) for (exempt in bools)
             for (shizuku in ShizukuManager.State.entries)
                 for (granted in bools) for (denied in bools) for (shizukuActive in bools) for (verified in bools)
-                    for (silent in bools) for (path in AutoCopyPath.entries) {
+                    for (silent in bools) for (overlay in bools) for (notifications in bools)
+                    for (lite in if (service) listOf(false) else bools) for (path in AutoCopyPath.entries) {
                         val f = facts(
                             serviceEnabled = service,
                             catchesSelectedText = selected,
@@ -278,7 +335,10 @@ class AutoSanitizeStepsTest {
                                 logStreamVerified = verified,
                                 logsSilent = silent
                             ),
-                            exempt = exempt
+                            exempt = exempt,
+                            overlay = overlay,
+                            notifications = notifications,
+                            lite = lite
                         )
                         val nexts = f.nexts(path)
                         assertTrue("More than one next step for $f on $path: $nexts", nexts.size <= 1)

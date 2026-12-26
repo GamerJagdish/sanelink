@@ -7,8 +7,8 @@ import android.os.Bundle
 import android.os.PowerManager
 import com.sanelink.app.data.preferences.AppPreferences
 import com.sanelink.app.data.repository.RuleRepository
-import com.sanelink.app.edition.EditionHost
 import com.sanelink.app.service.ClipboardMonitor
+import com.sanelink.app.service.LogModeHost
 import com.sanelink.app.shizuku.ShizukuManager
 
 class SaneLinkApp : Application() {
@@ -28,8 +28,8 @@ class SaneLinkApp : Application() {
         ShizukuManager.init(this)
         // With Shizuku, its shell process cleans copies itself: no accessibility service needed
         ShizukuAutoClean.start(this)
-        // Lite: runs the device-log watcher that stands in for the accessibility service
-        EditionHost.onAppCreate(this)
+        // Runs the device-log watcher that stands in for the accessibility service when that's off
+        LogModeHost.onAppCreate(this)
     }
 
     /**
@@ -40,8 +40,8 @@ class SaneLinkApp : Application() {
     private object ForegroundTracker : ActivityLifecycleCallbacks {
         override fun onActivityResumed(activity: Activity) {
             if (activity !is MainActivity) return
-            // Lite: (re)start the watcher first, so it can ask for log access while SaneLink is open
-            EditionHost.sync(activity)
+            // (Re)start the watcher first, so it can ask for log access while SaneLink is open
+            LogModeHost.sync(activity)
             ClipboardMonitor.onAppForeground(activity)
         }
 

@@ -69,7 +69,7 @@ class LiteAutoSanitizeStepsTest {
 
     @Test
     fun `a stopped watcher doesn't count as confirmed`() {
-        // Full counts a bare grant as confirmed with no host running; lite's host is its own service
+        // With the accessibility service a bare grant counts until it connects; here the host is SaneLink's own service
         val f = lite(status = granted.copy(serviceConnected = false), overlay = true)
         assertFalse(f.adbConfirmed)
     }
@@ -104,7 +104,6 @@ class LiteAutoSanitizeStepsTest {
         assertTrue(f.shizukuGrantsLogs)
         assertFalse(f.copy(logsRefused = true).shizukuGrantsLogs)
         assertFalse(lite().shizukuGrantsLogs)
-        assertFalse(f.copy(lite = false).shizukuGrantsLogs)
     }
 
     @Test
@@ -161,11 +160,11 @@ class LiteAutoSanitizeStepsTest {
     }
 
     @Test
-    fun `full keeps its own rules`() {
+    fun `full starts with accessibility, which needs no overlay`() {
         val full = lite().copy(lite = false)
         assertEquals(AutoStep.ACCESSIBILITY, full.nextStep(AutoCopyPath.SHIZUKU))
-        // Full needs no overlay for device logs
-        assertTrue(full.copy(serviceEnabled = true, status = granted).isDone(AutoStep.ADB_COMMAND))
-        assertEquals(listOf(AutoStep.ADB_COMMAND, AutoStep.ADB_PROMPT), full.pathSteps(AutoCopyPath.ADB))
+        val on = full.copy(serviceEnabled = true, status = granted)
+        assertTrue(on.isDone(AutoStep.ADB_COMMAND))
+        assertEquals(listOf(AutoStep.ADB_COMMAND, AutoStep.ADB_PROMPT), on.pathSteps(AutoCopyPath.ADB))
     }
 }

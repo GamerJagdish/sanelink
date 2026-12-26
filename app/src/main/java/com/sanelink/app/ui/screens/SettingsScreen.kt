@@ -8,6 +8,7 @@ import com.sanelink.app.ui.components.rememberSharedTextSize
 import com.sanelink.app.ui.components.SharedFitText
 import com.sanelink.app.ui.components.SharedTextSize
 import com.sanelink.app.edition.Edition
+import com.sanelink.app.edition.LogModeAccess
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -395,7 +396,13 @@ private fun capsuleWords(summary: AutoSanitizeSummary): List<String> = when (sum
         if (summary.verified && (summary.method == DetectionMethod.SHIZUKU || summary.method == DetectionMethod.ADB)) add("verified")
     }
     AutoSanitizeState.PARTIAL -> listOf("Copy buttons only")
-    AutoSanitizeState.NEEDS_SETUP -> listOf(if (Edition.lite) "Needs Shizuku or device logs" else "Accessibility service off")
+    AutoSanitizeState.NEEDS_SETUP -> listOf(
+        when {
+            Edition.lite -> "Needs Shizuku or device logs"
+            LogModeAccess.needsSignal -> "Not set up yet"
+            else -> "Accessibility service off"
+        }
+    )
     AutoSanitizeState.BLOCKED -> listOf("Blocked by your phone")
     AutoSanitizeState.PAUSED -> listOf("Paused")
 }

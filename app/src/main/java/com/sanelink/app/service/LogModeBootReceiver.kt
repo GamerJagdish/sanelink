@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.sanelink.app.SaneLinkApp
-import com.sanelink.app.edition.LogModeAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,7 +23,7 @@ class LogModeBootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.Main).launch {
             try {
                 val enabled = SaneLinkApp.instance.preferences.autoSanitizeEnabled.first()
-                if (enabled && LogModeAccess.ready(context)) LogModeService.start(context)
+                if (LogModeHost.wanted(context, enabled)) LogModeService.start(context)
             } finally {
                 pending.finish()
             }

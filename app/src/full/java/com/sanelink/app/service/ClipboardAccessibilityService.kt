@@ -19,7 +19,8 @@ class ClipboardAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        ClipboardMonitor.start(this)
+        ClipboardMonitor.start(this, ClipboardMonitor.Host.ACCESSIBILITY)
+        LogModeHost.sync(this) // This service hosts the monitor now
     }
 
     @Suppress("DEPRECATION") // TYPE_ANNOUNCEMENT
@@ -78,12 +79,13 @@ class ClipboardAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
-        ClipboardMonitor.stop()
+        ClipboardMonitor.stop(ClipboardMonitor.Host.ACCESSIBILITY)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        ClipboardMonitor.stop()
+        ClipboardMonitor.stop(ClipboardMonitor.Host.ACCESSIBILITY)
+        LogModeHost.onAccessibilityStopped(this)
         super.onDestroy()
     }
 

@@ -26,6 +26,27 @@
         tools:ignore="ProtectedPermissions" />
 
     <!--
+        Device logs without the accessibility service: optional in SaneLink, and Lite's way to
+        clean when Shizuku is off. A foreground service keeps the log watcher running while
+        SaneLink isn't on screen.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- The watcher's quiet notification, and "open SaneLink to keep cleaning" after a restart -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+        Granted once through Shizuku or ADB ("appops set <pkg> SYSTEM_ALERT_WINDOW allow").
+        Without the accessibility service, it is what lets SaneLink open its invisible reader
+        from the background after a copy. SaneLink never draws over other apps.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- Starts the watcher again after a reboot or an update, when it ran before -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!--
         Package visibility (Android 11+). Shizuku needs no entry: it's found by the permission
         it declares, which isn't filtered by visibility, so a fork under another package name
         works too (see ShizukuManager).
@@ -147,6 +168,25 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Cleans copied links through device logs while the accessibility service is off -->
+        <service
+            android:name=".service.LogModeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Watches the device logs for clipboard changes so copied links can be cleaned of trackers on the device" />
+        </service>
+
+        <receiver
+            android:name=".service.LogModeBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

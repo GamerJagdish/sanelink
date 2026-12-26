@@ -36,14 +36,14 @@ Get the latest APK from [Releases](https://github.com/GamerJagdish/sanelink/rele
 | | **SaneLink** | **SaneLink Lite** |
 |---|---|---|
 | File | `SaneLink-<version>.apk` | `SaneLink-Lite-<version>.apk` |
-| Cleans copied links with | An accessibility service, plus Shizuku or ADB to catch every copy | Shizuku, or device logs when Shizuku is off |
-| Background setup | Turn on one switch in Accessibility settings | Shizuku, or one ADB command from a computer |
+| Cleans copied links with | An accessibility service, Shizuku or device logs, alone or together | Shizuku or device logs |
+| Background setup | One switch in Accessibility settings, Shizuku, or one ADB command from a computer | Shizuku, or one ADB command from a computer |
 | Banking apps and Play Protect | Some refuse an app with an accessibility service | Nothing for them to object to |
 
 **Which one should I get?**
 
-- **SaneLink**, if you want the easiest setup. Turn on its accessibility service and links copied with Copy buttons are cleaned right away. Add Shizuku later to catch every copy.
-- **SaneLink Lite**, if Play Protect blocks SaneLink, or a banking or payment app won't open while an accessibility service is installed. Lite has none at all, but cleaning in the background needs [Shizuku](https://shizuku.rikka.app/) or one ADB command.
+- **SaneLink**, if you want the easiest setup and every option. Turn on its accessibility service and links copied with Copy buttons are cleaned right away. Add Shizuku later to catch every copy.
+- **SaneLink Lite**, if Play Protect blocks SaneLink, or a banking or payment app won't open while an accessibility service is installed. Lite is the same app without one, so cleaning in the background needs [Shizuku](https://shizuku.rikka.app/) or one ADB command.
 - **Not sure?** Start with SaneLink. Both are the same app, so either installs over the other and keeps your rules, so you can switch any time.
 
 Sharing a link to SaneLink, *Clean Link* in the text selection menu and the Quick Settings tile work the same in both, with no setup.
@@ -71,34 +71,21 @@ gh attestation verify SaneLink-1.6.0.apk --repo GamerJagdish/sanelink
 
 Android 10+ only lets the app on screen read the clipboard, so SaneLink needs a little help to clean in the background. Open **Settings → Auto-Sanitize** in the app; it walks you through it and shows the live status.
 
-**SaneLink**
+| Setup | What gets cleaned | In |
+|---|---|---|
+| [Shizuku](https://shizuku.rikka.app/) *(recommended)* | Every copy, in every app. Shizuku's helper cleans it directly. | Both |
+| Device logs | Every copy, in every app | Both |
+| Accessibility service only | Links copied with Copy buttons, such as the share sheet's | SaneLink |
 
-| Setup | What gets cleaned |
-|---|---|
-| Accessibility service only | Links copied with Copy buttons, such as the share sheet's |
-| + [Shizuku](https://shizuku.rikka.app/) *(recommended)* | Every copy, in every app |
-| + one-time ADB command | Every copy, in every app |
-
-```
-adb shell pm grant com.gamerjagdish.sanelink android.permission.READ_LOGS
-```
-
-On Android 13+ the ADB route asks once per boot to allow log access. Shizuku doesn't. On Android 8–9 the accessibility service alone catches every copy.
-
-**SaneLink Lite**
-
-| Setup | What gets cleaned |
-|---|---|
-| [Shizuku](https://shizuku.rikka.app/) | Every copy, in every app. Shizuku's helper cleans it directly. |
-| Device logs | Every copy, in every app, while a quiet notification keeps SaneLink running |
-
-Both together work best: once Shizuku stops (after a reboot, or when you turn off USB debugging for a banking app), device logs take over. Tap **Grant with Shizuku** on the Auto-Sanitize page, or run once from a computer:
+Two together work best: once Shizuku stops (after a reboot, or when you turn off USB debugging for a banking app), device logs take over. Tap **Grant with Shizuku** on the Auto-Sanitize page, or run once from a computer:
 
 ```
 adb shell "pm grant com.gamerjagdish.sanelink android.permission.READ_LOGS; appops set com.gamerjagdish.sanelink SYSTEM_ALERT_WINDOW allow"
 ```
 
-"Display over other apps" is what lets SaneLink open its invisible reader from the background without an accessibility service; it never draws over other apps. On Android 13+, Android asks you to allow device logs again after each restart, so SaneLink posts a notification to open it. On Android 8–9 Lite needs neither.
+"Display over other apps" is what lets SaneLink open its invisible reader from the background without the accessibility service; it never draws over other apps. While the service is off, a quiet notification keeps SaneLink running.
+
+On Android 13+, Android asks you to allow device logs again after each restart, so SaneLink posts a notification to open it. Shizuku needs no such prompt. On Android 8–9 every copy is caught without any of this: SaneLink only needs its accessibility service, and Lite needs nothing.
 
 ## Rules
 

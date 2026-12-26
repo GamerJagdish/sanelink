@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.components
 
 import com.sanelink.app.edition.Edition
+import com.sanelink.app.edition.LogModeAccess
 import com.sanelink.app.ui.theme.DisplayFont
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -159,6 +160,8 @@ fun ProtectionHero(
                             ProtectionStatus.PARTIAL -> "Links from Copy buttons get cleaned. Selected text needs one more step."
                             ProtectionStatus.NEEDS_SETUP ->
                                 if (Edition.lite) "Set up Shizuku or device logs so links you copy get cleaned."
+                                // Below Android 10 only the service is needed, and it catches every copy
+                                else if (LogModeAccess.needsSignal) "Start Shizuku, or turn on accessibility or device logs, so links you copy get cleaned."
                                 else "Turn on the accessibility service so links you copy get cleaned."
                             ProtectionStatus.BLOCKED -> "Your phone keeps SaneLink from reading what you copy."
                             ProtectionStatus.PAUSED -> "Good luck with your insane links ig"

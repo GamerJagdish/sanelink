@@ -26,11 +26,12 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * Lite's stand-in for the accessibility service: a foreground service that keeps SaneLink's
- * process alive and hosts [ClipboardMonitor], so device logs can report copies while SaneLink
- * isn't on screen. Its quiet notification says how copies are caught; a second, visible one
- * asks the user to open SaneLink when Android needs device logs allowed again (Android 13+
- * asks only while the app is on screen, after every restart).
+ * The stand-in for the accessibility service when that's off, or missing as in lite: a
+ * foreground service that keeps SaneLink's process alive and hosts [ClipboardMonitor], so
+ * device logs can report copies while SaneLink isn't on screen. Its quiet notification says how
+ * copies are caught; a second, visible one asks the user to open SaneLink when Android needs
+ * device logs allowed again (Android 13+ asks only while the app is on screen, after every
+ * restart). [LogModeHost] decides when it runs.
  */
 class LogModeService : Service() {
 
@@ -50,12 +51,17 @@ class LogModeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Every start must go foreground again, or Android stops the app
         if (!goForeground(shown ?: Notice.STARTING)) return START_NOT_STICKY
+        // Restarted by Android after the accessibility service took over
+        if (!LogModeHost.wanted(this, autoEnabled = true)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (scope == null) begin()
         return START_STICKY
     }
 
     private fun begin() {
-        ClipboardMonitor.start(this)
+        ClipboardMonitor.start(this, ClipboardMonitor.Host.LOG_MODE)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
             s.launch {
                 combine(ClipboardMonitor.status, ShizukuManager.cleaning) { status, cleaning ->
@@ -79,7 +85,7 @@ class LogModeService : Service() {
 
     override fun onDestroy() {
         // Only a monitor this service started is stopped here
-        if (scope != null) ClipboardMonitor.stop()
+        if (scope != null) ClipboardMonitor.stop(ClipboardMonitor.Host.LOG_MODE)
         scope?.cancel()
         scope = null
         if (!stopping) getSystemService(NotificationManager::class.java)?.cancel(ATTENTION_ID)

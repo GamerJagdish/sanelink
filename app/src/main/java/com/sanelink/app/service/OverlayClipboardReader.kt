@@ -17,8 +17,8 @@ import kotlinx.coroutines.launch
 /**
  * Reads the clipboard through a 1x1 transparent overlay window instead of an activity.
  *
- * Android 10+ lets an app read the clipboard while one of its windows has focus. Lite has no
- * accessibility service, so opening [ClipboardReaderActivity] from the background rests on
+ * Android 10+ lets an app read the clipboard while one of its windows has focus. Without the
+ * accessibility service, opening [ClipboardReaderActivity] from the background rests on
  * "Display over other apps" alone, and some phones (OnePlus, OPPO, Xiaomi) block background
  * activity starts with a setting of their own anyway. A focusable overlay window needs nothing
  * but "Display over other apps", so it's tried first. Like the activity, it takes focus for a

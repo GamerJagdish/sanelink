@@ -4,4 +4,8 @@
     <string name="tile_label">Clean Clipboard</string>
     <string name="process_text_clean">Clean Link</string>
     <string name="open_link_label">Open clean link</string>
+    <string name="log_mode_channel">Auto-clean</string>
+    <string name="log_mode_channel_description">Shows while SaneLink keeps cleaning copied links without the accessibility service</string>
+    <string name="log_mode_attention_channel">Auto-clean needs you</string>
+    <string name="log_mode_attention_channel_description">Asks you to open SaneLink when Android needs you to allow device logs again</string>
 </resources>

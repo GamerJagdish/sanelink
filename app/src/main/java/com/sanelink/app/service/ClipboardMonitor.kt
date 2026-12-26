@@ -1,8 +1,6 @@
 package com.sanelink.app.service
 
 import com.sanelink.app.edition.LogModeAccess
-import com.sanelink.app.edition.EditionHost
-import com.sanelink.app.edition.Edition
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
 import android.os.SystemClock
@@ -31,10 +29,10 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 
 /**
- * Background clipboard watcher. In the full build the accessibility service hosts it (its
- * binding keeps our process alive and exempts us from Android's background-activity-start
- * limits). Lite has no accessibility service: a foreground service hosts it, and "Display over
- * other apps" provides the exemption.
+ * Background clipboard watcher. The accessibility service hosts it when that's on (its binding
+ * keeps our process alive and exempts us from Android's background-activity-start limits).
+ * When it's off, or missing as in lite, [LogModeService] hosts it, and "Display over other
+ * apps" provides the exemption.
  *
  * Change signals, in order of reliability:
  * 1. **Clipboard listener** – delivered directly on Android 8–9 (and whenever SaneLink is
@@ -61,6 +59,9 @@ object ClipboardMonitor {
     private const val LIVENESS_CHECK_MS = 6_000L
     /** How long the reader may take to get focus before it counts as blocked. */
     private const val READER_FOCUS_TIMEOUT_MS = 2_000L
+
+    /** What keeps the monitor running. */
+    enum class Host { ACCESSIBILITY, LOG_MODE }
 
     data class Status(
         val serviceConnected: Boolean = false,
@@ -100,6 +101,7 @@ object ClipboardMonitor {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var scope: CoroutineScope? = null
     private var appContext: Context? = null
+    private var host: Host? = null
     private var clipboardManager: ClipboardManager? = null
     private var logcatProcess: Process? = null
     @Volatile private var isAppInForeground = false
@@ -133,10 +135,11 @@ object ClipboardMonitor {
         scope?.launch { ClipboardCleaner.cleanPrimaryClip(ctx) }
     }
 
-    /** Called by the host service (the accessibility service, or lite's foreground service) when it starts. */
-    fun start(context: Context) {
+    /** Called by the [host] service when it starts. It takes over from the other one. */
+    fun start(context: Context, host: Host) {
         val ctx = context.applicationContext
-        if (appContext != null) stop()
+        this.host?.let(::stop)
+        this.host = host
         appContext = ctx
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { s ->
             s.launch {
@@ -173,8 +176,10 @@ object ClipboardMonitor {
         maybeStartLogStream()
     }
 
-    /** Called when the host service is unbound or destroyed. */
-    fun stop() {
+    /** Called when the [host] service is unbound or destroyed; ignored once the other one took over. */
+    fun stop(host: Host) {
+        if (this.host != host) return
+        this.host = null
         ShizukuManager.stopWatching()
         // Drop pending focused reads and logcat restarts scheduled while the service ran
         mainHandler.removeCallbacksAndMessages(null)
@@ -315,17 +320,17 @@ object ClipboardMonitor {
             // We already have focus; the listener receives the change directly.
             return
         }
-        // Lite: without "Display over other apps" (turned off since) the reader can't open from
+        // Log mode: without "Display over other apps" (turned off since) the reader can't open from
         // the background; stop the watcher so the app says setup is needed instead of "cleaning"
-        if (Edition.lite && !LogModeAccess.overlayGranted(ctx)) {
-            EditionHost.sync(ctx)
+        if (host == Host.LOG_MODE && !LogModeAccess.overlayGranted(ctx)) {
+            LogModeHost.sync(ctx)
             return
         }
         mainHandler.postDelayed({
             if (!guard.tryAcquireFocusedRead()) return@postDelayed
-            // Lite: a focusable overlay window first. It needs only "Display over other apps",
+            // Log mode: a focusable overlay window first. It needs only "Display over other apps",
             // which some phones' own "background pop-ups" setting doesn't block
-            if (Edition.lite && OverlayClipboardReader.read(ctx) { read -> if (read) onReaderFocused() else openReaderActivity(ctx) }) {
+            if (host == Host.LOG_MODE && OverlayClipboardReader.read(ctx) { read -> if (read) onReaderFocused() else openReaderActivity(ctx) }) {
                 return@postDelayed
             }
             openReaderActivity(ctx)

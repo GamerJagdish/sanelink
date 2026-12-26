@@ -1,6 +1,7 @@
 package com.sanelink.app.ui.screens
 
 import com.sanelink.app.edition.Edition
+import com.sanelink.app.edition.LogModeAccess
 import androidx.compose.ui.graphics.CompositingStrategy
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -1711,6 +1712,7 @@ private fun AutoCleanRow(on: Boolean, onToggle: () -> Unit) {
                     text = when {
                         isOn -> "Deal. We'll set it up next."
                         Edition.lite -> "Uses Shizuku or device logs to notice copies. Turn it off anytime."
+                        LogModeAccess.needsSignal -> "Uses Accessibility, Shizuku or device logs to notice copies. Turn it off anytime."
                         else -> "Uses Accessibility to notice copies. Turn it off anytime."
                     },
                     style = MaterialTheme.typography.bodySmall,
