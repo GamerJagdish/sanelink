@@ -45,7 +45,7 @@
       "addRules": ["s", "t", "ref_src", "ref_url", "a"]
     },
     "x": {
-      "addRules": ["s", "t", "ref_src", "ref_url", "a"]
+      "addRules": ["s", "t", "ref_src", "ref_url", "a", "Ob"]
     }
   }
 }
