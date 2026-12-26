@@ -192,7 +192,8 @@ internal fun AutoSetupFacts.isReady(step: AutoStep): Boolean = when (step) {
 
 /** The path the live state points at, until the user picks one. */
 internal fun AutoSetupFacts.livePath(): AutoCopyPath =
-    if ((adbLive && !shizukuLive) || (status.logAccessGranted && shizuku == ShizukuManager.State.NOT_INSTALLED)) {
+    // Also with the log prompt declined: its "Ask again" is what's left to do
+    if ((logsGranted && !shizukuLive) || (status.logAccessGranted && shizuku == ShizukuManager.State.NOT_INSTALLED)) {
         AutoCopyPath.ADB
     } else {
         AutoCopyPath.SHIZUKU

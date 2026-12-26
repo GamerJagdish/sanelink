@@ -252,6 +252,8 @@ class AutoSanitizeStepsTest {
         val declined = f.copy(status = running.copy(logAccessDenied = true, logStreamVerified = false, logStreamRunning = false))
         assertEquals(AutoSanitizeState.NEEDS_SETUP, declined.state(autoEnabled = true))
         assertEquals(AutoStep.ADB_PROMPT, declined.nextStep(p))
+        // Set up opens on that step, also when Shizuku is installed but stopped
+        assertEquals(p, declined.copy(shizuku = ShizukuManager.State.NOT_RUNNING).livePath())
     }
 
     @Test
